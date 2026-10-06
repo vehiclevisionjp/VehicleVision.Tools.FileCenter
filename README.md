@@ -1,11 +1,11 @@
-# IPA-DN-FileCenter
+# VehicleVision.Internal.FileCenter
 
-VehicleVision での改変用 Fork。IPA-DN-Cores のソースを本体に統合しており、
+IPA-DN-FileCenter を元にした VehicleVision 用リポジトリ。IPA-DN-Cores のソースを本体に統合しており、
 通常の clone だけで Windows / PowerShell からビルド・テストできます。
 
 ## リポジトリ
 
-- 本体: https://github.com/pmc-ko/IPA-DN-FileCenter
+- 本体: https://github.com/pmc-ko/VehicleVision.Internal.FileCenter
 - 取り込み済み Cores: `vendor/IPA-DN-Cores/`
 - 元リポジトリ: https://github.com/IPA-CyberLab/IPA-DN-FileCenter
 - Cores 元リポジトリ: https://github.com/IPA-CyberLab/IPA-DN-Cores
@@ -20,8 +20,8 @@ Git、Windows PowerShell 5.1 または PowerShell 7、GitHub / NuGet へのネ�
 管理者権限や Visual Studio のインストールは不要です。
 
 ```powershell
-git clone https://github.com/pmc-ko/IPA-DN-FileCenter.git
-cd IPA-DN-FileCenter
+git clone https://github.com/pmc-ko/VehicleVision.Internal.FileCenter.git
+cd VehicleVision.Internal.FileCenter
 powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 Setup
 powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 Verify
 powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 Verify -Configuration Release
@@ -83,7 +83,7 @@ New-Item -ItemType Directory -Force $configDir | Out-Null
 
 ## 改変と Cores の更新
 
-本体の `origin` は Fork、`upstream` は元リポジトリとして使用します。
+本体の `origin` はこのリポジトリ、`upstream` は元リポジトリとして使用します。
 新規 clone では必要に応じて upstream を追加してください。
 
 ```powershell
