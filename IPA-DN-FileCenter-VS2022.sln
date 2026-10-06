@@ -11,6 +11,14 @@ Project("{D954291E-2A0B-460D-934E-DC6B0785DB48}") = "Cores.Codes", "submodules\I
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Cores.Web", "submodules\IPA-DN-Cores\Cores.NET\Cores.Web\Cores.Web.csproj", "{8E0BFB2B-A03D-481E-ACA4-01399453687A}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "submodules", "submodules", "{3AA96384-FB0F-4D5E-AD1C-84C386D3E727}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "IPA-DN-Cores", "IPA-DN-Cores", "{677EA8A2-CB90-40EE-B14F-CCF3D24D6AC1}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Cores.NET", "Cores.NET", "{E556A680-521B-45EC-AC8F-A9115046F752}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Dev.UnitTests", "submodules\IPA-DN-Cores\Cores.NET\Dev.UnitTests\Dev.UnitTests.csproj", "{682AB1EE-28A9-48DE-B36B-73BF198D726A}"
+EndProject
 Global
 	GlobalSection(SharedMSBuildProjectFiles) = preSolution
 		submodules\IPA-DN-Cores\Cores.NET\Cores.Codes\Cores.Codes.projitems*{1c674893-7c84-4e7a-834e-6e2370225d99}*SharedItemsImports = 13
@@ -30,11 +38,20 @@ Global
 		{8E0BFB2B-A03D-481E-ACA4-01399453687A}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{8E0BFB2B-A03D-481E-ACA4-01399453687A}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{8E0BFB2B-A03D-481E-ACA4-01399453687A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{682AB1EE-28A9-48DE-B36B-73BF198D726A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{682AB1EE-28A9-48DE-B36B-73BF198D726A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{682AB1EE-28A9-48DE-B36B-73BF198D726A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{682AB1EE-28A9-48DE-B36B-73BF198D726A}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {5250ECF0-FB59-4255-B61F-A99F656255B5}
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{677EA8A2-CB90-40EE-B14F-CCF3D24D6AC1} = {3AA96384-FB0F-4D5E-AD1C-84C386D3E727}
+		{E556A680-521B-45EC-AC8F-A9115046F752} = {677EA8A2-CB90-40EE-B14F-CCF3D24D6AC1}
+		{682AB1EE-28A9-48DE-B36B-73BF198D726A} = {E556A680-521B-45EC-AC8F-A9115046F752}
 	EndGlobalSection
 EndGlobal
