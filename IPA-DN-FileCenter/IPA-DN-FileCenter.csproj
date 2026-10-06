@@ -46,21 +46,21 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="../submodules/IPA-DN-Cores/Cores.NET/Cores.Codes/**/*.cs" />
-    <Content Include="../submodules/IPA-DN-Cores/Cores.NET/Cores.Codes/**/*.cshtml" />
-    <EmbeddedResource Include="../submodules/IPA-DN-Cores/Cores.NET/Cores.Codes/Resources/**/*" />
+    <Compile Include="../vendor/IPA-DN-Cores/Cores.NET/Cores.Codes/**/*.cs" />
+    <Content Include="../vendor/IPA-DN-Cores/Cores.NET/Cores.Codes/**/*.cshtml" />
+    <EmbeddedResource Include="../vendor/IPA-DN-Cores/Cores.NET/Cores.Codes/Resources/**/*" />
   </ItemGroup>
 
   <Target Name="PreBuild" BeforeTargets="PreBuildEvent" Condition="'$(BuildingInsideVisualStudio)' == 'true'">
-    <Exec Command="$(ProjectDir)\\..\\submodules\\IPA-DN-Cores\\Cores.NET\\Dev.Tools\\CompiledBin\\DebugHost.exe stop $(ProjectName) dotnet exec $(TargetPath) Daemon Test" />
+    <Exec Command="$(ProjectDir)\\..\\vendor\\IPA-DN-Cores\\Cores.NET\\Dev.Tools\\CompiledBin\\DebugHost.exe stop $(ProjectName) dotnet exec $(TargetPath) Daemon Test" />
   </Target>
 
   <Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(BuildingInsideVisualStudio)' == 'true'">
-    <Exec Command="$(ProjectDir)\\..\\submodules\\IPA-DN-Cores\\Cores.NET\\Dev.Tools\\CompiledBin\\DebugHost.exe start $(ProjectName) dotnet exec $(TargetPath) Daemon Test" />
+    <Exec Command="$(ProjectDir)\\..\\vendor\\IPA-DN-Cores\\Cores.NET\\Dev.Tools\\CompiledBin\\DebugHost.exe start $(ProjectName) dotnet exec $(TargetPath) Daemon Test" />
   </Target>
 
   <ItemGroup>
-    <ProjectReference Include="..\submodules\IPA-DN-Cores\Cores.NET\Cores.Web\Cores.Web.csproj" />
+    <ProjectReference Include="..\vendor\IPA-DN-Cores\Cores.NET\Cores.Web\Cores.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>

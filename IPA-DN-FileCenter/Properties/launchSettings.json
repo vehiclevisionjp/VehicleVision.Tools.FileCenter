@@ -1,8 +1,8 @@
-﻿{
+{
   "profiles": {
     "DebugHost Run": {
       "commandName": "Executable",
-      "executablePath": "$(ProjectDir)\\..\\submodules\\IPA-DN-Cores\\Cores.NET\\Dev.Tools\\CompiledBin\\DebugHost.exe",
+      "executablePath": "$(ProjectDir)\\..\\vendor\\IPA-DN-Cores\\Cores.NET\\Dev.Tools\\CompiledBin\\DebugHost.exe",
       "commandLineArgs": "restart $(ProjectName) dotnet exec $(TargetPath) Daemon Test",
       "workingDirectory": ".\\"
     },

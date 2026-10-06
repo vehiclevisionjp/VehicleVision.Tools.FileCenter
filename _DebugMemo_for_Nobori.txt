@@ -1,9 +1,9 @@
-﻿登用個人メモ
+登用個人メモ
 
 dnt-ub1
 
 ■ Git
-cd /data1/uploader/IPA-DN-FileCenter/IPA-DN-FileCenter/ && (git pull origin master && git submodule update --init --recursive) && dotnet run Daemon test
+cd /data1/uploader/IPA-DN-FileCenter/IPA-DN-FileCenter/ && git pull origin master && dotnet run Daemon test
 
 
 ■ 直接さん

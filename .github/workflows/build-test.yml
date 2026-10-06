@@ -16,8 +16,6 @@ jobs:
         configuration: [Debug, Release]
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
       - name: Set up SDK and restore dependencies
         shell: pwsh
         run: ./scripts/dev.ps1 Setup

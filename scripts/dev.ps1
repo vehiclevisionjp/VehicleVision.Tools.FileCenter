@@ -12,7 +12,7 @@ $sdkVersion = (Get-Content (Join-Path $repoRoot 'global.json') -Raw | ConvertFro
 $sdkDir = Join-Path $repoRoot '.dotnet'
 $dotnetExe = Join-Path $sdkDir 'dotnet.exe'
 $solution = Join-Path $repoRoot 'IPA-DN-FileCenter-VS2022.sln'
-$testProject = Join-Path $repoRoot 'submodules/IPA-DN-Cores/Cores.NET/Dev.UnitTests/Dev.UnitTests.csproj'
+$testProject = Join-Path $repoRoot 'vendor/IPA-DN-Cores/Cores.NET/Dev.UnitTests/Dev.UnitTests.csproj'
 
 function Invoke-Checked {
     param([string]$Executable, [string[]]$Arguments)
@@ -33,8 +33,6 @@ try {
     $env:DOTNET_GENERATE_ASPNET_CERTIFICATE = 'false'
 
     if ($Task -eq 'Setup') {
-        Invoke-Checked git @('submodule', 'sync', '--recursive')
-        Invoke-Checked git @('submodule', 'update', '--init', '--recursive')
         if (-not (Test-Path (Join-Path $sdkDir "sdk/$sdkVersion"))) {
             $toolsDir = Join-Path $repoRoot '.tools'
             New-Item -ItemType Directory -Force $toolsDir | Out-Null
@@ -51,7 +49,7 @@ try {
         throw 'Run .\scripts\dev.ps1 Setup first to install the repository-local SDK.'
     }
     if (-not (Test-Path $testProject)) {
-        throw 'Submodule is missing. Run .\scripts\dev.ps1 Setup first.'
+        throw 'Vendored IPA-DN-Cores sources are missing. Restore vendor/IPA-DN-Cores from this repository.'
     }
 
     switch ($Task) {

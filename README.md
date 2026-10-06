@@ -1,17 +1,18 @@
 # IPA-DN-FileCenter
 
-VehicleVision での改変用 Fork。Windows / PowerShell から、サブモジュールを含めてビルド・テストできます。
+VehicleVision での改変用 Fork。IPA-DN-Cores のソースを本体に統合しており、
+通常の clone だけで Windows / PowerShell からビルド・テストできます。
 
 ## リポジトリ
 
 - 本体: https://github.com/pmc-ko/IPA-DN-FileCenter
-- サブモジュール: https://github.com/pmc-ko/IPA-DN-Cores
+- 取り込み済み Cores: `vendor/IPA-DN-Cores/`
 - 元リポジトリ: https://github.com/IPA-CyberLab/IPA-DN-FileCenter
 - Cores 元リポジトリ: https://github.com/IPA-CyberLab/IPA-DN-Cores
 
-`.gitmodules` は Cores の Fork を参照します。Cores のバージョンは元の本体が指定した
-`b7fb0d79471ffb9dd820d339226914ba6f3fd6b6` に固定しています。
-再帰取得を確認した時点では、サブモジュールはこの 1 件で、さらに内側のサブモジュールはありません。
+Cores は元の本体が指定した `b7fb0d79471ffb9dd820d339226914ba6f3fd6b6` の
+全追跡ファイルを Git subtree で取り込んでいます。サブモジュールはありません。
+取り込み元・ライセンス・更新方法は [vendor/README.md](vendor/README.md) を参照してください。
 
 ## セットアップ
 
@@ -19,7 +20,7 @@ Git、Windows PowerShell 5.1 または PowerShell 7、GitHub / NuGet へのネ�
 管理者権限や Visual Studio のインストールは不要です。
 
 ```powershell
-git clone --recurse-submodules https://github.com/pmc-ko/IPA-DN-FileCenter.git
+git clone https://github.com/pmc-ko/IPA-DN-FileCenter.git
 cd IPA-DN-FileCenter
 powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 Setup
 powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 Verify
@@ -27,7 +28,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 Verify -Configuration
 ```
 
 既にこの作業フォルダを開いている場合は、`Setup` 以降を実行してください。
-`Setup` はサブモジュールを再帰取得し、`global.json` 指定の .NET SDK 6.0.428 を
+`Setup` は `global.json` 指定の .NET SDK 6.0.428 を
 リポジトリ内の `.dotnet` にインストールして依存パッケージを復元します。
 SDK / キャッシュ / 実行時データは Git 管理対象から除外しています。
 
@@ -80,7 +81,7 @@ New-Item -ItemType Directory -Force $configDir | Out-Null
 
 起動後、`http://localhost:18081/` でアップロード画面を開きます。
 
-## 改変とサブモジュールの更新
+## 改変と Cores の更新
 
 本体の `origin` は Fork、`upstream` は元リポジトリとして使用します。
 新規 clone では必要に応じて upstream を追加してください。
@@ -90,22 +91,23 @@ git remote add upstream https://github.com/IPA-CyberLab/IPA-DN-FileCenter.git
 git switch -c feature/my-change
 ```
 
-サブモジュールは独立した Git リポジトリです。新規 clone / `submodule update` 後は
-detached HEAD になるため、Cores を改変する前に現在の固定コミットからブランチを作ります。
+Cores は本体と同じ Git リポジトリで管理します。
+`vendor/IPA-DN-Cores/` 内のソースを直接編集し、本体の変更と同じ commit に含められます。
 
 ```powershell
-git -C submodules/IPA-DN-Cores switch -c feature/my-cores-change
-# Cores の変更を commit し、先にその Fork へ push
-git -C submodules/IPA-DN-Cores add <changed-files>
-git -C submodules/IPA-DN-Cores commit -m "Describe Cores changes"
-git -C submodules/IPA-DN-Cores push -u origin feature/my-cores-change
-# 本体側で参照コミットを更新し、commit / push
-git add submodules/IPA-DN-Cores
-git commit -m "Update Cores submodule"
+.\scripts\dev.ps1 Verify
+git add IPA-DN-FileCenter vendor/IPA-DN-Cores
+git commit -m "Describe FileCenter and Cores changes"
+git push -u origin feature/my-change
 ```
 
-通常の同期には `git submodule update --init --recursive` を使います。
-`--remote` は Cores の最新ブランチへ参照を進めるため、意図的な依存更新時だけ使用します。
+通常の同期は `git pull` だけで完了します。
+Cores の元リポジトリから更新を取り込む場合は、[vendor/README.md](vendor/README.md) の
+`git subtree pull --squash` を使用し、競合の確認と Debug / Release の検証を行ってください。
+
+既存のサブモジュール構成から更新した作業フォルダでは、旧 `submodules/IPA-DN-Cores/` が
+未追跡フォルダとして残る場合があります。編集内容がないことを確認してから退避してください。
+この作業フォルダの旧ツリーとビルド成果物は `.tools/IPA-DN-Cores-worktree/` に退避済みです。
 
 ## 検証結果と制約
 
