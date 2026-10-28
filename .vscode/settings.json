@@ -1,0 +1,19 @@
+{
+  "dotnet.defaultSolution": "VehicleVision.Internal.FileCenter.sln",
+  "files.exclude": {
+    "**/bin": true,
+    "**/obj": true,
+    ".cli": true,
+    ".packages": true,
+    ".tools": true
+  },
+  "search.exclude": {
+    "**/bin": true,
+    "**/obj": true,
+    "**/Local": true,
+    "**/Log": true,
+    ".cli": true,
+    ".packages": true,
+    ".tools": true
+  }
+}

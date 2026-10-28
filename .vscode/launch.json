@@ -1,0 +1,29 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "FileCenter (.NET 10)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "FileCenter: prepare debug",
+      "program": "${workspaceFolder}/src/VehicleVision.Internal.FileCenter/bin/Debug/net10.0/VehicleVision.Internal.FileCenter.dll",
+      "args": ["/notelnet", "Daemon", "Test"],
+      "cwd": "${workspaceFolder}/src/VehicleVision.Internal.FileCenter",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen",
+      "justMyCode": true,
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "DOTNET_CLI_HOME": "${workspaceFolder}/.cli",
+        "NUGET_PACKAGES": "${workspaceFolder}/.packages"
+      }
+    },
+    {
+      "name": "Attach to FileCenter",
+      "type": "coreclr",
+      "request": "attach",
+      "processId": "${command:pickProcess}",
+      "justMyCode": true
+    }
+  ]
+}

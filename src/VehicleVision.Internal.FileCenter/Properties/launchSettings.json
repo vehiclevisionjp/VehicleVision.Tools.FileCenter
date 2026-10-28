@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "FileCenter": {
+      "commandName": "Project",
+      "commandLineArgs": "/notelnet Daemon Test"
+    }
+  }
+}

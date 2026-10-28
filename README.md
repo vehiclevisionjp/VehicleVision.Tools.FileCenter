@@ -1,123 +1,94 @@
 # VehicleVision.Internal.FileCenter
 
-IPA-DN-FileCenter を元にした VehicleVision 用リポジトリ。IPA-DN-Cores のソースを本体に統合しており、
-通常の clone だけで Windows / PowerShell からビルド・テストできます。
+IPA-DN-FileCenter を元にした VehicleVision 用のファイル共有システムです。
+本体と、FileCenter に必要な機能に絞った共通ライブラリを同じリポジトリで管理します。
 
-## リポジトリ
+## 構成
 
-- 本体: https://github.com/pmc-ko/VehicleVision.Internal.FileCenter
-- 取り込み済み Cores: `vendor/IPA-DN-Cores/`
-- 元リポジトリ: https://github.com/IPA-CyberLab/IPA-DN-FileCenter
-- Cores 元リポジトリ: https://github.com/IPA-CyberLab/IPA-DN-Cores
+```text
+src/
+  VehicleVision.Internal.FileCenter/    Web アプリケーション
+  VehicleVision.Internal.Cores/         ファイル・認証・暗号・メールなどの共通処理
+    Basic/
+    Web/
+    Views/
+tests/
+  VehicleVision.Internal.Cores.Tests/   共通処理の回帰テスト
+scripts/dev.ps1                        セットアップ・ビルド・テスト
+.vscode/                               F5 デバッグ設定
+```
 
-Cores は元の本体が指定した `b7fb0d79471ffb9dd820d339226914ba6f3fd6b6` の
-全追跡ファイルを Git subtree で取り込んでいます。サブモジュールはありません。
-取り込み元・ライセンス・更新方法は [vendor/README.md](vendor/README.md) を参照してください。
+ソリューションは `VehicleVision.Internal.FileCenter.sln`、ターゲットは `.NET 10` です。
+名前空間は `VehicleVision.Internal.FileCenter` と `VehicleVision.Internal.Cores` に統一しています。
 
-## セットアップ
+## セットアップと検証
 
-Git、Windows PowerShell 5.1 または PowerShell 7、GitHub / NuGet へのネットワーク接続が必要です。
-管理者権限や Visual Studio のインストールは不要です。
+Windows PowerShell 5.1 または PowerShell 7、Git、NuGet へのネットワーク接続が必要です。
+Visual Studio のインストールは不要です。
 
 ```powershell
 git clone https://github.com/pmc-ko/VehicleVision.Internal.FileCenter.git
 cd VehicleVision.Internal.FileCenter
 powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 Setup
-powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 Verify
-powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 Verify -Configuration Release
-```
-
-既にこの作業フォルダを開いている場合は、`Setup` 以降を実行してください。
-`Setup` は `global.json` 指定の .NET SDK 6.0.428 を
-リポジトリ内の `.dotnet` にインストールして依存パッケージを復元します。
-SDK / キャッシュ / 実行時データは Git 管理対象から除外しています。
-
-## ビルド・テスト
-
-```powershell
-.\scripts\dev.ps1 Build
-.\scripts\dev.ps1 Test
+.\scripts\dev.ps1 Verify
 .\scripts\dev.ps1 Verify -Configuration Release
 ```
 
-`Verify` はソリューション全体を再ビルドし、Cores の既存 xUnit テストを全件実行します。
-ソリューションに `Dev.UnitTests` を追加したため、Visual Studio でもテストを検出できます。
-実行結果は `TestResults/cores-Debug.trx` または `cores-Release.trx` に保存します。
-GitHub Actions も Windows 上で Debug / Release のビルドとテストを実行します。
+`Setup` は `global.json` 指定の SDK 10.0.403 を使用します。
+同じ SDK が未導入ならリポジトリ内の `.dotnet` にインストールします。
+SDK・NuGet キャッシュ・実行時データは Git 管理対象外です。
+`Verify` は全体を再ビルドして回帰テストを実行し、`TestResults/` に結果を保存します。
+GitHub Actions も Windows 上で Debug / Release を検証します。
 
-FileCenter 本体には元々専用の自動テストプロジェクトがありません。
-Cores の `Dev.Test` は各種サービス・ネットワークの手動実験用プログラムであり、
-自動実行する単体テストは `Dev.UnitTests` です。
+## VS Code でデバッグ
 
-## 起動
+1. このリポジトリのルートフォルダを VS Code で開きます。
+2. 推奨拡張の **C#（Microsoft / ms-dotnettools.csharp）** を有効にします。
+3. 初回は上記の `Setup`、またはタスク **FileCenter: setup** を実行します。
+4. `Program.Main` やコントローラーにブレークポイントを置き、**FileCenter (.NET 10)** を選択して **F5** を押します。
+5. 新規設定では <http://localhost:18081/> を開きます。
+
+F5 の事前タスクが Debug ビルドと初回のローカル設定作成を行います。
+初回設定は HTTP 18081・localhost 限定・開発モードです。既存設定は上書きしません。
+動作中のプロセスへ接続する **Attach to FileCenter** も用意しています。
+統合ターミナルで Enter を押すとサーバーを正常終了できます。
+
+## コマンドで起動
 
 ```powershell
+.\scripts\dev.ps1 Debug   # Debug ビルドと、未作成の場合のみローカル設定を用意
 .\scripts\dev.ps1 Run
 ```
 
-本体をビルドして `/notelnet Daemon Test` モードで起動します。Enter で停止します。
-`/notelnet` はデーモンの外部向けログ閲覧ポートを無効化します。
-設定・保存データは `IPA-DN-FileCenter/Local/` に作成されます。
-Web サーバー設定は `Local/App_IPA.DN.FileCenter/Config/AppSettings/WebServer.json`、
-アプリ設定は `Local/App_IPA.DN.FileCenter/Config/FileCenter/Settings.json` です。
-初期管理パスワードは `WebServer.json` に生成されます。
-既定の HTTP / HTTPS ポートは 80 / 443 です。
+設定と保存データは `src/VehicleVision.Internal.FileCenter/Local/` に作成されます。
+実行時のアプリ識別子は既存データとの互換性のため `IPA.DN.FileCenter` を維持しています。
 
-開発用に localhost:18081 の HTTP のみにする場合、初回起動前に以下の設定を作成できます。
-既存設定がある場合は、その `Root` 内の該当項目を編集してください。
+- Web 設定と初期管理者パスワード: `Local/App_IPA.DN.FileCenter/Config/AppSettings/WebServer.json`
+- アプリ設定: `Local/App_IPA.DN.FileCenter/Config/FileCenter/Settings.json`
 
-```powershell
-$configDir = '.\IPA-DN-FileCenter\Local\App_IPA.DN.FileCenter\Config\AppSettings'
-New-Item -ItemType Directory -Force $configDir | Out-Null
-@{
-    Root = @{
-        HttpPorts = '18081'
-        HttpsPorts = ''
-        LocalHostOnly = $true
-        IsDevelopmentMode = $true
-    }
-} | ConvertTo-Json -Depth 5 | Set-Content "$configDir\WebServer.json" -Encoding UTF8
-```
+旧構成の `IPA-DN-FileCenter/Local/` または `VehicleVision.Internal.FileCenter/Local/` がある場合は、
+新しい本体フォルダ直下へ移してください。
+新規のローカル設定を作らずに起動した場合の既定ポートは HTTP 80 / HTTPS 443 です。
 
-起動後、`http://localhost:18081/` でアップロード画面を開きます。
+## 共通ライブラリと上流
 
-## 改変と Cores の更新
+共通ライブラリは `src/VehicleVision.Internal.Cores` に統合しました。
+上流由来のサンプル、開発ツール、DB・JSON-RPC・AI・動画音声・VPN などの未使用実装は削除しています。
+FileCenter が使うアップロード、ダウンロード、アクセス制限、認証、通知、統計の処理を残しています。
 
-本体の `origin` はこのリポジトリ、`upstream` は元リポジトリとして使用します。
-新規 clone では必要に応じて upstream を追加してください。
+出典・ライセンス・移行時の動作変更は [docs/cores.md](docs/cores.md) を参照してください。
+本体の取り込み元は [IPA-DN-FileCenter](https://github.com/IPA-CyberLab/IPA-DN-FileCenter)、
+共通ライブラリの取り込み元は [IPA-DN-Cores](https://github.com/IPA-CyberLab/IPA-DN-Cores) です。
+上流更新は配置と名前空間の差分を確認して移植し、Debug / Release で検証してください。
 
-```powershell
-git remote add upstream https://github.com/IPA-CyberLab/IPA-DN-FileCenter.git
-git switch -c feature/my-change
-```
+非推奨 API 警告はビルドエラーとして扱います。その他の既存コードの解析警告は残っています。
+## 検証結果
 
-Cores は本体と同じ Git リポジトリで管理します。
-`vendor/IPA-DN-Cores/` 内のソースを直接編集し、本体の変更と同じ commit に含められます。
+2026-10-28、Windows / SDK 10.0.403 で確認しました。
 
-```powershell
-.\scripts\dev.ps1 Verify
-git add IPA-DN-FileCenter vendor/IPA-DN-Cores
-git commit -m "Describe FileCenter and Cores changes"
-git push -u origin feature/my-change
-```
-
-通常の同期は `git pull` だけで完了します。
-Cores の元リポジトリから更新を取り込む場合は、[vendor/README.md](vendor/README.md) の
-`git subtree pull --squash` を使用し、競合の確認と Debug / Release の検証を行ってください。
-
-既存のサブモジュール構成から更新した作業フォルダでは、旧 `submodules/IPA-DN-Cores/` が
-未追跡フォルダとして残る場合があります。編集内容がないことを確認してから退避してください。
-この作業フォルダの旧ツリーとビルド成果物は `.tools/IPA-DN-Cores-worktree/` に退避済みです。
-
-## 検証結果と制約
-
-2026-10-06、Windows 上のリポジトリ内 SDK 6.0.428 で以下を確認しました。
-
-- Debug / Release の全体ビルド: 成功（エラー 0）。
-- Cores 既存単体テスト: 両構成とも 17 件成功、失敗・スキップ 0。
-- 本体の localhost:18081 起動: HTTP 200、フォームの描画と Enter による正常終了を確認。
-- `Startup.cs` に元からある旧 API 使用警告 `CS0618` が 1 件残ります。
-
-対象は元コードと同じ `net6.0` です。.NET 6 はサポート終了済みなので、
-本番利用に向けたランタイム・依存パッケージの更新は別途必要です。
-
+- Debug / Release: 全体ビルド成功、各 22 テスト成功、失敗・スキップ 0。
+- 非推奨 API 警告 0、NuGet の既知の脆弱性 0（間接依存を含む）。
+- VS Code の事前タスク `Debug` が成功し、起動用ファイルを生成。
+- アップロード・ゲスト領域作成・緊急削除・設定画面へのアクセスは HTTP 200。
+- ファイルをアップロードしてダウンロードし、内容の一致を確認。
+- Enter で正常終了（終了コード 0）。

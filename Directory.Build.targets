@@ -1,0 +1,5 @@
+<Project>
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <WarningsAsErrors>$(WarningsAsErrors);CS0612;CS0618;SYSLIB0014;SYSLIB0039;SYSLIB0040;SYSLIB0050;SYSLIB0057;SYSLIB0058;ASPDEPR003;ASPDEPR004;ASPDEPR005;ASPDEPR008</WarningsAsErrors>
+  </PropertyGroup>
+</Project>

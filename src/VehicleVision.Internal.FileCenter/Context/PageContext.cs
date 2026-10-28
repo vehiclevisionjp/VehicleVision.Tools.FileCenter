@@ -1,0 +1,36 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Collections.Generic;
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using System.Runtime.InteropServices;
+
+using VehicleVision.Internal.Cores.Basic;
+using VehicleVision.Internal.Cores.Helper.Basic;
+using static VehicleVision.Internal.Cores.Globals.Basic;
+
+using VehicleVision.Internal.Cores.Web;
+using VehicleVision.Internal.Cores.Helper.Web;
+using static VehicleVision.Internal.Cores.Globals.Web;
+
+
+using Microsoft.AspNetCore.Mvc.Razor;
+
+namespace VehicleVision.Internal.FileCenter.Context;
+
+// VehicleVision.Internal.FileCenter 用のページコンテキスト
+public class PageContext : AspPageContext
+{
+    public DateTimeOffset Now = DateTimeOffset.Now;
+
+    // サイト名
+    public PageContext()
+    {
+        this.SiteName = "IPA FileCenter セキュアファイルアップロードシステム";
+    }
+}
+
