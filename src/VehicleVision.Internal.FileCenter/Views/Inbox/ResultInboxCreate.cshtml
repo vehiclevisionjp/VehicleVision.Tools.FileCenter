@@ -11,57 +11,31 @@
     string bodyForUploaderTxt = Model.ToString(true);
 }
 
-<h2 class="title is-4">@Page.FullTitle</h2>
+<h1>@Page.FullTitle</h1>
 
-<div class="box">
-    <div class="content">
-        <p class="title is-6">1. 自動生成されたゲストアップロード領域 URL</p>
-        <p style="font-weight: bold"><a href="@Model.GeneratedUrlUploadDir">@Model.GeneratedUrlUploadDir</a></p>
+<div class="uk-card uk-card-default app-card">
+    <div class="app-content">
+        <p class="uk-text-lead uk-text-bold">1. 自動生成されたゲストアップロード領域 URL</p>
+        <p class="uk-text-bold"><a href="@Model.GeneratedUrlUploadDir">@Model.GeneratedUrlUploadDir</a></p>
         <p>上記の URL を、ファイルをアップロードしてもらいたい相手にメール等でお伝えください。以下の「本文」を利用すると便利です。</p>
-        <p>　</p>
-        <p class="title is-6">2. 以下の本文をメールに貼り付けて、アップロードを依頼したい相手に送信します。</p>
-        <button class="button is-success" style="font-weight: bold" onclick="CopyToClipboard(this)"><i class="far fa-copy"></i>&nbsp;以下の本文をクリップボードにコピーする</button>
-        <div class="control">
-            <textarea class="textarea is-focused is-success" id="textbody" style="height: 25em; font-family: Consolas,Monaco,Lucida Console,Liberation Mono,DejaVu Sans Mono,Bitstream Vera Sans Mono,Courier New, monospace;" readonly>@bodyForUploaderTxt</textarea>
+        <div class="uk-margin-medium" aria-hidden="true"></div>
+        <p class="uk-text-lead uk-text-bold">2. 以下の本文をメールに貼り付けて、アップロードを依頼したい相手に送信します。</p>
+        <button class="uk-button uk-button-default uk-text-bold" type="button" data-copy-target="textbody"><span data-uk-icon="icon: copy; ratio: .85" aria-hidden="true"></span>&nbsp;以下の本文をクリップボードにコピーする</button>
+        <div class="form-control">
+            <textarea class="uk-textarea copy-text is-result" id="textbody" readonly aria-label="共有用の本文またはコマンド">@bodyForUploaderTxt</textarea>
         </div>
-        <p>　</p>
-        <p class="title is-6">3. このゲストアップロード領域からのファイルのダウンロード用 URL 等の情報は以下のとおりです。必ず保存しておいてください。</p>
-        <button class="button is-danger" style="font-weight: bold" onclick="CopyToClipboard2(this)"><i class="far fa-copy"></i>&nbsp;以下の本文をクリップボードにコピーする</button>
-        <div class="control">
-            <textarea class="textarea is-focused is-danger" id="textbody2" style="height: 25em; font-family: Consolas,Monaco,Lucida Console,Liberation Mono,DejaVu Sans Mono,Bitstream Vera Sans Mono,Courier New, monospace;" readonly>@bodyTxt</textarea>
+        <div class="uk-margin-medium" aria-hidden="true"></div>
+        <p class="uk-text-lead uk-text-bold">3. このゲストアップロード領域からのファイルのダウンロード用 URL 等の情報は以下のとおりです。必ず保存しておいてください。</p>
+        <button class="uk-button uk-button-danger uk-text-bold" type="button" data-copy-target="textbody2"><span data-uk-icon="icon: copy; ratio: .85" aria-hidden="true"></span>&nbsp;以下の本文をクリップボードにコピーする</button>
+        <div class="form-control">
+            <textarea class="uk-textarea copy-text is-result" id="textbody2" readonly aria-label="依頼者が保存するダウンロード情報">@bodyTxt</textarea>
         </div>
-        <p>　</p>
-        <p>　</p>
-        <p class="title is-6">3. 技術者向け情報</p>
+        <div class="uk-margin-medium" aria-hidden="true"></div>
+        <div class="uk-margin-medium" aria-hidden="true"></div>
+        <p class="uk-text-lead uk-text-bold">3. 技術者向け情報</p>
         <p>以下は、このアップロード結果をコンピュータ処理プログラムによって自動使用したいと考える高度な技術者向けの情報です。(このような高度な技術者以外の方は、無視していただいて差し支えありません)</p>
-        <div class="control">
-            <pre><code class="language-json">@Html.Raw(Model._ObjectToJson())</code></pre>
+        <div class="form-control">
+            <pre><code class="language-json">@Model._ObjectToJson()</code></pre>
         </div>
     </div>
 </div>
-
-
-
-
-@section scripts {
-
-    <script type="text/javascript">
-
-        function CopyToClipboard(btn)
-        {
-            btn.textContent = "クリップボードにコピーしました !";
-            btn.className = "button is-info";
-            document.getElementById("textbody").select();
-            document.execCommand('copy');
-        }
-
-        function CopyToClipboard2(btn) {
-            btn.textContent = "クリップボードにコピーしました !";
-            btn.className = "button is-warning";
-            document.getElementById("textbody2").select();
-            document.execCommand('copy');
-        }
-
-   </script>
-
-}

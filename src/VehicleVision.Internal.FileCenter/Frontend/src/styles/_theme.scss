@@ -1,0 +1,12 @@
+// UIkit's Sass entry points currently require @import. Keep legacy imports here.
+$global-font-family: "Inter", "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif;
+$global-color: #26364a;
+$global-primary-background: #2459b8;
+$global-link-color: #2459b8;
+$global-success-background: #24724f;
+$global-danger-background: #b32f49;
+$global-border: #dbe3ee;
+$button-primary-hover-background: #19458f;
+@import "uikit/src/scss/variables-theme";
+@import "uikit/src/scss/mixins-theme";
+@import "uikit/src/scss/uikit-theme";

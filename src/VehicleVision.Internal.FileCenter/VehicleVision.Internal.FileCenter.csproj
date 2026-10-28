@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Frontend/**</DefaultItemExcludes>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>VehicleVision.Internal.FileCenter</RootNamespace>
     <LangVersion>14.0</LangVersion>

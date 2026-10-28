@@ -16,6 +16,11 @@ jobs:
         configuration: [Debug, Release]
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: src/VehicleVision.Internal.FileCenter/Frontend/package-lock.json
       - name: Set up SDK and restore dependencies
         shell: pwsh
         run: ./scripts/dev.ps1 Setup

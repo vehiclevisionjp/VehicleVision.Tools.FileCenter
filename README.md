@@ -23,7 +23,7 @@ scripts/dev.ps1                        セットアップ・ビルド・テス�
 
 ## セットアップと検証
 
-Windows PowerShell 5.1 または PowerShell 7、Git、NuGet へのネットワーク接続が必要です。
+Windows PowerShell 5.1 または PowerShell 7、Git、Node.js 24 以降（npm 同梱）、NuGet・npm へのネットワーク接続が必要です。
 Visual Studio のインストールは不要です。
 
 ```powershell
@@ -39,6 +39,33 @@ powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 Setup
 SDK・NuGet キャッシュ・実行時データは Git 管理対象外です。
 `Verify` は全体を再ビルドして回帰テストを実行し、`TestResults/` に結果を保存します。
 GitHub Actions も Windows 上で Debug / Release を検証します。
+
+## フロントエンド
+
+Razor の画面を UIkit 3、TypeScript、SCSS で構成しています。jQuery、Bootstrap、Bulma、Buefy、Bulma Extensions への依存はありません。
+CSS、JavaScript、SVGアイコン、JSON 構文強調はすべてローカル配信し、外部 CDN への接続は不要です。
+
+- ソース: `src/VehicleVision.Internal.FileCenter/Frontend/src/`
+- ファイル選択 UI: `Views/Shared/_UploadFiles.cshtml`
+- 配信ファイル: `wwwroot/dist/`（生成物・ライセンスを Git 管理）
+
+`Setup` は `npm ci` とフロントエンドビルドを実行します。`Build` / `Debug` / `Run` もビルドし、`Verify` / `Test` は型チェックとフロントエンドの回帰テストを含みます。
+直接 `dotnet build` / `dotnet publish` する場合は Git 管理された配信ファイルを使用します。フロントを変更した際は、生成物も更新してください。
+
+`Frontend` ディレクトリでの操作:
+
+```powershell
+npm ci
+npm run build   # TypeScript の型チェック、JS バンドル、SCSS生成
+npm test        # コピー成功・失敗、ファイル選択、連続送信、メニューの回帰テスト
+npm run watch  # 保存時に再生成（型チェックは npm run check）
+```
+
+挙動は `data-` 属性とイベントリスナーで指定し、Razor 内に JavaScript を記述しません。
+テーマは `Frontend/src/styles/site.scss` で変更します。
+コピーは Clipboard API を優先し、HTTP の社内環境では選択コピーへフォールバックします。
+フォームの検証は既存のサーバー側検証を維持しています。
+UIkit の導入方法: https://getuikit.com/docs/sass
 
 ## VS Code でデバッグ
 

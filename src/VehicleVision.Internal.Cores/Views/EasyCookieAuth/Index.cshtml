@@ -13,29 +13,29 @@
     ViewData["Title"] = "ログイン";
 }
 
-<p>　</p>
+<div class="uk-margin-medium" aria-hidden="true"></div>
 <form asp-action="Index">
-    <div class="box">
-        <div class="content">
+    <div class="uk-card uk-card-default app-card">
+        <div class="app-content">
             @if (EasyCookieAuth.LoginFormMessage.Value._IsFilled())
             {
                 <p>@EasyCookieAuth.LoginFormMessage.Value</p>
             }
-            <p>ユーザー名:</p>
-            <input asp-for="Username" class="input is-info" />
+            <label class="uk-form-label" asp-for="Username">ユーザー名:</label>
+            <input asp-for="Username" class="uk-input" />
             <p></p>
-            <p>パスワード:</p>
-            <input asp-for="Password" type="password" class="input is-info" />
+            <label class="uk-form-label" asp-for="Password">パスワード:</label>
+            <input asp-for="Password" type="password" class="uk-input" />
             <input type="hidden" asp-for="ReturnUrl" />
             <p></p>
             @if (Model.ErrorStr._IsFilled())
             {
-                <div class="notification is-warning">
+                <div class="uk-alert uk-alert-primary uk-alert-warning">
                     @Model.ErrorStr
                 </div>
                 <p></p>
             }
-            <input class="button is-success" type="submit" value="ログイン">
+            <input class="uk-button uk-button-default" type="submit" value="ログイン">
         </div>
     </div>
 </form>

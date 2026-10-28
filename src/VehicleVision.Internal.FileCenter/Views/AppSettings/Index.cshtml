@@ -4,168 +4,168 @@
     Page.Title = "設定";
 }
 
-<h2 class="title is-4">@Page.FullTitle</h2>
+<h1>@Page.FullTitle</h1>
 
-<form asp-action="Index">
-    <div class="box">
-        <div class="content">
+<form data-submit-once asp-action="Index">
+    <div class="uk-card uk-card-default app-card">
+        <div class="app-content">
 
-            <div class="field is-horizontal">
-                <div class="field-label is-normal">
-                    <label class="label">@Html.DisplayNameFor(model => model.WebSiteTitle)</label>
+            <div class="form-field form-row">
+                <div class="form-label-column">
+                    @Html.LabelFor(model => model.WebSiteTitle, new { @class = "uk-form-label" })
                 </div>
-                <div class="field-body">
-                    <div class="field">
-                        <p class="control">
-                            @Html.EditorFor(model => model.WebSiteTitle, new { htmlAttributes = new { @class = "input is-info" } })
-                            <span class="help is-primary" asp-validation-for="WebSiteTitle"></span>
+                <div class="form-field-body">
+                    <div class="form-field">
+                        <p class="form-control">
+                            @Html.EditorFor(model => model.WebSiteTitle, new { htmlAttributes = new { @class = "uk-input" } })
+                            <span class="app-help" asp-validation-for="WebSiteTitle"></span>
                         </p>
                     </div>
                 </div>
             </div>
 
-            <div class="field is-horizontal">
-                <div class="field-label is-normal">
-                    <label class="label">@Html.DisplayNameFor(model => model.PIN)</label>
+            <div class="form-field form-row">
+                <div class="form-label-column">
+                    @Html.LabelFor(model => model.PIN, new { @class = "uk-form-label" })
                 </div>
-                <div class="field-body">
-                    <div class="field is-narrow">
-                        <p class="control">
-                            @Html.EditorFor(model => model.PIN, new { htmlAttributes = new { @class = "input is-info" } })
-                            <span class="help is-primary" asp-validation-for="PIN"></span>
+                <div class="form-field-body">
+                    <div class="form-field">
+                        <p class="form-control">
+                            @Html.EditorFor(model => model.PIN, new { htmlAttributes = new { @class = "uk-input" } })
+                            <span class="app-help" asp-validation-for="PIN"></span>
                         </p>
                     </div>
                 </div>
             </div>
 
-            <div class="field is-horizontal">
-                <div class="field-label is-normal">
-                    <label class="label">@Html.DisplayNameFor(model => model.UploadSizeLimit)</label>
+            <div class="form-field form-row">
+                <div class="form-label-column">
+                    @Html.LabelFor(model => model.UploadSizeLimit, new { @class = "uk-form-label" })
                 </div>
-                <div class="field-body">
-                    <div class="field is-narrow">
-                        <p class="control">
-                            @Html.EditorFor(model => model.UploadSizeLimit, new { htmlAttributes = new { @class = "input is-info" } })
-                            <span class="help is-primary" asp-validation-for="UploadSizeLimit"></span>
+                <div class="form-field-body">
+                    <div class="form-field">
+                        <p class="form-control">
+                            @Html.EditorFor(model => model.UploadSizeLimit, new { htmlAttributes = new { @class = "uk-input" } })
+                            <span class="app-help" asp-validation-for="UploadSizeLimit"></span>
                         </p>
                     </div>
                 </div>
             </div>
 
-            <div class="field is-horizontal">
-                <div class="field-label is-normal">
-                    <label class="label">@Html.DisplayNameFor(model => model.UploadNumLimit)</label>
+            <div class="form-field form-row">
+                <div class="form-label-column">
+                    @Html.LabelFor(model => model.UploadNumLimit, new { @class = "uk-form-label" })
                 </div>
-                <div class="field-body">
-                    <div class="field is-narrow">
-                        <p class="control">
-                            @Html.EditorFor(model => model.UploadNumLimit, new { htmlAttributes = new { @class = "input is-info" } })
-                            <span class="help is-primary" asp-validation-for="UploadNumLimit"></span>
+                <div class="form-field-body">
+                    <div class="form-field">
+                        <p class="form-control">
+                            @Html.EditorFor(model => model.UploadNumLimit, new { htmlAttributes = new { @class = "uk-input" } })
+                            <span class="app-help" asp-validation-for="UploadNumLimit"></span>
                         </p>
                     </div>
                 </div>
             </div>
 
-            <div class="field is-horizontal">
-                <div class="field-label is-normal">
-                    <label class="label">@Html.DisplayNameFor(model => model.SmtpHostname)</label>
+            <div class="form-field form-row">
+                <div class="form-label-column">
+                    @Html.LabelFor(model => model.SmtpHostname, new { @class = "uk-form-label" })
                 </div>
-                <div class="field-body">
-                    <div class="field is-narrow">
-                        <p class="control">
-                            @Html.EditorFor(model => model.SmtpHostname, new { htmlAttributes = new { @class = "input is-info" } })
-                            <span class="help is-primary" asp-validation-for="SmtpHostname"></span>
+                <div class="form-field-body">
+                    <div class="form-field">
+                        <p class="form-control">
+                            @Html.EditorFor(model => model.SmtpHostname, new { htmlAttributes = new { @class = "uk-input" } })
+                            <span class="app-help" asp-validation-for="SmtpHostname"></span>
                         </p>
                     </div>
                 </div>
             </div>
 
-            <div class="field is-horizontal">
-                <div class="field-label is-normal">
-                    <label class="label">@Html.DisplayNameFor(model => model.SmtpPort)</label>
+            <div class="form-field form-row">
+                <div class="form-label-column">
+                    @Html.LabelFor(model => model.SmtpPort, new { @class = "uk-form-label" })
                 </div>
-                <div class="field-body">
-                    <div class="field is-narrow">
-                        <p class="control">
-                            @Html.EditorFor(model => model.SmtpPort, new { htmlAttributes = new { @class = "input is-info" } })
-                            <span class="help is-primary" asp-validation-for="SmtpPort"></span>
+                <div class="form-field-body">
+                    <div class="form-field">
+                        <p class="form-control">
+                            @Html.EditorFor(model => model.SmtpPort, new { htmlAttributes = new { @class = "uk-input" } })
+                            <span class="app-help" asp-validation-for="SmtpPort"></span>
                         </p>
                     </div>
                 </div>
             </div>
 
-            <div class="field is-horizontal">
-                <div class="field-label is-normal">
-                    <label class="label">@Html.DisplayNameFor(model => model.SmtpFrom)</label>
+            <div class="form-field form-row">
+                <div class="form-label-column">
+                    @Html.LabelFor(model => model.SmtpFrom, new { @class = "uk-form-label" })
                 </div>
-                <div class="field-body">
-                    <div class="field is-narrow">
-                        <p class="control">
-                            @Html.EditorFor(model => model.SmtpFrom, new { htmlAttributes = new { @class = "input is-info" } })
-                            <span class="help is-primary" asp-validation-for="SmtpFrom"></span>
+                <div class="form-field-body">
+                    <div class="form-field">
+                        <p class="form-control">
+                            @Html.EditorFor(model => model.SmtpFrom, new { htmlAttributes = new { @class = "uk-input" } })
+                            <span class="app-help" asp-validation-for="SmtpFrom"></span>
                         </p>
                     </div>
                 </div>
             </div>
 
-            <div class="field is-horizontal">
-                <div class="field-label is-normal">
-                    <label class="label">@Html.DisplayNameFor(model => model.SmtpUseSsl)</label>
+            <div class="form-field form-row">
+                <div class="form-label-column">
+                    @Html.LabelFor(model => model.SmtpUseSsl, new { @class = "uk-form-label" })
                 </div>
-                <div class="field-body">
-                    <div class="field is-narrow">
-                        <p class="control">
-                            @Html.EditorFor(model => model.SmtpUseSsl, new { htmlAttributes = new { @class = "input is-info" } })
-                            <span class="help is-primary" asp-validation-for="SmtpUseSsl"></span>
+                <div class="form-field-body">
+                    <div class="form-field">
+                        <p class="form-control">
+                            @Html.EditorFor(model => model.SmtpUseSsl, new { htmlAttributes = new { @class = "uk-input" } })
+                            <span class="app-help" asp-validation-for="SmtpUseSsl"></span>
                         </p>
                     </div>
                 </div>
             </div>
 
-            <div class="field is-horizontal">
-                <div class="field-label is-normal">
-                    <label class="label">@Html.DisplayNameFor(model => model.SmtpUsername)</label>
+            <div class="form-field form-row">
+                <div class="form-label-column">
+                    @Html.LabelFor(model => model.SmtpUsername, new { @class = "uk-form-label" })
                 </div>
-                <div class="field-body">
-                    <div class="field is-narrow">
-                        <p class="control">
-                            @Html.EditorFor(model => model.SmtpUsername, new { htmlAttributes = new { @class = "input is-info" } })
-                            <span class="help is-primary" asp-validation-for="SmtpUsername"></span>
+                <div class="form-field-body">
+                    <div class="form-field">
+                        <p class="form-control">
+                            @Html.EditorFor(model => model.SmtpUsername, new { htmlAttributes = new { @class = "uk-input" } })
+                            <span class="app-help" asp-validation-for="SmtpUsername"></span>
                         </p>
                     </div>
                 </div>
             </div>
 
-            <div class="field is-horizontal">
-                <div class="field-label is-normal">
-                    <label class="label">@Html.DisplayNameFor(model => model.SmtpPassword)</label>
+            <div class="form-field form-row">
+                <div class="form-label-column">
+                    @Html.LabelFor(model => model.SmtpPassword, new { @class = "uk-form-label" })
                 </div>
-                <div class="field-body">
-                    <div class="field is-narrow">
-                        <p class="control">
-                            @Html.EditorFor(model => model.SmtpPassword, new { htmlAttributes = new { @class = "input is-info" } })
-                            <span class="help is-primary" asp-validation-for="SmtpPassword"></span>
+                <div class="form-field-body">
+                    <div class="form-field">
+                        <p class="form-control">
+                            @Html.EditorFor(model => model.SmtpPassword, new { htmlAttributes = new { @class = "uk-input" } })
+                            <span class="app-help" asp-validation-for="SmtpPassword"></span>
                         </p>
                     </div>
                 </div>
             </div>
 
-            <div class="field is-horizontal">
-                <div class="field-label">
+            <div class="form-field form-row">
+                <div class="form-label-column">
                     <!-- Left empty for spacing -->
                 </div>
-                <div class="field-body">
-                    <div class="field">
-                        <div class="control">
-                            <input class="button is-success" type="submit" asp-action="Index" value="保存">
+                <div class="form-field-body">
+                    <div class="form-field">
+                        <div class="form-control">
+                            <input class="uk-button uk-button-default" type="submit" data-submit-button asp-action="Index" value="保存">
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div asp-validation-summary="All" class="notification is-primary"></div>
+            <div asp-validation-summary="All" class="uk-alert uk-alert-primary"></div>
 
         </div>
     </div>
-    <a class="is-info" href="/">トップページに戻る</a>
+    <a class="" href="/">トップページに戻る</a>
 </form>

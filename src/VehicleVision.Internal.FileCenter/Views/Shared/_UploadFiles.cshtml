@@ -1,0 +1,18 @@
+@for (int i = 1; i <= FileCenterConsts.MaxUploadFileFormElements; i++)
+{
+    <div class="form-field" data-upload-row hidden="@(i != 1)">
+        <label class="uk-form-label" for="file_@i">アップロードするファイル #@i @(i == 1 ? "" : " (オプション)"):</label>
+        <div class="upload-picker">
+            <div class="upload-trigger uk-button uk-button-default">
+                <span data-uk-icon="icon: cloud-upload; ratio: .9" aria-hidden="true"></span>
+                ファイルを選択@(i == 1 ? "" : " (追加)")
+                <input type="file" name="file_@i" id="file_@i" multiple data-upload-input aria-describedby="filename_@i" />
+            </div>
+            <span class="upload-name" id="filename_@i" data-file-name aria-live="polite">ファイルが選択されていません。</span>
+        </div>
+        <div class="form-control" data-upload-directory hidden>
+            <label class="uk-hidden-visually" for="dirname_@i">ファイル #@i の仮想サブディレクトリ名</label>
+            <input class="uk-input" type="text" name="dirname_@i" id="dirname_@i" placeholder="オプション: ファイル #@i の仮想サブディレクトリ名 (省略可能)" />
+        </div>
+    </div>
+}

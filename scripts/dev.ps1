@@ -62,6 +62,21 @@ try {
         throw 'VehicleVision.Internal.Cores sources are missing. Restore src/VehicleVision.Internal.Cores and tests from this repository.'
     }
 
+    $frontendDir = Join-Path $repoRoot 'src/VehicleVision.Internal.FileCenter/Frontend'
+    Push-Location $frontendDir
+    try {
+        if ($Task -eq 'Setup') {
+            Invoke-Checked 'npm.cmd' @('ci', '--no-fund', '--no-audit')
+        }
+        if ($Task -in @('Verify', 'Test')) {
+            Invoke-Checked 'npm.cmd' @('test')
+        }
+        else {
+            Invoke-Checked 'npm.cmd' @('run', 'build')
+        }
+    }
+    finally { Pop-Location }
+
     switch ($Task) {
         'Debug' {
             $debugConfig = Join-Path $repoRoot 'src/VehicleVision.Internal.FileCenter/Local/App_IPA.DN.FileCenter/Config/AppSettings/WebServer.json'

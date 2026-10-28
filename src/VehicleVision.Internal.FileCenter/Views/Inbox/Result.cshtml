@@ -9,49 +9,32 @@
     string bodyTxt = Model.ToString();
 }
 
-<h2 class="title is-4">@Page.FullTitle</h2>
+<h1>@Page.FullTitle</h1>
 
-<div class="box">
-    <div class="content">
+<div class="uk-card uk-card-default app-card">
+    <div class="app-content">
         @if (Model.EmailSentForInbox._IsEmpty())
         {
-            <p class="title is-6">1. 以下の本文をメール等に貼り付けてアップロード依頼者に送信してください</p>
+            <p class="uk-text-lead uk-text-bold">1. 以下の本文をメール等に貼り付けてアップロード依頼者に送信してください</p>
             <p>大変お手数ですが、あなたがファイルをアップロード完了したことを通知するため、アップロード依頼者に対してメール等で以下のメッセージの送信をお願いします。</p>
-            <button class="button is-success" style="font-weight: bold" onclick="CopyToClipboard(this)"><i class="far fa-copy"></i>&nbsp;以下の本文をクリップボードにコピーする</button>
-            <div class="control">
-                <textarea class="textarea is-focused is-success" id="textbody" style="height: 15em; font-family: Consolas,Monaco,Lucida Console,Liberation Mono,DejaVu Sans Mono,Bitstream Vera Sans Mono,Courier New, monospace;" readonly>@bodyTxt</textarea>
+            <button class="uk-button uk-button-default uk-text-bold" type="button" data-copy-target="textbody"><span data-uk-icon="icon: copy; ratio: .85" aria-hidden="true"></span>&nbsp;以下の本文をクリップボードにコピーする</button>
+            <div class="form-control">
+                <textarea class="uk-textarea copy-text is-receipt" id="textbody" readonly aria-label="共有用の本文またはコマンド">@bodyTxt</textarea>
             </div>
         }
         else
         {
-            <p class="title is-6">1. アップロードありがとうございました。アップロードが完了した旨の連絡を、アップロード依頼者に通知しました。</p>
+            <p class="uk-text-lead uk-text-bold">1. アップロードありがとうございました。アップロードが完了した旨の連絡を、アップロード依頼者に通知しました。</p>
             <p>あなたがファイルをアップロード完了した旨の連絡は、<br>ただいまアップロード依頼者の電子メールアドレス <strong>@Model.EmailSentForInbox</strong> 宛に通知されました。<br>(メールアドレスの一部は、伏せ字となっております。)</p>
         }
         <p><strong>アップロードされたファイル数: @Model.NumFiles 個、合計サイズ: @Model.TotalFileSize._GetFileSizeStr()</strong></p>
         <p><strong>ありがとうございました。この Web ブラウザを閉じていただいて差し支えありません。</strong></p>
-        <p>　</p>
-        <p>　</p>
-        <p class="title is-6">2. 技術者向け情報</p>
+        <div class="uk-margin-medium" aria-hidden="true"></div>
+        <div class="uk-margin-medium" aria-hidden="true"></div>
+        <p class="uk-text-lead uk-text-bold">2. 技術者向け情報</p>
         <p>以下は、このアップロード結果をコンピュータ処理プログラムによって自動使用したいと考える高度な技術者向けの情報です。(このような高度な技術者以外の方は、無視していただいて差し支えありません)</p>
-        <div class="control">
-            <pre><code class="language-json">@Html.Raw(Model._ObjectToJson())</code></pre>
+        <div class="form-control">
+            <pre><code class="language-json">@Model._ObjectToJson()</code></pre>
         </div>
     </div>
 </div>
-
-
-
-@section scripts {
-
-    <script type="text/javascript">
-
-        function CopyToClipboard(btn) {
-            btn.textContent = "クリップボードにコピーしました !";
-            btn.className = "button is-info";
-            document.getElementById("textbody").select();
-            document.execCommand('copy');
-        }
-
-    </script>
-
-}
