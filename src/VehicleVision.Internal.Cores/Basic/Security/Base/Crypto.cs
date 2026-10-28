@@ -76,11 +76,11 @@ public static class ChaChaPoly
         Poly1305 state = new Poly1305();
         state.Init(new KeyParameter(block0, 0, AeadChaCha20Poly1305KeySize));
 
-        state.BlockUpdate(aa.Array, aa.Offset, aa.Count);
+        if (aa.Count != 0) state.BlockUpdate(aa.Array, aa.Offset, aa.Count);
         if ((aa.Count % 16) != 0)
             state.BlockUpdate(zero15, 0, 16 - (aa.Count % 16));
 
-        state.BlockUpdate(cc.Array, cc.Offset, cc.Count);
+        if (cc.Count != 0) state.BlockUpdate(cc.Array, cc.Offset, cc.Count);
         if ((cc.Count % 16) != 0)
             state.BlockUpdate(zero15, 0, 16 - (cc.Count % 16));
 
@@ -100,7 +100,7 @@ public static class ChaChaPoly
             return false;
         }
 
-        ctx.ProcessBytes(cc.Array, cc.Offset, cc.Count, mm.Array, mm.Offset);
+        if (cc.Count != 0) ctx.ProcessBytes(cc.Array, cc.Offset, cc.Count, mm.Array, mm.Offset);
 
         return true;
     }
@@ -122,13 +122,13 @@ public static class ChaChaPoly
         Poly1305 state = new Poly1305();
         state.Init(new KeyParameter(block0, 0, AeadChaCha20Poly1305KeySize));
 
-        state.BlockUpdate(aa.Array, aa.Offset, aa.Count);
+        if (aa.Count != 0) state.BlockUpdate(aa.Array, aa.Offset, aa.Count);
         if ((aa.Count % 16) != 0)
             state.BlockUpdate(zero15, 0, 16 - (aa.Count % 16));
 
-        ctx.ProcessBytes(mm.Array, mm.Offset, mm.Count, cc.Array, cc.Offset);
+        if (mm.Count != 0) ctx.ProcessBytes(mm.Array, mm.Offset, mm.Count, cc.Array, cc.Offset);
 
-        state.BlockUpdate(cc.Array, cc.Offset, cc.Count);
+        if (cc.Count != 0) state.BlockUpdate(cc.Array, cc.Offset, cc.Count);
         if ((cc.Count % 16) != 0)
             state.BlockUpdate(zero15, 0, 16 - (cc.Count % 16));
 
