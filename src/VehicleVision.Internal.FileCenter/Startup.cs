@@ -22,6 +22,7 @@ using VehicleVision.Internal.Cores.Helper.Web;
 using static VehicleVision.Internal.Cores.Globals.Web;
 
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Http;
 using VehicleVision.Internal.FileCenter.Context;
 using VehicleVision.Internal.FileCenter.Services;
 
@@ -65,14 +66,24 @@ public class Startup
             .ConfigureMvcWithAspNetLib(AspNetLib);
 
         // FileCenter サーバーの初期化
-        this.FileCenterServer = new Server();
+        var drivePaths = new DrivePaths(Env.AppLocalDir);
+        var infrastructure = DriveInfrastructureSettings.Load(drivePaths);
+        AzureFileStorage? blobStorage = null;
+        if (infrastructure.FileStorageProvider.Equals("AzureBlob", StringComparison.OrdinalIgnoreCase))
+        {
+            blobStorage = new AzureFileStorage(infrastructure);
+            blobStorage.InitializeAsync().GetAwaiter().GetResult();
+        }
+        Func<string, FileSystem>? legacyStorage = blobStorage == null ? null : root => new AzureBlobFileSystem(blobStorage, root,
+            System.IO.Path.Combine(System.IO.Path.GetTempPath(), "VehicleVision.FileCenter", "LegacyWrites"));
+        this.FileCenterServer = new Server(enforceSingleInstance: !Configuration.GetValue<bool>("FileCenter:ManagedHosting"), storageFactory: legacyStorage);
 
         // シングルトンサービスの注入
         services.AddSingleton(this.FileCenterServer);
 
         // 全ページ共通コンテキストの注入
         services.AddScoped<PageContext>();
-        services.AddDriveServices(new DrivePaths(Env.AppLocalDir));
+        services.AddDriveServices(drivePaths, blobStorage);
     }
 
     // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
@@ -121,6 +132,13 @@ public class Startup
         // ルートマップを定義
         app.UseEndpoints(endpoints =>
         {
+            endpoints.MapGet("/healthz", async context =>
+            {
+                context.Response.Headers.CacheControl = "no-store";
+                context.Response.ContentType = "application/json";
+                await context.Response.WriteAsync("{\"status\":\"ready\"}");
+            }).AllowAnonymous();
+
             endpoints.MapControllerRoute(
                 name: "upload_top",
                 pattern: $"{FileCenterConsts.FileBrowserUploadInboxHttpDir}/",

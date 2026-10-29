@@ -78,6 +78,10 @@ jobs:
           foreach ($excluded in @('Frontend', 'Local', 'Log')) {
             if (Test-Path (Join-Path 'TestResults/publish' $excluded)) { throw "Unexpected published directory: $excluded" }
           }
+      - name: Test managed host from published application
+        if: matrix.configuration == 'Release'
+        shell: pwsh
+        run: ./scripts/smoke.ps1 -Configuration Release -ManagedHost -PublishPath TestResults/publish
       - name: Save unit test results
         if: always()
         uses: actions/upload-artifact@v7
@@ -87,17 +91,18 @@ jobs:
           retention-days: 7
 
   infrastructure:
-    name: SQL Server and Redis integration
+    name: SQL Server, Redis and Blob integration
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       FILECENTER_TEST_REDIS_CONFIGURATION: localhost:6379
+      FILECENTER_TEST_BLOB_CONNECTION_STRING: UseDevelopmentStorage=true
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
-      - name: Start disposable SQL Server and Redis
+      - name: Start disposable SQL Server, Redis and Blob storage
         shell: bash
         run: |
           password="$(openssl rand -base64 32)Aa1!"
@@ -105,6 +110,7 @@ jobs:
           echo "FILECENTER_TEST_SQLSERVER_CONNECTION=Server=localhost,1433;User Id=sa;Password=$password;Encrypt=true;TrustServerCertificate=true" >> "$GITHUB_ENV"
           docker run --name filecenter-test-sql -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$password" -p 1433:1433 -d mcr.microsoft.com/mssql/server:2022-latest
           docker run --name filecenter-test-redis -p 6379:6379 -d redis:7-alpine
+          docker run --name filecenter-test-blob -p 10000:10000 -d mcr.microsoft.com/azure-storage/azurite:3.37.0 azurite-blob --blobHost 0.0.0.0 --disableTelemetry
           ready=false
           for attempt in $(seq 1 60); do
             if docker exec filecenter-test-sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$password" -C -Q 'SELECT 1' >/dev/null 2>&1; then
@@ -117,6 +123,9 @@ jobs:
           docker exec filecenter-test-redis redis-cli ping
       - name: Verify both database providers, session stores and authorization
         run: dotnet test tests/VehicleVision.Internal.FileCenter.Tests -c Release --nologo --logger trx --results-directory TestResults
+      - name: Test managed-host guest, PIN and shared workflows on private Blob storage
+        shell: pwsh
+        run: ./scripts/smoke.ps1 -Configuration Release -ManagedHost -BlobStorage
       - name: Save integration test results
         if: always()
         uses: actions/upload-artifact@v7
@@ -126,4 +135,4 @@ jobs:
           retention-days: 7
       - name: Remove disposable services
         if: always()
-        run: docker rm -f filecenter-test-sql filecenter-test-redis
+        run: docker rm -f filecenter-test-sql filecenter-test-redis filecenter-test-blob

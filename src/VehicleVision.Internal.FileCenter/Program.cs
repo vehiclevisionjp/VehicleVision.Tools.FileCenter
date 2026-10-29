@@ -21,6 +21,8 @@ public class Program
 {
     public static int Main(string[] args)
     {
+        if (FileCenterHosting.IsManagedHost(args)) return FileCenterHosting.Run(args);
+
         const string appName = FileCenterConsts.AppName;
 
         return StandardMainFunctions.DaemonMain.DoMain(

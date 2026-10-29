@@ -22,8 +22,10 @@ public sealed record DrivePaths(string Root, string? SharedObjectDirectory = nul
     public string DatabaseFile => Path.Combine(Root, "Drive.db");
 }
 
-public sealed class DriveStorage(DriveDbContext db, DriveAccess access, DrivePaths paths)
+public sealed class DriveStorage(DriveDbContext db, DriveAccess access, DrivePaths paths, IDriveObjectStore? objectStore = null)
 {
+    private readonly IDriveObjectStore objects = objectStore ?? new LocalDriveObjectStore(paths);
+    public Task<Stream> OpenReadAsync(Guid id, CancellationToken cancel = default) => objects.OpenReadAsync(id, cancel);
     public string ObjectPath(Guid id) => Path.Combine(paths.ObjectDirectory, id.ToString("N"));
 
     public async Task CheckParentAsync(Guid siteId, Guid? parentId, CancellationToken cancel)
@@ -49,7 +51,6 @@ public sealed class DriveStorage(DriveDbContext db, DriveAccess access, DrivePat
         await CheckParentAsync(site.Id, parentId, cancel);
         if (files.Count == 0 || files.Count > fileLimit || files.Any(x => x.Length < 0) || files.Aggregate(0m, (sum, x) => sum + x.Length) > byteLimit)
             throw new ArgumentException("ファイル数または合計サイズがアップロード上限を超えています。");
-        Directory.CreateDirectory(paths.ObjectDirectory);
         var created = new List<Guid>();
         var pending = new List<DriveNode>();
         await using var transaction = await db.Database.BeginTransactionAsync(cancel);
@@ -60,19 +61,18 @@ public sealed class DriveStorage(DriveDbContext db, DriveAccess access, DrivePat
             {
                 var name = DriveNames.Validate(file.FileName.Replace('\\', '/').Split('/').Last());
                 var node = new DriveNode { SiteId = site.Id, ParentId = parentId, Name = name, UploaderId = userId };
-                created.Add(node.Id);
-                await using (var output = new FileStream(ObjectPath(node.Id), FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, FileOptions.Asynchronous))
                 await using (var input = file.OpenReadStream())
                 {
-                    var buffer = new byte[65536];
-                    int count;
-                    while ((count = await input.ReadAsync(buffer, cancel)) != 0)
+                    ArgumentException? limitFailure = null;
+                    using var counted = new DriveUploadReadStream(input, count =>
                     {
                         total = checked(total + count);
-                        if (total > byteLimit) throw new ArgumentException("アップロードの合計サイズが上限を超えています。");
-                        await output.WriteAsync(buffer.AsMemory(0, count), cancel);
-                        node.Length += count;
-                    }
+                        if (total > byteLimit) throw limitFailure = new ArgumentException("アップロードの合計サイズが上限を超えています。");
+                    });
+                    try { await objects.SaveAsync(node.Id, counted, cancel); }
+                    catch (Exception) when (limitFailure != null) { throw limitFailure; }
+                    created.Add(node.Id);
+                    node.Length = counted.BytesRead;
                 }
                 pending.Add(node);
                 db.Nodes.Add(node);
@@ -82,7 +82,7 @@ public sealed class DriveStorage(DriveDbContext db, DriveAccess access, DrivePat
         }
         catch
         {
-            foreach (var id in created) File.Delete(ObjectPath(id));
+            foreach (var id in created) await objects.DeleteAsync(id, CancellationToken.None);
             foreach (var node in pending) db.Entry(node).State = EntityState.Detached;
             throw;
         }
@@ -149,7 +149,7 @@ public sealed class DriveStorage(DriveDbContext db, DriveAccess access, DrivePat
                     {
                         var entry = archive.CreateEntry(path, CompressionLevel.Fastest);
                         await using var target = entry.Open();
-                        await using var source = new FileStream(ObjectPath(node.Id), FileMode.Open, FileAccess.Read, FileShare.Read, 65536, FileOptions.Asynchronous);
+                        await using var source = await objects.OpenReadAsync(node.Id, cancel);
                         await source.CopyToAsync(target, cancel);
                     }
                 }

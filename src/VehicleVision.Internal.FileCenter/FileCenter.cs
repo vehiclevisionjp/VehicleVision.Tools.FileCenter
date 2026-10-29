@@ -599,7 +599,8 @@ public class UploadOption : INormalizable
 
 public class Server : AsyncService
 {
-    readonly SingleInstance SingleInstance;
+    readonly SingleInstance? SingleInstance;
+    readonly FileSystem Lfs;
 
     // Hive ベースのデータベース
     readonly HiveData<AppSettings> HiveData;
@@ -609,18 +610,18 @@ public class Server : AsyncService
     public AppSettings Db => HiveData.ManagedData;
     public AppSettings DbSnapshot => HiveData.GetManagedDataSnapshot();
 
-    public string RootDirectoryFullPath => PP.Combine(Env.AppRootDir, DbSnapshot.DataStoreRootDir);
+    public string RootDirectoryFullPath => FileCenterHosting.ResolveLegacyRoot(Env.AppRootDir, DbSnapshot.DataStoreRootDir);
 
     readonly LogBrowser Browser;
 
     readonly StatMan Stat;
 
-    public Server(CancellationToken cancel = default) : base(cancel)
+    public Server(CancellationToken cancel = default, bool enforceSingleInstance = true, Func<string, FileSystem>? storageFactory = null) : base(cancel)
     {
         try
         {
             // 多重起動を防止
-            this.SingleInstance = new SingleInstance(FileCenterConsts.SingleInstanceKey);
+            if (enforceSingleInstance) this.SingleInstance = new SingleInstance(FileCenterConsts.SingleInstanceKey);
 
             // 設定データベースの初期化
             this.HiveData = new HiveData<AppSettings>(Hive.SharedLocalConfigHive, FileCenterConsts.HiveSettingsName,
@@ -628,12 +629,14 @@ public class Server : AsyncService
                 policy: HiveSyncPolicy.AutoReadWriteFile,
                 serializer: HiveSerializerSelection.RichJson);
 
+            this.Lfs = storageFactory?.Invoke(RootDirectoryFullPath) ?? VehicleVision.Internal.Cores.Globals.Basic.Lfs;
+
             // 設定データベースに記載されているディレクトリを作成
             CreateRootDirectory();
 
             this.Stat = new StatMan(new StatManConfig { SystemName = "filecenter", LogName = "filecenter_stat" });
 
-            Browser = new LogBrowser(new LogBrowserOptions(this.RootDirectoryFullPath,
+            Browser = new LogBrowser(new LogBrowserOptions(new DirectoryPath(this.RootDirectoryFullPath, Lfs),
                 systemTitle: this.DbSnapshot.WebSiteTitle,
                 stat: this.Stat,
                 flags: LogBrowserFlags.NoPreview | LogBrowserFlags.NoRootDirectory | LogBrowserFlags.SecureJson), FileCenterConsts.FileBrowserDownloadHttpDir);
@@ -1373,6 +1376,8 @@ public class Server : AsyncService
             this.Stat._DisposeSafe();
 
             this.Browser._DisposeSafe();
+
+            if (!ReferenceEquals(Lfs, VehicleVision.Internal.Cores.Globals.Basic.Lfs)) Lfs._DisposeSafe();
 
             this.HiveData._DisposeSafe();
 

@@ -109,7 +109,7 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
     {
         var node = await db.Nodes.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && !x.IsDeleted, cancel);
         if (node == null || node.IsFolder || !await access.CanAsync(node.SiteId, User, DrivePermission.Read, cancel) || !await access.IsReachableAsync(node, cancel)) return NotFound();
-        return PhysicalFile(storage.ObjectPath(node.Id), "application/octet-stream", node.Name, enableRangeProcessing: true);
+        return File(await storage.OpenReadAsync(node.Id, cancel), "application/octet-stream", node.Name, enableRangeProcessing: true);
     }
 
     [HttpPost]
@@ -118,7 +118,7 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
         var nodes = await Selected(id, ids, DrivePermission.Read, cancel);
         if (nodes == null) return NotFound();
         if (nodes.Count == 1 && !nodes[0].IsFolder)
-            return PhysicalFile(storage.ObjectPath(nodes[0].Id), "application/octet-stream", nodes[0].Name, enableRangeProcessing: true);
+            return File(await storage.OpenReadAsync(nodes[0].Id, cancel), "application/octet-stream", nodes[0].Name, enableRangeProcessing: true);
         var stream = await storage.BuildZipAsync(id, nodes, cancel);
         return File(stream, "application/zip", nodes.Count == 1 ? DriveNames.ForZip(nodes[0].Name) + ".zip" : "files.zip");
     }

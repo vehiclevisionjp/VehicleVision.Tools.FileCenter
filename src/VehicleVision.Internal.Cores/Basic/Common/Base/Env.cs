@@ -873,7 +873,10 @@ public static class CoresLocalDirs
 
         if (CoresLib.Mode == CoresMode.Library) dirPrefix = "Lib";
 
-        LocalDir = Path.Combine(Env.AppRootDir, "Local");
+        string? configuredLocalDirectory = Environment.GetEnvironmentVariable("CORES_LOCAL_DIRECTORY");
+        if (!string.IsNullOrWhiteSpace(configuredLocalDirectory) && !Path.IsPathFullyQualified(configuredLocalDirectory))
+            throw new ArgumentException("CORES_LOCAL_DIRECTORY must be an absolute path.");
+        LocalDir = string.IsNullOrWhiteSpace(configuredLocalDirectory) ? Path.Combine(Env.AppRootDir, "Local") : Path.GetFullPath(configuredLocalDirectory);
 
         AppLocalDir = Path.Combine(LocalDir, $"{dirPrefix}_{CoresLib.AppNameFnSafe}");
 

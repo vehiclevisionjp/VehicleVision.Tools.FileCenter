@@ -21,7 +21,14 @@ public sealed record DriveInfrastructureSettings
     public string SessionProvider { get; init; } = "Inproc";
     public string RedisConfiguration { get; init; } = "localhost:6379";
     public string RedisInstanceName { get; init; } = "VehicleVision.FileCenter:";
+    public string FileStorageProvider { get; init; } = "Local";
+    public string BlobServiceUri { get; init; } = "";
+    public string BlobContainerName { get; init; } = "filecenter";
+    public string BlobPrefix { get; init; } = "";
+    public string BlobConnectionString { get; init; } = "";
+    public string BlobManagedIdentityClientId { get; init; } = "";
     public string FileStoragePath { get; init; } = "";
+    public string DataProtectionCertificateThumbprint { get; init; } = "";
     public string DataProtectionCertificatePath { get; init; } = "";
     public string DataProtectionCertificatePassword { get; init; } = "";
 
@@ -37,10 +44,30 @@ public sealed record DriveInfrastructureSettings
             SessionProvider = Env("SESSION_PROVIDER", value.SessionProvider),
             RedisConfiguration = Env("REDIS_CONFIGURATION", value.RedisConfiguration),
             RedisInstanceName = Env("REDIS_INSTANCE_NAME", value.RedisInstanceName),
+            FileStorageProvider = Env("FILE_STORAGE_PROVIDER", value.FileStorageProvider),
+            BlobServiceUri = Env("BLOB_SERVICE_URI", value.BlobServiceUri),
+            BlobContainerName = Env("BLOB_CONTAINER_NAME", value.BlobContainerName),
+            BlobPrefix = Env("BLOB_PREFIX", value.BlobPrefix),
+            BlobConnectionString = Env("BLOB_CONNECTION_STRING", value.BlobConnectionString),
+            BlobManagedIdentityClientId = Env("BLOB_MANAGED_IDENTITY_CLIENT_ID", value.BlobManagedIdentityClientId),
             FileStoragePath = Env("FILE_STORAGE_PATH", value.FileStoragePath),
+            DataProtectionCertificateThumbprint = Env("DATA_PROTECTION_CERTIFICATE_THUMBPRINT", value.DataProtectionCertificateThumbprint),
             DataProtectionCertificatePath = Env("DATA_PROTECTION_CERTIFICATE_PATH", value.DataProtectionCertificatePath),
             DataProtectionCertificatePassword = Env("DATA_PROTECTION_CERTIFICATE_PASSWORD", value.DataProtectionCertificatePassword)
         };
+    }
+
+    public void ValidateForHosting(bool appService)
+    {
+        bool file = !string.IsNullOrWhiteSpace(DataProtectionCertificatePath);
+        bool store = !string.IsNullOrWhiteSpace(DataProtectionCertificateThumbprint);
+        if (file && store) throw new ArgumentException("Choose a Data Protection certificate path or thumbprint, not both.");
+        if (appService && !file && !store) throw new InvalidOperationException("App Service requires a Data Protection certificate. Configure FILECENTER_DATA_PROTECTION_CERTIFICATE_THUMBPRINT or a PFX path before startup.");
+        if (store)
+        {
+            string value = DataProtectionCertificateThumbprint.Replace(" ", "");
+            if (value.Length != 40 || !System.Linq.Enumerable.All(value, char.IsAsciiHexDigit)) throw new ArgumentException("Invalid Data Protection certificate thumbprint.");
+        }
     }
 
     public void ConfigureDatabase(DbContextOptionsBuilder builder, DrivePaths paths)

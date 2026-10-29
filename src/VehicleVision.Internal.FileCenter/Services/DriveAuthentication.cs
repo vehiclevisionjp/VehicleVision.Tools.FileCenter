@@ -81,12 +81,21 @@ public sealed class DriveAuthSettingsStore
 
 public static class DriveAuthentication
 {
-    public static void AddDriveServices(this IServiceCollection services, DrivePaths paths)
+    public static void AddDriveServices(this IServiceCollection services, DrivePaths paths, AzureFileStorage? blobStorage = null)
     {
         Directory.CreateDirectory(paths.Root);
         var infrastructure = DriveInfrastructureSettings.Load(paths);
+        infrastructure.ValidateForHosting(!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("WEBSITE_SITE_NAME")));
         if (!string.IsNullOrWhiteSpace(infrastructure.FileStoragePath)) paths = paths with { SharedObjectDirectory = infrastructure.FileStoragePath };
         services.AddSingleton(paths);
+        if (infrastructure.FileStorageProvider.Equals("AzureBlob", StringComparison.OrdinalIgnoreCase))
+        {
+            if (blobStorage == null) services.AddSingleton<AzureFileStorage>(); else services.AddSingleton(blobStorage);
+            services.AddSingleton<IDriveObjectStore, BlobDriveObjectStore>();
+        }
+        else if (infrastructure.FileStorageProvider.Equals("Local", StringComparison.OrdinalIgnoreCase))
+            services.AddSingleton<IDriveObjectStore, LocalDriveObjectStore>();
+        else throw new ArgumentException("FileStorageProvider must be Local or AzureBlob.");
         services.AddSingleton<DriveAuthSettingsStore>();
         services.AddSingleton(infrastructure);
         services.AddDbContextFactory<DriveDbContext>(options => infrastructure.ConfigureDatabase(options, paths));
@@ -114,6 +123,8 @@ public static class DriveAuthentication
             .PersistKeysToDbContext<DriveDbContext>();
         if (!string.IsNullOrWhiteSpace(infrastructure.DataProtectionCertificatePath))
             protection.ProtectKeysWithCertificate(X509CertificateLoader.LoadPkcs12FromFile(infrastructure.DataProtectionCertificatePath, infrastructure.DataProtectionCertificatePassword));
+        else if (!string.IsNullOrWhiteSpace(infrastructure.DataProtectionCertificateThumbprint))
+            protection.ProtectKeysWithCertificate(infrastructure.DataProtectionCertificateThumbprint.Replace(" ", ""));
         else if (OperatingSystem.IsWindows() && !infrastructure.SessionProvider.Equals("Redis", StringComparison.OrdinalIgnoreCase)) protection.ProtectKeysWithDpapi();
         services.AddSingleton<DriveTicketStore>();
         services.AddOptions<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme).Configure<DriveTicketStore>((options, store) => options.SessionStore = store);
@@ -132,6 +143,7 @@ public static class DriveAuthentication
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<DriveDbContext>();
         await db.Database.EnsureCreatedAsync();
+        if (scope.ServiceProvider.GetService<AzureFileStorage>() is { } blob) await blob.InitializeAsync();
         scope.ServiceProvider.GetRequiredService<DriveAuthSettingsStore>().Initialize();
         var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
         if (!await roles.RoleExistsAsync(DriveAccess.Administrator))

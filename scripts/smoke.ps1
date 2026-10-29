@@ -2,16 +2,26 @@
 param(
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Debug',
     [int]$Port = 0,
-    [switch]$Serve
+    [switch]$Serve,
+    [switch]$ManagedHost,
+    [string]$PublishPath,
+    [switch]$BlobStorage
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $repoRoot 'src/VehicleVision.Internal.FileCenter'
 $testRoot = Join-Path $repoRoot ('TestResults/smoke-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $testRoot -Force | Out-Null
-if (-not (Test-Path (Join-Path $project "bin/$Configuration/net10.0/VehicleVision.Internal.FileCenter.dll"))) { throw 'Build the application before running smoke.ps1.' }
-Copy-Item -Path (Join-Path $project "bin/$Configuration/net10.0/*") -Destination $testRoot -Recurse -Force
-Copy-Item -LiteralPath (Join-Path $project 'wwwroot') -Destination (Join-Path $testRoot 'wwwroot') -Recurse -Force
+if ($PublishPath) {
+    $resolvedPublish = (Resolve-Path -LiteralPath $PublishPath).Path
+    if (-not (Test-Path (Join-Path $resolvedPublish 'VehicleVision.Internal.FileCenter.dll'))) { throw 'Published application is missing.' }
+    Copy-Item -Path (Join-Path $resolvedPublish '*') -Destination $testRoot -Recurse -Force
+} else {
+    if (-not (Test-Path (Join-Path $project "bin/$Configuration/net10.0/VehicleVision.Internal.FileCenter.dll"))) { throw 'Build the application before running smoke.ps1.' }
+    Copy-Item -Path (Join-Path $project "bin/$Configuration/net10.0/*") -Destination $testRoot -Recurse -Force
+    Copy-Item -LiteralPath (Join-Path $project 'wwwroot') -Destination (Join-Path $testRoot 'wwwroot') -Recurse -Force
+}
+$runtimeRoot = if ($ManagedHost) { Join-Path $testRoot 'runtime-data' } else { $testRoot }
 [IO.File]::WriteAllText((Join-Path $testRoot 'approot'), '')
 if ($Port -eq 0) {
     $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
@@ -20,7 +30,7 @@ if ($Port -eq 0) {
     $listener.Stop()
 }
 $baseUrl = "http://localhost:$Port"
-$configRoot = Join-Path $testRoot 'Local/App_VehicleVision.Internal.FileCenter/Config'
+$configRoot = Join-Path $runtimeRoot 'Local/App_VehicleVision.Internal.FileCenter/Config'
 New-Item -ItemType Directory -Path (Join-Path $configRoot 'AppSettings'), (Join-Path $configRoot 'FileCenter') -Force | Out-Null
 @{ Root = @{ HttpPorts = "$Port"; HttpsPorts = ''; LocalHostOnly = $true; IsDevelopmentMode = $true } } | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $configRoot 'AppSettings/WebServer.json') -Encoding UTF8
 @{ PIN = ''; WebSiteTitle = 'VehicleVision FileCenter'; SmtpHostname = ''; ShowRecipientNameTextBox = $true } | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $configRoot 'FileCenter/Settings.json') -Encoding UTF8
@@ -29,6 +39,21 @@ $start = [Diagnostics.ProcessStartInfo]::new()
 $localDotnet = Join-Path $repoRoot '.dotnet/dotnet.exe'
 $start.FileName = if (Test-Path $localDotnet) { $localDotnet } else { (Get-Command dotnet).Source }
 $start.Arguments = 'exec "' + (Join-Path $testRoot 'VehicleVision.Internal.FileCenter.dll') + '" /notelnet Daemon Test'
+if ($ManagedHost) { $start.Arguments = 'exec "' + (Join-Path $testRoot 'VehicleVision.Internal.FileCenter.dll') + '" --web --urls ' + $baseUrl }
+$start.EnvironmentVariables['FILECENTER_DATA_ROOT'] = $runtimeRoot
+$start.EnvironmentVariables['CORES_LOCAL_DIRECTORY'] = Join-Path $runtimeRoot 'Local'
+$start.EnvironmentVariables['FILECENTER_DATABASE_PROVIDER'] = 'SQLite'
+$start.EnvironmentVariables['FILECENTER_DATABASE_CONNECTION_STRING'] = 'Data Source=' + (Join-Path $runtimeRoot 'Local/App_VehicleVision.Internal.FileCenter/Drive.db') + ';Pooling=False'
+$start.EnvironmentVariables['FILECENTER_SESSION_PROVIDER'] = 'Inproc'
+$start.EnvironmentVariables['FILECENTER_FILE_STORAGE_PROVIDER'] = if ($BlobStorage) { 'AzureBlob' } else { 'Local' }
+$start.EnvironmentVariables['FILECENTER_BLOB_PREFIX'] = ''
+if ($BlobStorage) {
+    if (-not $env:FILECENTER_TEST_BLOB_CONNECTION_STRING) { throw 'Set FILECENTER_TEST_BLOB_CONNECTION_STRING for isolated Blob smoke tests.' }
+    $start.EnvironmentVariables['FILECENTER_BLOB_CONNECTION_STRING'] = $env:FILECENTER_TEST_BLOB_CONNECTION_STRING
+    $start.EnvironmentVariables['FILECENTER_BLOB_CONTAINER_NAME'] = 'filecenter-test-' + [Guid]::NewGuid().ToString('N')
+}
+$start.EnvironmentVariables['FILECENTER_FILE_STORAGE_PATH'] = Join-Path $runtimeRoot 'Local/App_VehicleVision.Internal.FileCenter/PrivateFiles'
+foreach ($setting in @('FILECENTER_DATA_PROTECTION_CERTIFICATE_PATH', 'FILECENTER_DATA_PROTECTION_CERTIFICATE_PASSWORD', 'FILECENTER_DATA_PROTECTION_CERTIFICATE_THUMBPRINT', 'FILECENTER_LEGACY_STORAGE_PATH', 'WEBSITE_SITE_NAME', 'WEBSITE_INSTANCE_ID')) { $start.EnvironmentVariables.Remove($setting) }
 $start.WorkingDirectory = $testRoot
 $start.UseShellExecute = $false
 $start.CreateNoWindow = $true
@@ -75,7 +100,12 @@ try {
         catch { Start-Sleep -Milliseconds 300 }
     }
     Assert-True $ready 'Isolated server started'
-    Assert-True (Test-Path (Join-Path $testRoot 'Local/App_VehicleVision.Internal.FileCenter/Config/AppSettings/WebServer.json')) 'New application identity is used'
+    if ($ManagedHost) {
+        $process.StandardInput.Close()
+        Assert-True ((Get-Html '/healthz').Contains('"ready"')) 'Managed host exposes readiness without stdin control'
+        Assert-True (-not (Test-Path (Join-Path $testRoot 'Local'))) 'Managed host writes outside the deployed application directory'
+    }
+    Assert-True (Test-Path (Join-Path $runtimeRoot 'Local/App_VehicleVision.Internal.FileCenter/Config/AppSettings/WebServer.json')) 'New application identity is used'
     Assert-True (-not (Test-Path (Join-Path $testRoot 'Local/App_IPA.DN.FileCenter'))) 'Legacy identity is not created'
     Assert-True ($homeHtml.Contains('data-upload-input') -and $homeHtml.Contains('data-upload-row hidden="hidden"')) 'Razor upload rows and hidden state rendered'
     Assert-True ($homeHtml.Contains('/dist/css/site.css?v=') -and $homeHtml.Contains('/dist/js/site.js?v=')) 'Versioned local assets referenced'
@@ -95,6 +125,19 @@ try {
     $bytes = $http.GetByteArrayAsync($result.GeneratedUrlFirstFileAuthCredentialDirect).GetAwaiter().GetResult()
     Assert-True ([Text.Encoding]::UTF8.GetString($bytes) -eq 'FileCenter frontend integration sample.') 'Uploaded file downloads unchanged'
 
+    $encryptedFields = @{ json = 'true'; getfile = 'false'; getdir = 'false'; auth = 'true'; zip = 'false'; days = '1'; log = 'true' }
+    $encrypted = Post-Form ($baseUrl + '/Uploader/Upload') $encryptedFields $true | ConvertFrom-Json
+    $encryptedRequest = [Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Get, $encrypted.GeneratedUrlFirstFileDirect)
+    $encodedCredentials = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($encrypted.GeneratedUserName + ':' + $encrypted.GeneratedPassword))
+    $encryptedRequest.Headers.Authorization = [Net.Http.Headers.AuthenticationHeaderValue]::new('Basic', $encodedCredentials)
+    $encryptedResponse = $http.SendAsync($encryptedRequest).GetAwaiter().GetResult()
+    try { [void]$encryptedResponse.EnsureSuccessStatusCode(); $decryptedBytes = $encryptedResponse.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult() } finally { $encryptedResponse.Dispose(); $encryptedRequest.Dispose() }
+    Assert-True ([Text.Encoding]::UTF8.GetString($decryptedBytes) -eq 'FileCenter frontend integration sample.') 'Legacy encrypted files download unchanged'
+    $encryptedFields.auth = 'false'; $encryptedFields.zip = 'true'
+    $archive = Post-Form ($baseUrl + '/Uploader/Upload') $encryptedFields $true | ConvertFrom-Json
+    $zipBytes = $http.GetByteArrayAsync($archive.GeneratedUrlFirstFileAuthCredentialDirect).GetAwaiter().GetResult()
+    Assert-True ($zipBytes.Length -gt 4 -and $zipBytes[0] -eq 0x50 -and $zipBytes[1] -eq 0x4b) 'Legacy ZIP writer works with random-access storage'
+
     $fields.json = 'false'
     $resultHtml = Post-Form ($baseUrl + '/Uploader/Upload') $fields $true
     Assert-True ($resultHtml.Contains('data-copy-target="textbody"') -and $resultHtml.Contains('language-json')) 'Upload result renders copy action and JSON'
@@ -109,6 +152,10 @@ try {
     $guestResult = Post-Form $guest.GeneratedUrlUploadDir @{ json = 'false'; getfile = 'false'; getdir = 'false' } $true
     Assert-True ($guestResult.Contains('data-copy-target="textbody"')) 'Guest upload result renders'
 
+    $overwritten = Post-Form $guest.GeneratedUrlUploadDir @{ json = 'true'; getfile = 'false'; getdir = 'false' } $true | ConvertFrom-Json
+    $overwrittenBytes = $http.GetByteArrayAsync($overwritten.GeneratedUrlFirstFileAuthCredentialDirect).GetAwaiter().GetResult()
+    Assert-True ([Text.Encoding]::UTF8.GetString($overwrittenBytes) -eq 'FileCenter frontend integration sample.') 'Legacy overwrite and history rotation preserve the uploaded file'
+
     [void](Post-Form ($baseUrl + '/delete/') @{ url = $result.GeneratedUrlDirAuthCredentialDirect; code = $result.DeleteCode } $false 400)
     Write-Output 'PASS Emergency deletion rejects requests without antiforgery token'
     $deleteForm = Get-Html '/delete/'
@@ -119,15 +166,20 @@ try {
     $download = $http.GetAsync($result.GeneratedUrlFirstFileAuthCredentialDirect).GetAwaiter().GetResult()
     try { Assert-True (-not $download.IsSuccessStatusCode) 'Deleted URL rejects downloads' }
     finally { $download.Dispose() }
-    & (Join-Path $PSScriptRoot 'drive-smoke.ps1') -BaseUrl $baseUrl -RuntimeRoot $testRoot
+    & (Join-Path $PSScriptRoot 'drive-smoke.ps1') -BaseUrl $baseUrl -RuntimeRoot $runtimeRoot
     if ($Serve) {
-        @{ BaseUrl = $baseUrl; RuntimeRoot = $testRoot; GuestUrl = $guest.GeneratedUrlUploadDir } | ConvertTo-Json | Set-Content (Join-Path $repoRoot 'TestResults/manual-session.json') -Encoding UTF8
+        @{ BaseUrl = $baseUrl; RuntimeRoot = $runtimeRoot; GuestUrl = $guest.GeneratedUrlUploadDir } | ConvertTo-Json | Set-Content (Join-Path $repoRoot 'TestResults/manual-session.json') -Encoding UTF8
         Write-Output "Demo server ready: $baseUrl (stop by creating TestResults/stop-manual)"
         while (-not (Test-Path (Join-Path $repoRoot 'TestResults/stop-manual')) -and -not $process.HasExited) { Start-Sleep -Milliseconds 500 }
     }
-    $process.StandardInput.WriteLine('')
-    Assert-True ($process.WaitForExit(10000)) 'Server stops on Enter'
-    Assert-True ($process.ExitCode -eq 0) 'Server exits successfully'
+    if ($ManagedHost) {
+        Assert-True (-not $process.HasExited) 'Managed host remains running without stdin'
+        $process.Kill(); $process.WaitForExit()
+    } else {
+        $process.StandardInput.WriteLine('')
+        Assert-True ($process.WaitForExit(10000)) 'Server stops on Enter'
+        Assert-True ($process.ExitCode -eq 0) 'Server exits successfully'
+    }
     Assert-True (-not $stdout.Result.Contains('Task exception:')) 'No background task exceptions during startup or workflows'
 }
 finally {
