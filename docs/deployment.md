@@ -1,5 +1,7 @@
 # 構成と運用
 
+[ドキュメント一覧](README.md) / [導入確認・復元・障害対応](operations.md)
+
 ## 初回起動と設定ファイル
 
 アプリ識別子は `VehicleVision.Internal.FileCenter` です。以下の相対パスは、起動時のアプリ本体フォルダを基準にします。旧識別子・旧領域からの自動移行処理はありません。
@@ -68,6 +70,8 @@ DB権限は初期作成に必要な権限と通常運用時の権限を考慮し
 
 Data ProtectionのキーリングはDBに保存します。Windowsの単一ノード・Inprocでは標準でDPAPIを利用します。Redisや複数ノードでは共通のPFXとパスワードを各ノードに設定し、同じ証明書でキーを復号できるようにしてください。Redis利用時に証明書を省略するとキーリングはDB内で暗号化されません。秘密鍵は公開用の `wwwroot` に置かず、実行アカウントだけが読める場所に保管します。
 
+Windowsの標準DPAPIは、キーを暗号化したWindowsアカウント・実行環境に依存します。別アカウント・別マシンへの復元では、DBをコピーするだけでは復号できない場合があります。初期導入時から復元先で利用可能なPFX方式を選び、別環境への復元を検証してください。既存キーをPFXへ自動で再暗号化する機能はありません。後からPFXを設定・交換しても、既存のDPAPIキーや旧証明書で保護したキーは自動変換されません。根拠は[Microsoftのキー暗号化仕様](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/implementation/key-encryption-at-rest?view=aspnetcore-10.0)を参照してください。
+
 ## SAMLとGoogle Workspace
 
 Google WorkspaceにはカスタムSAMLアプリとして接続します。OIDCやDirectory APIによるユーザー同期は実装していません。ユーザーは管理者が作成するかCSVで事前登録します。
@@ -91,6 +95,38 @@ SP要求への署名や暗号化アサーション用のPFXが必要な場合は
 
 実Google Workspaceテナントとの疎通は、対象テナント・公開ホスト・証明書を設定した後の運用環境で確認します。自動テストでは検証用の署名付きSAML応答と、不正な署名・要求ID・Audience・Issuer・宛先・期限・再利用を検証しています。
 
+## publish成果物の準備
+
+Windowsのリポジトリルートで、セットアップ・検証後に作成します。
+
+```powershell
+.\scripts\dev.ps1 Setup
+.\scripts\dev.ps1 Verify -Configuration Release
+$env:DOTNET_CLI_HOME = Join-Path $PWD '.cli'
+$env:NUGET_PACKAGES = Join-Path $PWD '.packages'
+$dotnet = if (Test-Path '.dotnet/dotnet.exe') { '.dotnet/dotnet.exe' } else { 'dotnet' }
+& $dotnet publish src/VehicleVision.Internal.FileCenter -c Release --no-restore -p:PublishReadyToRun=false -o TestResults/publish
+if ($LASTEXITCODE -ne 0) { throw 'publish failed' }
+```
+
+この例はReadyToRunを使わないframework-dependent配布です。実行先には対応する.NET 10のASP.NET Core Runtimeが必要です。[Microsoftの配布方式の説明](https://learn.microsoft.com/en-us/dotnet/core/deploying/)も参照してください。
+`TestResults/publish/` のDLLだけでなく、`wwwroot`、依存DLL・runtimes、runtimeconfig/deps、ライセンスを含む全成果物を新しい配置先へコピーします。
+Git管理のソースや `Frontend/node_modules` を運用先で展開する必要はありません。
+
+起動前に、実行アカウント・公開範囲・割り当てたポート・保存先を設定します。開発用 `Debug` が作るHTTP 18081と、本番のポート設定を混同しないでください。
+新規設定を用意せずに直接起動する場合の既定ポートはHTTP 80 / HTTPS 443です。最初はlocalhost限定等、確認用の公開範囲で起動します。
+
+対話的な疎通確認は、配置先をカレントディレクトリにし、空の `approot` マーカーを置いて実行します。このマーカーで設定・データの基準を配置先に固定し、親のソースフォルダを基準として検出することを防ぎます。Enterで正常停止します。
+
+```powershell
+if (-not (Test-Path .\approot)) { New-Item -ItemType File -Path .\approot | Out-Null }
+dotnet .\VehicleVision.Internal.FileCenter.dll /notelnet Daemon Test
+```
+
+常時運用の起動・停止・再起動は、組織のサービス管理方法と実行アカウントを決めて構成します。この手順はサービス登録を自動実行しません。
+本番導入、更新・切り戻し、復元時の確認は[運用手順](operations.md)に従って記録してください。
+
+
 ## バックアップと更新
 
 DBにはユーザー・権限・階層・表示名・ゲストリンク・認証設定・Data Protectionキー等を保存し、実ファイルは別ディレクトリへ保存します。バックアップは両方が対応する時点で取得してください。SQLiteではアプリを停止して `Drive.db` と関連ファイルを含めて取得するか、SQLite対応のバックアップ方法を使用します。SQL ServerではDBのバックアップ機能を使用します。
@@ -98,6 +134,8 @@ DBにはユーザー・権限・階層・表示名・ゲストリンク・認証
 `PrivateFiles` または共有ストレージ、従来の `Local/DataRoot` と設定、PFXと復号に必要な情報も保管します。Data Protectionキーを失うと、保護されたゲストリンク情報等を復号できなくなります。Redisのログイン状態は再ログインで再作成できます。
 
 publish出力には `LICENSE`、`NOTICE`、Coresのライセンス、フロント依存のライセンスを同梱します。`Local`・`Log`・開発用の `Frontend` は配布しません。更新時に運用データへpublish出力を混ぜたり、初期設定で既存設定を上書きしないようにします。
+
+詳細な[開発・テスト・CI](development.md)も参照してください。
 
 ## 開発・CIの確認
 

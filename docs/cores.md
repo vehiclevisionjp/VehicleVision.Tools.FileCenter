@@ -1,5 +1,7 @@
 # VehicleVision.Internal.Cores
 
+[ドキュメント一覧](README.md)
+
 FileCenter 専用の共通ライブラリです。`src/VehicleVision.Internal.Cores` の 1 プロジェクトに統合し、
 本体とテストはこのプロジェクトを直接参照します。`vendor`、共有プロジェクト、Lib.Full の二重ビルドは廃止しました。
 

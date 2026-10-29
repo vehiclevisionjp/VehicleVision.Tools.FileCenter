@@ -1,5 +1,7 @@
 # 著作権とライセンス
 
+[ドキュメント一覧](README.md)
+
 このリポジトリのベースはMITではなくApache-2.0です。ルートの[LICENSE](../LICENSE)を変更せず維持し、追加・改変部分にもApache-2.0を適用します。
 
 元のコードの著作権はIPA CyberLab・Daiyuu Nobori氏・SoftEther VPN Project等の元の権利者に残ります。各ソースの既存表示を維持しています。Forkやアプリ名・ロゴの変更によって著作権が移転するわけではありません。

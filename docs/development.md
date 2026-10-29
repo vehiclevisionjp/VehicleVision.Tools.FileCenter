@@ -1,0 +1,116 @@
+# 開発・テスト・CI
+
+[ドキュメント一覧](README.md) / [アプリケーション構成](architecture.md)
+
+## 環境とプロジェクト
+
+開発用の `scripts/dev.ps1` はWindows PowerShell 5.1 / PowerShell 7向けです。Git、Node.js 24以降とnpm、NuGet・npmへの接続が必要です。
+SDKの指定は [global.json](https://github.com/vehiclevisionjp/VehicleVision.Internal.FileCenter/blob/master/global.json)、.NET・npmの依存は各プロジェクトファイルと `package-lock.json` を正とします。
+
+```text
+src/VehicleVision.Internal.FileCenter/       Razor Webアプリ
+  Controllers/                             ゲスト・共有・認証・管理のHTTP入口
+  Data/                                    Identity・サイト・階層・共有のDBモデル
+  Services/                                権限、ファイル、SAML、CSV、セッション
+  Frontend/src/                            TypeScript・SCSS
+  wwwroot/dist/                            生成した配信資産と依存ライセンス
+src/VehicleVision.Internal.Cores/            FileCenter用共通ライブラリ
+tests/VehicleVision.Internal.Cores.Tests/    共通処理の回帰
+tests/VehicleVision.Internal.FileCenter.Tests/  共有・認証・CSV・インフラの回帰
+scripts/                                   セットアップ・ビルド・HTTP回帰
+```
+
+## コマンド
+
+リポジトリのルートで実行します。`Setup` を最初に実行してください。
+
+| コマンド | 処理 |
+| --- | --- |
+| `.\scripts\dev.ps1 Setup` | SDK確認・必要時の導入、npm ci、配信資産ビルド、NuGet復元。 |
+| `.\scripts\dev.ps1 Debug` | 未作成時だけHTTP 18081・localhost限定の設定を作成し、Debugビルド。 |
+| `.\scripts\dev.ps1 Run` | ビルドし、アプリ本体フォルダを基準に対話起動。Enterで停止。 |
+| `.\scripts\dev.ps1 Build -Configuration Release` | フロント資産と.NETのReleaseビルド。 |
+| `.\scripts\dev.ps1 Test` | フロント品質チェックと.NETテスト。 |
+| `.\scripts\dev.ps1 Verify -Configuration Release` | フロント品質チェック、.NET全体再ビルド、回帰テスト。 |
+| `.\scripts\smoke.ps1 -Configuration Release` | ビルド済みのReleaseを隔離フォルダへコピーし、実HTTP検証。 |
+
+`Test` / `Verify` の結果は `TestResults/*.trx` に保存します。
+SDK・NuGet・実行時データ・`node_modules` はGit管理対象外です。
+直接 `dotnet` を使う場合、リポジトリ内SDKを導入した環境では `.dotnet/dotnet.exe` を使い、開発スクリプトと同じキャッシュ設定を使ってください。
+
+VS Codeではリポジトリを開き、推奨C#拡張を有効にして **FileCenter (.NET 10)** をF5で起動します。
+事前タスクが `Debug` を実行します。既存プロセスには **Attach to FileCenter** を利用できます。
+
+## フロントエンド
+
+`src/VehicleVision.Internal.FileCenter/Frontend` で実行します。
+
+```powershell
+npm ci
+npm run verify
+npm run watch
+```
+
+| スクリプト | 処理 |
+| --- | --- |
+| `check` | TypeScript型チェック。 |
+| `lint` | ESLint・Stylelint。 |
+| `format:check` / `format` | Prettier確認 / 整形。 |
+| `build` | 型チェックとesbuild・Sassによる配信資産生成、ライセンスコピー。 |
+| `test` | buildとjsdomによる操作テスト。 |
+| `verify` | lint、整形確認、test。 |
+| `watch` | ソース変更時に再生成。型チェックは別途 `npm run check` で実行。 |
+
+UIはUIkit 3、TypeScript、SCSSで構成します。JavaScriptの挙動は `data-` 属性とリスナーに置き、Razorにインラインハンドラーを追加しません。
+共通のゲスト用ファイル選択は `Views/Shared/_UploadFiles.cshtml`、共有画面の選択操作は `Frontend/src/drive.ts` です。
+テーマは `Frontend/src/styles/` に置きます。Clipboard APIを使えないHTTP環境では選択コピーへフォールバックします。
+
+`wwwroot/dist/` は生成物もGit管理します。変更後は再生成したCSS・JS・ライセンス類を一緒にコミットしてください。
+直接 `dotnet build` / `publish` してもnpmビルドは実行しません。CIは生成物を再ビルドし、差分が出ないことを確認します。
+
+## テストの分担
+
+| 対象 | 主な確認 |
+| --- | --- |
+| Cores | 文字列・ファイル・暗号互換・証明書・埋め込み資産等。 |
+| 共有機能 | ユーザー・グループ権限、階層、重複名、ZIP、削除済み祖先、ゲストリンク。 |
+| 認証・CSV | パスワード・ロック、TOTP・復旧コード、SAML署名・再利用、CSVプレビュー・一括適用・競合時の取り消し。 |
+| 実接続 | SQL Serverのスキーマ・階層・権限、Redisの共有チケット・ログアウト。 |
+| フロント | コピー、ファイル選択、二重送信抑止、メニュー、複数選択、確認取消。 |
+| 実HTTP | ログイン・CSRF、階層・ZIP、CSV、共有解除、ゲスト受付、従来ゲスト共同管理、PINの正誤と認証境界。 |
+
+SQL Server・Redisの実接続2件は、環境変数がなければスキップします。有効にする例は次のとおりです。
+
+```powershell
+$env:FILECENTER_TEST_SQLSERVER_CONNECTION = 'Server=(localdb)\MSSQLLocalDB;Integrated Security=true;TrustServerCertificate=true'
+$env:FILECENTER_TEST_REDIS_CONFIGURATION = 'localhost:6379'
+.\scripts\dev.ps1 Verify
+```
+
+接続先にテスト専用DBの作成・削除権限が必要です。SQL Serverテストは `FileCenterTest_<GUID>` のDBだけを削除し、Redisは固有のプレフィックスだけを使用します。
+この接続文字列の証明書設定はローカル検証用です。本番の構成例は[構成と運用](deployment.md)を参照してください。
+2026-10-29の基準では.NET 68件（共通27・共有41）とフロント13件が成功しています。テスト追加時は実行結果を正としてください。
+
+## HTTP検証と画面撮影
+
+同じアプリ識別子のサーバーが動作中なら、先に停止します。
+
+```powershell
+.\scripts\smoke.ps1 -Configuration Release -Serve -Port 18182
+```
+
+検証後は `TestResults/manual-session.json` に接続先と隔離環境のパスを記録し、デモを起動したままにします。
+停止は `TestResults/stop-manual` の作成で行います。次のデモ起動前に停止マーカーを取り除いてください。
+隔離環境には使い捨ての管理者情報・受付URL・テストファイルを含みます。`TestResults/` 全体をコミット・配布・CI成果物化しないでください。
+
+取説の画像は `docs/images/` に保存します。パスワード、受付URL、削除コード、TOTPのQR・共有キー・復旧コードを表示した画面は収録しません。
+画面の文言や導線を変更した場合は、[操作ガイド](user-guide.md)と対応するスクショも更新します。
+
+## CIと依存更新
+
+[GitHub Actions](https://github.com/vehiclevisionjp/VehicleVision.Internal.FileCenter/blob/master/.github/workflows/build-test.yml)はフロント品質、Windows Debug / Releaseのビルド・回帰・実HTTP、LinuxのSQL Server・Redis実接続を担当します。
+Releaseではpublishに配信資産・ライセンスがあり、開発用 `Frontend`・`Local`・`Log` が混入しないことも確認します。テスト結果の保存はTRXのみ、保持期間は7日です。
+
+[Dependabot](https://github.com/vehiclevisionjp/VehicleVision.Internal.FileCenter/blob/master/.github/dependabot.yml)はnpm・NuGet・Actionsを毎週月曜09:00（日本時間）に確認します。更新はCI結果と互換性を確認して取り込みます。
+TypeScriptのメジャー更新はtypescript-eslintの対応範囲と併せて確認します。更新PRの取り込みはCI結果とレビューを確認して行います。
+非推奨API警告は [Directory.Build.targets](https://github.com/vehiclevisionjp/VehicleVision.Internal.FileCenter/blob/master/Directory.Build.targets) でエラー扱いにしています。その他の既存解析警告は残っています。
