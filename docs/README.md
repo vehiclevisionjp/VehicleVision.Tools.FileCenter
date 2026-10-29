@@ -7,6 +7,7 @@
 | [操作ガイド](user-guide.md) | スクリーンショット付きの送受信、共有エクスプローラー、ZIP、共同管理、TOTP。 |
 | [CSVインポート仕様](account-import.md) | 列名、空欄・更新・グループ追加の意味、GWSのCSV、プレビューと適用。 |
 | [構成と運用](deployment.md) | 初期管理者、設定パス、SQLite / SQL Server、Inproc / Redis、SAML/GWS、publish。 |
+| [Azure App ServiceとBlob Storage](azure-storage.md) | Webホスト、永続領域、Blob設定・RBAC、証明書、バックアップ。 |
 | [運用手順](operations.md) | 本番導入チェックリスト、更新・復元、障害切り分け、受入確認。 |
 | [開発・テスト・CI](development.md) | コマンド、フロント開発、テスト条件、CI、依存更新、ドキュメント更新。 |
 | [アプリケーション構成](architecture.md) | コンポーネント、認証・権限、保存データ、現在の実装範囲。 |
@@ -22,8 +23,8 @@
 
 ## 検証済みの範囲
 
-2026-10-29時点の検証では、WindowsのDebug / Release、フロント品質チェック、実HTTP回帰、SQL Server・Redis実接続、publish時の資産・ライセンス同梱を確認しています。
-実Google Workspaceテナントとの接続と本番展開は、公開URL・証明書・運用アカウントを設定してから確認します。
+2026-10-29時点の検証では、WindowsのDebug / Release、フロント品質チェック、実HTTP回帰、SQL Server・Redis・Azurite実接続、Blob保存の実HTTP、Webホスト、publish時の資産・ライセンス同梱を確認しています。
+Azure実環境・実Google Workspaceテナントとの接続と本番展開は、公開URL・証明書・運用アカウントを設定してから確認します。
 自動テストの成功を、本番環境の設定・受入確認済みという意味では扱いません。
 
 `upstream/` の資料は取り込み元の歴史資料です。現行手順はこの一覧の資料を参照してください。

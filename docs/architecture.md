@@ -13,13 +13,14 @@ flowchart LR
     Drive --> Access[ユーザー・グループ権限]
     Account --> DB[(SQLite または SQL Server)]
     Access --> DB
-    Drive --> Files[PrivateFiles / 共有ストレージ]
-    Legacy --> LegacyFiles[従来のDataStoreRootDir]
+    Drive --> Files[Local / Blob objects]
+    Legacy --> LegacyFiles[Local / Blob legacy]
     Account --> Sessions[Inproc または Redis]
 ```
 
 | 入口 | 主な役割 |
 | --- | --- |
+| `/healthz` | 起動完了を返す匿名ヘルスチェック。依存サービスの毎回の疎通検査は行わない。 |
 | `/`、`/u/`、`/delete/` | 従来の送信、ゲスト領域作成、URLの緊急削除。 |
 | `/Explorer` | 認証ユーザーのサイト一覧。 |
 | `/Explorer/Site/{id}` | サイト内の一覧、階層、検索、選択操作。 |
@@ -59,7 +60,9 @@ PINは従来機能の簡易アクセス用です。PINの入力だけでは共�
 | `DataProtectionKeys` | 保護データのキーリング。PFXでの暗号化設定はノード側。 |
 | `ImportJobs` | 作成管理者に紐付く、保護されたCSV適用計画と期限。 |
 | `SamlRequests` / `SamlReplays` | SAMLの要求対応と再利用防止。 |
-| `PrivateFiles` または `FileStoragePath` | GUID名の実ファイル。表示名はDBに保存。 |
+| `PrivateFiles` / `FileStoragePath` / Blobの `objects/` | GUID名の実ファイル。表示名はDBに保存。 |
+
+実ファイルは `IDriveObjectStore` でLocal/Blobを切り替えます。Blobの従来機能は `AzureBlobFileSystem` が `legacy/` 以下のファイル・ディレクトリメタデータへ対応付けます。書き込みキャッシュとZIPには一時ファイルを使います。保存先の自動移行はありません。詳細は [AzureとBlobの構成](azure-storage.md) を参照してください。
 
 同じ親の下でも表示名を一意制約にしません。ZIP化では重複名に連番を付け、親と子の重複選択をまとめ、空フォルダも収録します。
 ゴミ箱は論理削除です。認証ユーザー用ファイルの物理削除・自動保管期限・ゴミ箱を空にするUIは現在提供していません。
@@ -83,6 +86,7 @@ TOTPは全体・個別の必須設定を持ち、SAMLログインにも適用し
 | SAML | SP起点のログインを利用し、ログアウトはFileCenterのセッションのみを終了します。 |
 | アカウント供給 | 管理者による作成とCSV取込です。OIDC・GWS Directory APIによる同期はありません。 |
 | DB | 初回はEnsureCreatedで作成します。既存スキーマ更新、SQLiteとSQL Serverの間の自動移行はありません。 |
+| Blob | 非公開コンテナーを要求。従来ディレクトリ移動はコピー・削除の組み合わせで、全体は原子的ではない。Azure実環境の受入確認は未実施。 |
 | 複数ノード | DB・Redisだけでなく実ファイル・必要な従来データ・証明書を共有します。実ノード切替は導入先で受入確認します。 |
 
 コードとテストの対応は[開発・テスト・CI](development.md)、運用上の確認は[運用手順](operations.md)を参照してください。

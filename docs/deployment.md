@@ -1,17 +1,17 @@
 # 構成と運用
 
-[ドキュメント一覧](README.md) / [導入確認・復元・障害対応](operations.md)
+[ドキュメント一覧](README.md) / [導入確認・復元・障害対応](operations.md) / [Azure App Service・Blob](azure-storage.md)
 
 ## 初回起動と設定ファイル
 
-アプリ識別子は `VehicleVision.Internal.FileCenter` です。以下の相対パスは、起動時のアプリ本体フォルダを基準にします。旧識別子・旧領域からの自動移行処理はありません。
+アプリ識別子は `VehicleVision.Internal.FileCenter` です。以下の相対パスは、データルートを指定しない従来起動でのアプリ本体フォルダを基準にします。App Serviceや `--web` のデータ配置・ポートは [Azure向け手順](azure-storage.md) を参照してください。旧識別子・旧領域からの自動移行処理はありません。
 
 | パス | 内容 |
 | --- | --- |
 | `Local/App_VehicleVision.Internal.FileCenter/Config/AppSettings/WebServer.json` | HTTP/HTTPSポート、公開範囲等のWebサーバー設定。 |
 | `Local/App_VehicleVision.Internal.FileCenter/Config/FileCenter/Settings.json` | 既存ゲスト機能、PIN、アップロード上限、SMTP等。 |
 | `Local/App_VehicleVision.Internal.FileCenter/Config/Identity/InitialAdministrator.json` | ユーザーが存在しない初回起動時に生成する管理者情報。 |
-| `Local/App_VehicleVision.Internal.FileCenter/Config/Identity/Infrastructure.json` | DB・セッション・共有ストレージ・Data Protection証明書。起動時に読みます。 |
+| `Local/App_VehicleVision.Internal.FileCenter/Config/Identity/Infrastructure.json` | DB・セッション・Local/Blobストレージ・Data Protection証明書。起動時に読みます。 |
 | `Local/App_VehicleVision.Internal.FileCenter/Config/Identity/Authentication.json` | 最初の認証設定と、各ノードのSAML用PFX参照。 |
 | `Local/App_VehicleVision.Internal.FileCenter/Drive.db` | 標準のSQLite DB。 |
 | `Local/App_VehicleVision.Internal.FileCenter/PrivateFiles/` | 認証ユーザーの実ファイル。ファイル名は内部GUIDで管理。 |
@@ -60,15 +60,24 @@ DB権限は初期作成に必要な権限と通常運用時の権限を考慮し
 | `FILECENTER_SESSION_PROVIDER` | `SessionProvider` (`Inproc` / `Redis`) |
 | `FILECENTER_REDIS_CONFIGURATION` | `RedisConfiguration`（StackExchange.Redis形式） |
 | `FILECENTER_REDIS_INSTANCE_NAME` | `RedisInstanceName` |
-| `FILECENTER_FILE_STORAGE_PATH` | `FileStoragePath` |
+| `FILECENTER_FILE_STORAGE_PATH` | `FileStoragePath`（Local方式） |
+| `FILECENTER_FILE_STORAGE_PROVIDER` | `FileStorageProvider` (`Local` / `AzureBlob`) |
+| `FILECENTER_BLOB_SERVICE_URI` | `BlobServiceUri` |
+| `FILECENTER_BLOB_CONTAINER_NAME` | `BlobContainerName`（既定 `filecenter`） |
+| `FILECENTER_BLOB_PREFIX` | `BlobPrefix`（既定は空文字） |
+| `FILECENTER_BLOB_CONNECTION_STRING` | `BlobConnectionString`（非空の場合、接続文字列認証を優先） |
+| `FILECENTER_BLOB_MANAGED_IDENTITY_CLIENT_ID` | `BlobManagedIdentityClientId` |
+| `FILECENTER_DATA_PROTECTION_CERTIFICATE_THUMBPRINT` | `DataProtectionCertificateThumbprint`（PFXパスと併用不可） |
 | `FILECENTER_DATA_PROTECTION_CERTIFICATE_PATH` | `DataProtectionCertificatePath` |
 | `FILECENTER_DATA_PROTECTION_CERTIFICATE_PASSWORD` | `DataProtectionCertificatePassword` |
 
+`FILECENTER_DATA_ROOT` と `FILECENTER_LEGACY_STORAGE_PATH` はJSONの項目ではなく、絶対パスの環境変数です。Webホストのデータルートは [Azure向け手順](azure-storage.md) を参照してください。Blob方式は従来ゲスト機能と共有エクスプローラーの両方に適用されます。保存先を変えるだけでは既存ファイルは移行しません。
+
 認証チケットもサーバー側ストアに保存します。Inprocではプロセス再起動でセッションが失われ、再ログインが必要です。Redisではチケットを共有し、ログアウトによる削除もノード間で反映します。
 
-複数ノードでは、同一DB・Redis・プレフィックス・実ファイルの保存先を共有してください。各ノードの `FileStoragePath` は同じ実体の共有ストレージを指す必要があります。従来ゲスト機能も複数ノードで提供する場合は、その `Local/DataRoot` 等の既存データ・設定も共有構成にする必要があります。Redisを設定するだけではファイルや既存ゲスト設定は共有されません。
+複数ノードでは、同一DB・Redis・プレフィックス・実ファイルの保存先を共有してください。Local方式では各ノードの `FileStoragePath` は同じ実体の共有ストレージを指す必要があります。Blob方式では同じコンテナーと接頭辞を指定します。従来ゲスト機能も複数ノードで提供する場合は、その `Local/DataRoot` 等の既存データ・設定も共有構成にする必要があります。Blobは従来ゲストのデータも保存しますが、設定ファイル・証明書は別に共有・配置が必要です。Redisを設定するだけではファイルや既存ゲスト設定は共有されません。
 
-Data ProtectionのキーリングはDBに保存します。Windowsの単一ノード・Inprocでは標準でDPAPIを利用します。Redisや複数ノードでは共通のPFXとパスワードを各ノードに設定し、同じ証明書でキーを復号できるようにしてください。Redis利用時に証明書を省略するとキーリングはDB内で暗号化されません。秘密鍵は公開用の `wwwroot` に置かず、実行アカウントだけが読める場所に保管します。
+Data ProtectionのキーリングはDBに保存します。App Service以外のWindowsの単一ノード・Inprocでは標準でDPAPIを利用します。App Serviceでは証明書のPFXパスまたは拇印を必須とし、省略時は起動を拒否します。Redisや複数ノードでは共通のPFXとパスワードを各ノードに設定し、同じ証明書でキーを復号できるようにしてください。Redis利用時に証明書を省略するとキーリングはDB内で暗号化されません。秘密鍵は公開用の `wwwroot` に置かず、実行アカウントだけが読める場所に保管します。
 
 Windowsの標準DPAPIは、キーを暗号化したWindowsアカウント・実行環境に依存します。別アカウント・別マシンへの復元では、DBをコピーするだけでは復号できない場合があります。初期導入時から復元先で利用可能なPFX方式を選び、別環境への復元を検証してください。既存キーをPFXへ自動で再暗号化する機能はありません。後からPFXを設定・交換しても、既存のDPAPIキーや旧証明書で保護したキーは自動変換されません。根拠は[Microsoftのキー暗号化仕様](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/implementation/key-encryption-at-rest?view=aspnetcore-10.0)を参照してください。
 
@@ -129,9 +138,9 @@ dotnet .\VehicleVision.Internal.FileCenter.dll /notelnet Daemon Test
 
 ## バックアップと更新
 
-DBにはユーザー・権限・階層・表示名・ゲストリンク・認証設定・Data Protectionキー等を保存し、実ファイルは別ディレクトリへ保存します。バックアップは両方が対応する時点で取得してください。SQLiteではアプリを停止して `Drive.db` と関連ファイルを含めて取得するか、SQLite対応のバックアップ方法を使用します。SQL ServerではDBのバックアップ機能を使用します。
+DBにはユーザー・権限・階層・表示名・ゲストリンク・認証設定・Data Protectionキー等を保存し、実ファイルは別ディレクトリまたはBlobへ保存します。バックアップは両方が対応する時点で取得してください。SQLiteではアプリを停止して `Drive.db` と関連ファイルを含めて取得するか、SQLite対応のバックアップ方法を使用します。SQL ServerではDBのバックアップ機能を使用します。
 
-`PrivateFiles` または共有ストレージ、従来の `Local/DataRoot` と設定、PFXと復号に必要な情報も保管します。Data Protectionキーを失うと、保護されたゲストリンク情報等を復号できなくなります。Redisのログイン状態は再ログインで再作成できます。
+`PrivateFiles` または共有ストレージ、従来の `Local/DataRoot` と設定、Blob方式のコンテナー内データ・メタデータ、PFXと復号に必要な情報も保管します。Data Protectionキーを失うと、保護されたゲストリンク情報等を復号できなくなります。Redisのログイン状態は再ログインで再作成できます。
 
 publish出力には `LICENSE`、`NOTICE`、Coresのライセンス、フロント依存のライセンスを同梱します。`Local`・`Log`・開発用の `Frontend` は配布しません。更新時に運用データへpublish出力を混ぜたり、初期設定で既存設定を上書きしないようにします。
 
@@ -139,14 +148,16 @@ publish出力には `LICENSE`、`NOTICE`、Coresのライセンス、フロン�
 
 ## 開発・CIの確認
 
-`scripts/dev.ps1 Verify -Configuration Debug` と `-Configuration Release` でフロント品質チェックと全.NETテストを実行します。DB・Redis実接続テストをローカルで有効にする場合は、次の環境変数を指定してください。
+`scripts/dev.ps1 Verify -Configuration Debug` と `-Configuration Release` でフロント品質チェックと全.NETテストを実行します。DB・Redis・Blob実接続テストをローカルで有効にする場合は、次の環境変数を指定してください。
 
 ```powershell
 $env:FILECENTER_TEST_SQLSERVER_CONNECTION = 'Server=(localdb)\MSSQLLocalDB;Integrated Security=true;TrustServerCertificate=true'
 $env:FILECENTER_TEST_REDIS_CONFIGURATION = 'localhost:6379'
+# AzuriteのBlobエンドポイントがlocalhost:10000で起動している場合
+$env:FILECENTER_TEST_BLOB_CONNECTION_STRING = 'UseDevelopmentStorage=true'
 .\scripts\dev.ps1 Verify
 ```
 
-SQL Serverテストは `FileCenterTest_<GUID>` の専用DBを作成・削除します。Redisは固有のプレフィックスだけを使用し、全体削除は行いません。環境変数がなければ実接続の2テストはスキップします。
+SQL Serverテストは `FileCenterTest_<GUID>` の専用DBを作成・削除します。Redisは固有のプレフィックスだけを使用し、全体削除は行いません。Blobはテストごとの専用コンテナーを作成・削除します。個別の環境変数がなければ対応する実接続テストをスキップします（SQL Server 1件、Redis 1件、Blob 7件）。
 
-CIはWindowsのDebug・Releaseと実HTTP回帰に加え、Linuxの使い捨てSQL Server・Redisを使い、両プロバイダー・ストアのテストを実行します。DBのテスト用パスワードは実行ごとに生成し、マスクします。テスト結果のみを保存し、隔離環境の認証情報・アップロードファイルは成果物に含めません。
+CIはWindowsのDebug・Releaseと実HTTP回帰に加え、Linuxの使い捨てSQL Server・Redis・Azuriteを使い、両DB・セッションストアとBlobを検証します。Blob保存で従来ゲスト・PIN・共有機能の実HTTP回帰、Windows Releaseでpublish成果物からのWebホスト回帰も実行します。DBのテスト用パスワードは実行ごとに生成し、マスクします。テスト結果のみを保存し、隔離環境の認証情報・アップロードファイルは成果物に含めません。

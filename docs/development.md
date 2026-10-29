@@ -76,20 +76,37 @@ UIはUIkit 3、TypeScript、SCSSで構成します。JavaScriptの挙動は `dat
 | 共有機能 | ユーザー・グループ権限、階層、重複名、ZIP、削除済み祖先、ゲストリンク。 |
 | 認証・CSV | パスワード・ロック、TOTP・復旧コード、SAML署名・再利用、CSVプレビュー・一括適用・競合時の取り消し。 |
 | 実接続 | SQL Serverのスキーマ・階層・権限、Redisの共有チケット・ログアウト。 |
+| Blob・Webホスト | 非公開コンテナー、GUID保存・範囲読取、上限時の取り消し、従来ディレクトリ・メタデータ・競合、外部データルート・証明書設定。 |
 | フロント | コピー、ファイル選択、二重送信抑止、メニュー、複数選択、確認取消。 |
 | 実HTTP | ログイン・CSRF、階層・ZIP、CSV、共有解除、ゲスト受付、従来ゲスト共同管理、PINの正誤と認証境界。 |
 
-SQL Server・Redisの実接続2件は、環境変数がなければスキップします。有効にする例は次のとおりです。
+SQL Server 1件・Redis 1件・Blob 7件の実接続テストは、それぞれの環境変数がなければスキップします。有効にする例は次のとおりです。
 
 ```powershell
 $env:FILECENTER_TEST_SQLSERVER_CONNECTION = 'Server=(localdb)\MSSQLLocalDB;Integrated Security=true;TrustServerCertificate=true'
 $env:FILECENTER_TEST_REDIS_CONFIGURATION = 'localhost:6379'
+$env:FILECENTER_TEST_BLOB_CONNECTION_STRING = 'UseDevelopmentStorage=true'
 .\scripts\dev.ps1 Verify
 ```
 
 接続先にテスト専用DBの作成・削除権限が必要です。SQL Serverテストは `FileCenterTest_<GUID>` のDBだけを削除し、Redisは固有のプレフィックスだけを使用します。
 この接続文字列の証明書設定はローカル検証用です。本番の構成例は[構成と運用](deployment.md)を参照してください。
-2026-10-29の基準では.NET 68件（共通27・共有41）とフロント13件が成功しています。テスト追加時は実行結果を正としてください。
+BlobテストにはAzurite 3.37.0のBlobサービス（localhost:10000）等を起動します。テストは `filecenter-test-<GUID>` コンテナーを作成・削除するため、本番用の接続文字列は使いません。Azure SDKのサービスAPI版はAzuriteで検証した `2026-06-06` に固定しています。
+
+2026-10-29の基準では.NET 80件（共通27・FileCenter 53、全実接続を有効化）とフロント13件が成功しています。テスト追加時は実行結果を正としてください。
+
+## Webホスト・BlobのHTTP回帰
+
+Releaseビルド後に実行します。Blobを使わない確認では `-BlobStorage` を省きます。
+
+```powershell
+$env:FILECENTER_TEST_BLOB_CONNECTION_STRING = 'UseDevelopmentStorage=true'
+.\scripts\smoke.ps1 -Configuration Release -ManagedHost -BlobStorage
+# publish成果物から起動する場合（先にpublishしておく）
+.\scripts\smoke.ps1 -Configuration Release -ManagedHost -PublishPath TestResults/publish
+```
+
+Webホストでは起動後の `/healthz`、標準入力を閉じても稼働すること、外部データルートを確認します。Blob保存でも従来の送信・暗号化・ZIP・同名上書き履歴と共有機能のHTTP操作を検証します。CIのLinux環境はAzuriteを使用し、AzureのマネージドID・RBAC・IISの実環境確認を代替しません。
 
 ## HTTP検証と画面撮影
 
@@ -108,7 +125,7 @@ $env:FILECENTER_TEST_REDIS_CONFIGURATION = 'localhost:6379'
 
 ## CIと依存更新
 
-[GitHub Actions](https://github.com/vehiclevisionjp/VehicleVision.Internal.FileCenter/blob/master/.github/workflows/build-test.yml)はフロント品質、Windows Debug / Releaseのビルド・回帰・実HTTP、LinuxのSQL Server・Redis実接続を担当します。
+[GitHub Actions](https://github.com/vehiclevisionjp/VehicleVision.Internal.FileCenter/blob/master/.github/workflows/build-test.yml)はフロント品質、Windows Debug / Releaseのビルド・回帰・実HTTP、LinuxのSQL Server・Redis・Azurite実接続とBlobの実HTTPを担当します。Windows Releaseではpublish成果物からWebホストを起動して確認します。
 Releaseではpublishに配信資産・ライセンスがあり、開発用 `Frontend`・`Local`・`Log` が混入しないことも確認します。テスト結果の保存はTRXのみ、保持期間は7日です。
 
 [Dependabot](https://github.com/vehiclevisionjp/VehicleVision.Internal.FileCenter/blob/master/.github/dependabot.yml)はnpm・NuGet・Actionsを毎週月曜09:00（日本時間）に確認します。更新はCI結果と互換性を確認して取り込みます。

@@ -10,6 +10,7 @@ IPA-DN-FileCenterを元にした、VehicleVision向けファイル共有シス�
 - サイトごとのフォルダ作成制限、ゲストアップロード受付、従来ゲスト領域の共同管理。
 - ID/PASS・SAML・TOTP、管理者によるアカウント管理とCSV一括インポート。
 - SQLite / SQL Server、Inproc / Redisによるサーバー側セッション。
+- Local / Azure Blob Storageでのファイル保存、Azure App Service向けWebホスト。
 - Razor、UIkit 3、TypeScript、SCSSによる画面。配信資産はローカルに同梱。
 
 ## ドキュメント
@@ -21,6 +22,7 @@ IPA-DN-FileCenterを元にした、VehicleVision向けファイル共有シス�
 | 利用者 | [スクリーンショット付き操作ガイド](docs/user-guide.md) |
 | アカウント管理者 | [CSVインポート仕様](docs/account-import.md) |
 | 導入担当者 | [初期設定・SAML/GWS・DB・セッション構成](docs/deployment.md) |
+| Azure構成 | [App Service・Blob・権限・証明書](docs/azure-storage.md) |
 | 運用担当者 | [導入確認・バックアップ・復元・障害対応](docs/operations.md) |
 | 開発者 | [開発・テスト・CI](docs/development.md)、[構成と権限・データ管理](docs/architecture.md) |
 | ライセンス確認 | [著作権とライセンス](docs/licensing.md)、[NOTICE](NOTICE)、[LICENSE](LICENSE) |
