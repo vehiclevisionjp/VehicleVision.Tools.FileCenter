@@ -1,0 +1,13 @@
+@*
+Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+SPDX-License-Identifier: Apache-2.0
+*@
+@if (TempData["DriveMessage"] is string message)
+{
+    <div class="uk-alert uk-alert-success" role="status">@message</div>
+}
+@if (TempData["DriveError"] is string error)
+{
+    <div class="uk-alert uk-alert-danger" role="alert">@error</div>
+}
+<div asp-validation-summary="All" class="uk-alert uk-alert-danger" role="alert"></div>

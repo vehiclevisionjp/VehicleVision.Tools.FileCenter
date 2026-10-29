@@ -1,0 +1,207 @@
+// Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+// SPDX-License-Identifier: Apache-2.0
+
+using System;
+using System.IO;
+using System.Linq;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using VehicleVision.Internal.FileCenter.Data;
+
+namespace VehicleVision.Internal.FileCenter.Services;
+
+public sealed record DriveAuthSettings
+{
+    public bool RequireTotp { get; init; }
+    public bool SamlEnabled { get; init; }
+    public string SamlEntityId { get; init; } = "";
+    public string SamlPublicBaseUrl { get; init; } = "";
+    public string SamlIdpIssuer { get; init; } = "";
+    public string SamlSsoUrl { get; init; } = "";
+    public string SamlCertificatePem { get; init; } = "";
+    public string SamlSigningPfxPath { get; init; } = "";
+    public string SamlSigningPfxPassword { get; init; } = "";
+}
+
+public sealed class DriveAuthSettingsStore
+{
+    private readonly object sync = new();
+    private readonly DriveAuthSettings initial;
+    private readonly IDbContextFactory<DriveDbContext> factory;
+    public DriveAuthSettingsStore(DrivePaths paths, IDbContextFactory<DriveDbContext> factory)
+    {
+        this.factory = factory;
+        Directory.CreateDirectory(paths.IdentityDirectory);
+        var path = Path.Combine(paths.IdentityDirectory, "Authentication.json");
+        initial = File.Exists(path) ? JsonSerializer.Deserialize<DriveAuthSettings>(File.ReadAllText(path)) ?? new() : new();
+    }
+    public DriveAuthSettings Current
+    {
+        get
+        {
+            using var db = factory.CreateDbContext();
+            var entry = db.Configuration.AsNoTracking().SingleOrDefault(x => x.Id == "Authentication");
+            var settings = entry == null ? initial : JsonSerializer.Deserialize<DriveAuthSettings>(entry.ValueJson) ?? initial;
+            return settings with { SamlSigningPfxPath = initial.SamlSigningPfxPath, SamlSigningPfxPassword = initial.SamlSigningPfxPassword };
+        }
+    }
+    public void Initialize()
+    {
+        using var db = factory.CreateDbContext();
+        if (db.Configuration.Any(x => x.Id == "Authentication")) return;
+        db.Configuration.Add(new DriveConfiguration { Id = "Authentication", ValueJson = JsonSerializer.Serialize(initial with { SamlSigningPfxPath = "", SamlSigningPfxPassword = "" }) });
+        try { db.SaveChanges(); }
+        catch (DbUpdateException) when (db.Configuration.AsNoTracking().Any(x => x.Id == "Authentication")) { }
+    }
+    public void Save(DriveAuthSettings value)
+    {
+        if (value.SamlEnabled && (!Uri.TryCreate(value.SamlSsoUrl, UriKind.Absolute, out var sso) || sso.Scheme != "https" || !Uri.TryCreate(value.SamlPublicBaseUrl, UriKind.Absolute, out var origin) || origin.Scheme != "https" || string.IsNullOrWhiteSpace(value.SamlEntityId) || string.IsNullOrWhiteSpace(value.SamlIdpIssuer) || string.IsNullOrWhiteSpace(value.SamlCertificatePem)))
+            throw new ArgumentException("SAMLにはSP Entity ID、IdP Issuer、HTTPSのSSO URL、IdP署名証明書が必要です。");
+        lock (sync)
+        {
+            using var db = factory.CreateDbContext();
+            var entry = db.Configuration.SingleOrDefault(x => x.Id == "Authentication");
+            if (entry == null) { entry = new DriveConfiguration { Id = "Authentication" }; db.Configuration.Add(entry); }
+            entry.ValueJson = JsonSerializer.Serialize(value with { SamlSigningPfxPath = "", SamlSigningPfxPassword = "" });
+            db.SaveChanges();
+        }
+    }
+}
+
+public static class DriveAuthentication
+{
+    public static void AddDriveServices(this IServiceCollection services, DrivePaths paths)
+    {
+        Directory.CreateDirectory(paths.Root);
+        var infrastructure = DriveInfrastructureSettings.Load(paths);
+        if (!string.IsNullOrWhiteSpace(infrastructure.FileStoragePath)) paths = paths with { SharedObjectDirectory = infrastructure.FileStoragePath };
+        services.AddSingleton(paths);
+        services.AddSingleton<DriveAuthSettingsStore>();
+        services.AddSingleton(infrastructure);
+        services.AddDbContextFactory<DriveDbContext>(options => infrastructure.ConfigureDatabase(options, paths));
+        infrastructure.AddCache(services);
+        services.AddSession(options => { options.IdleTimeout = TimeSpan.FromHours(8); options.Cookie.Name = "VehicleVision.FileCenter.Session"; options.Cookie.HttpOnly = true; options.Cookie.IsEssential = true; });
+        services.AddIdentity<DriveUser, IdentityRole>(options =>
+        {
+            options.Password.RequiredLength = 12;
+            options.Lockout.MaxFailedAccessAttempts = 5;
+            options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+            options.User.RequireUniqueEmail = true;
+        }).AddEntityFrameworkStores<DriveDbContext>().AddDefaultTokenProviders();
+        services.ConfigureApplicationCookie(options =>
+        {
+            options.LoginPath = "/Account/Login";
+            options.AccessDeniedPath = "/Account/Denied";
+            options.Cookie.Name = "VehicleVision.FileCenter";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SameSite = SameSiteMode.Lax;
+            options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+            options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        });
+        services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.FromMinutes(1));
+        var protection = services.AddDataProtection().SetApplicationName(FileCenterConsts.AppName)
+            .PersistKeysToDbContext<DriveDbContext>();
+        if (!string.IsNullOrWhiteSpace(infrastructure.DataProtectionCertificatePath))
+            protection.ProtectKeysWithCertificate(X509CertificateLoader.LoadPkcs12FromFile(infrastructure.DataProtectionCertificatePath, infrastructure.DataProtectionCertificatePassword));
+        else if (OperatingSystem.IsWindows() && !infrastructure.SessionProvider.Equals("Redis", StringComparison.OrdinalIgnoreCase)) protection.ProtectKeysWithDpapi();
+        services.AddSingleton<DriveTicketStore>();
+        services.AddOptions<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme).Configure<DriveTicketStore>((options, store) => options.SessionStore = store);
+        services.AddMemoryCache();
+        services.AddSingleton<DriveSamlReplayCache>();
+        services.AddScoped<DriveAccess>();
+        services.AddScoped<DriveStorage>();
+        services.AddScoped<DriveGuestLinks>();
+        services.AddScoped<DriveSaml>();
+        services.AddScoped<DriveAccountImport>();
+        services.AddHostedService<DriveHousekeeping>();
+    }
+
+    public static async Task InitializeDriveAsync(this IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<DriveDbContext>();
+        await db.Database.EnsureCreatedAsync();
+        scope.ServiceProvider.GetRequiredService<DriveAuthSettingsStore>().Initialize();
+        var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+        if (!await roles.RoleExistsAsync(DriveAccess.Administrator))
+            Ensure(await roles.CreateAsync(new IdentityRole(DriveAccess.Administrator)));
+        if (await db.Users.AnyAsync()) return;
+        var paths = scope.ServiceProvider.GetRequiredService<DrivePaths>();
+        Directory.CreateDirectory(paths.IdentityDirectory);
+        string credentialPath = Path.Combine(paths.IdentityDirectory, "InitialAdministrator.json");
+        var credentials = File.Exists(credentialPath)
+            ? JsonSerializer.Deserialize<InitialAdministrator>(File.ReadAllText(credentialPath))!
+            : new InitialAdministrator("admin", Convert.ToBase64String(RandomNumberGenerator.GetBytes(24)) + "aA1!", "admin@filecenter.invalid");
+        if (!File.Exists(credentialPath))
+            await File.WriteAllTextAsync(credentialPath, JsonSerializer.Serialize(credentials, new JsonSerializerOptions { WriteIndented = true }));
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<DriveUser>>();
+        var admin = new DriveUser { UserName = credentials.UserName, Email = credentials.Email, DisplayName = "管理者" };
+        Ensure(await users.CreateAsync(admin, credentials.Password));
+        Ensure(await users.AddToRoleAsync(admin, DriveAccess.Administrator));
+    }
+
+    public sealed record InitialAdministrator(string UserName, string Password, string Email);
+
+    public static async Task<bool> VerifyAuthenticatorAsync(UserManager<DriveUser> users, DriveUser user, string code)
+    {
+        if (await users.IsLockedOutAsync(user)) return false;
+        if (!await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, code))
+        {
+            Ensure(await users.AccessFailedAsync(user));
+            return false;
+        }
+        Ensure(await users.ResetAccessFailedCountAsync(user));
+        return true;
+    }
+
+    public static void Ensure(IdentityResult result)
+    {
+        if (!result.Succeeded) throw new ArgumentException(string.Join(" / ", System.Linq.Enumerable.Select(result.Errors, x => x.Description)));
+    }
+
+    public static IApplicationBuilder UseDriveAccountPolicy(this IApplicationBuilder app)
+        => app.Use(async (context, next) =>
+        {
+            if (context.User.Identity?.IsAuthenticated == true)
+            {
+                var users = context.RequestServices.GetRequiredService<UserManager<DriveUser>>();
+                var user = await users.GetUserAsync(context.User);
+                if (user == null || user.IsDisabled || await users.IsLockedOutAsync(user) || context.User.FindFirstValue(users.Options.ClaimsIdentity.SecurityStampClaimType) != user.SecurityStamp)
+                {
+                    await context.SignOutAsync(IdentityConstants.ApplicationScheme);
+                    context.User = new ClaimsPrincipal(new ClaimsIdentity());
+                }
+                else
+                {
+                    // Refresh roles from the database; revocations don't wait for a cookie refresh.
+                    var identity = (ClaimsIdentity)context.User.Identity;
+                    foreach (var claim in System.Linq.Enumerable.ToArray(identity.FindAll(identity.RoleClaimType))) identity.RemoveClaim(claim);
+                    foreach (string role in await users.GetRolesAsync(user)) identity.AddClaim(new Claim(identity.RoleClaimType, role));
+                    var settings = context.RequestServices.GetRequiredService<DriveAuthSettingsStore>().Current;
+                    bool exempt = context.Request.Path.StartsWithSegments("/Account") || context.Request.Path.StartsWithSegments("/Saml");
+                    if ((settings.RequireTotp || user.RequireTotp || user.TwoFactorEnabled) && (!user.TwoFactorEnabled || !context.User.HasClaim("amr", "mfa")) && !exempt)
+                    {
+                        if (user.TwoFactorEnabled)
+                        {
+                            await context.SignOutAsync(IdentityConstants.ApplicationScheme);
+                            context.Response.Redirect("/Account/Login");
+                        }
+                        else context.Response.Redirect("/Account/Authenticator");
+                        return;
+                    }
+                }
+            }
+            await next();
+        });
+}

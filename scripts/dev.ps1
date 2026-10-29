@@ -94,13 +94,13 @@ try {
             Invoke-Checked $dotnetExe @('build', $solution, '-c', $Configuration, '--nologo')
         }
         'Test' {
-            Invoke-Checked $dotnetExe @('test', $testProject, '-c', $Configuration, '--nologo',
-                '--logger', "trx;LogFileName=cores-$Configuration.trx", '--results-directory', (Join-Path $repoRoot 'TestResults'))
+            Invoke-Checked $dotnetExe @('test', $solution, '-c', $Configuration, '--nologo',
+                '--logger', 'trx', '--results-directory', (Join-Path $repoRoot 'TestResults'))
         }
         'Verify' {
             Invoke-Checked $dotnetExe @('build', $solution, '-c', $Configuration, '--no-incremental', '--nologo')
-            Invoke-Checked $dotnetExe @('test', $testProject, '-c', $Configuration, '--no-build', '--no-restore', '--nologo',
-                '--logger', "trx;LogFileName=cores-$Configuration.trx", '--results-directory', (Join-Path $repoRoot 'TestResults'))
+            Invoke-Checked $dotnetExe @('test', $solution, '-c', $Configuration, '--no-build', '--no-restore', '--nologo',
+                '--logger', 'trx', '--results-directory', (Join-Path $repoRoot 'TestResults'))
         }
         'Run' {
             Invoke-Checked $dotnetExe @('build', $solution, '-c', $Configuration, '--nologo')

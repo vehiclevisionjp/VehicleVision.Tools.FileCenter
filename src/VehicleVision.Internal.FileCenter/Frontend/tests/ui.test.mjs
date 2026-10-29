@@ -275,3 +275,86 @@ test('missing copy targets do not lock the button or show false success', () => 
     dom.window.close();
   }
 });
+
+test('explorer selection updates buttons, all checkbox and modal targets', () => {
+  const dom = page(
+    '<section data-drive-explorer><button data-selection-min="1"></button><button data-selection-exact="1"></button><span data-selection-count></span><input type="checkbox" data-select-all><table><tbody><tr data-drive-row data-node-name="one.txt"><td><input type="checkbox" data-drive-select value="one"></td></tr><tr data-drive-row data-node-name="two.txt"><td><input type="checkbox" data-drive-select value="two"></td></tr><tr data-drive-row data-node-name="three.txt"><td><input type="checkbox" data-drive-select value="three"></td></tr></tbody></table></section><form data-selection-target><input data-selected-node><input data-selected-name></form>',
+  );
+  try {
+    const document = dom.window.document;
+    const buttons = document.querySelectorAll('button');
+    const inputs = document.querySelectorAll('[data-drive-select]');
+    assert.equal(buttons[0].disabled, true);
+    inputs[0].click();
+    assert.equal(buttons[1].disabled, false);
+    assert.equal(
+      document.querySelector('[data-selected-name]').value,
+      'one.txt',
+    );
+    assert.equal(
+      document.querySelector('[data-select-all]').indeterminate,
+      true,
+    );
+    inputs[2].dispatchEvent(
+      new dom.window.MouseEvent('click', { shiftKey: true, bubbles: true }),
+    );
+    assert.equal(
+      document.querySelector('[data-selection-count]').textContent,
+      '3件選択',
+    );
+    assert.equal(buttons[1].disabled, true);
+    assert.equal(
+      document.querySelectorAll('[data-generated-selection]').length,
+      3,
+    );
+    assert.equal(document.querySelector('[data-select-all]').checked, true);
+    inputs[0].dispatchEvent(
+      new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    assert.equal(
+      document.querySelector('[data-selection-count]').textContent,
+      '0件選択',
+    );
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('cancelled confirmation does not leave a submit-once form busy', () => {
+  const dom = page(
+    '<form data-submit-once data-confirm-submit="Confirm"><button data-submit-button>Submit</button></form>',
+  );
+  try {
+    dom.window.confirm = () => false;
+    const form = dom.window.document.querySelector('form');
+    assert.equal(
+      form.dispatchEvent(
+        new dom.window.Event('submit', { cancelable: true, bubbles: true }),
+      ),
+      false,
+    );
+    assert.equal(form.hasAttribute('aria-busy'), false);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('explorer file labels render names as text', () => {
+  const dom = page(
+    '<div data-drive-drop-zone><input type="file" data-drive-files><p data-drive-file-label></p></div>',
+  );
+  try {
+    const input = dom.window.document.querySelector('input');
+    Object.defineProperty(input, 'files', {
+      value: [{ name: '<img src=x>.txt' }],
+    });
+    input.dispatchEvent(new dom.window.Event('change'));
+    assert.match(
+      dom.window.document.querySelector('[data-drive-file-label]').textContent,
+      /1件/,
+    );
+    assert.equal(dom.window.document.querySelector('img'), null);
+  } finally {
+    dom.window.close();
+  }
+});

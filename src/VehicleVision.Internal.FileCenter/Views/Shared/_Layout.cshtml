@@ -4,11 +4,12 @@ Modified for VehicleVision.Internal.FileCenter. See NOTICE for attribution.
 SPDX-License-Identifier: Apache-2.0
 *@
 @{
-    bool authed = (User.Identity?.IsAuthenticated ?? false);
+    bool authed = User.Identity?.IsAuthenticated ?? false;
+    bool admin = User.IsInRole(DriveAccess.Administrator);
     string controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
 }
 <!DOCTYPE html>
-<html lang="ja" data-theme="light">
+<html lang="ja">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -21,40 +22,34 @@ SPDX-License-Identifier: Apache-2.0
     <header class="app-header">
         <nav class="app-navbar" aria-label="メインナビゲーション">
             <div class="app-brand-group">
-                <a class="app-brand" asp-controller="Uploader" asp-action="Index" aria-label="FileCenter トップ">
-                    <img src="~/images/logo.png" width="324" height="132" alt="VehicleVision 株式会社ピー・エム・シー" asp-append-version="true" />
-                </a>
-                <button class="app-menu-toggle uk-button uk-button-default" type="button" data-nav-toggle aria-label="メニュー" aria-expanded="false" aria-controls="main-navigation">
-                    <span data-uk-icon="menu" aria-hidden="true"></span>
-</button>
+                <a class="app-brand" asp-controller="Explorer" asp-action="Index" aria-label="FileCenter トップ"><img src="~/images/logo.png" width="324" height="132" alt="VehicleVision 株式会社ピー・エム・シー" asp-append-version="true" /></a>
+                <button class="app-menu-toggle uk-button uk-button-default" type="button" data-nav-toggle aria-label="メニュー" aria-expanded="false" aria-controls="main-navigation"><span data-uk-icon="menu" aria-hidden="true"></span></button>
             </div>
             <div class="app-menu" id="main-navigation">
                 <div class="app-nav-links">
-                    <a class="app-nav-link" asp-controller="Uploader" asp-action="Index" aria-current="@(controller == "Uploader" ? "page" : null)"><span data-uk-icon="icon: cloud-upload; ratio: .85" aria-hidden="true"></span>ファイルを送る</a>
-                    <a class="app-nav-link" href="/u/" aria-current="@(controller == "Inbox" ? "page" : null)"><span data-uk-icon="icon: folder; ratio: .85" aria-hidden="true"></span>ファイルを受け取る</a>
-                    <a class="app-nav-link" href="/delete/" aria-current="@(controller == "Delete" ? "page" : null)"><span data-uk-icon="icon: trash; ratio: .85" aria-hidden="true"></span>URL の緊急削除</a>
+                    <a asp-controller="Explorer" asp-action="Index" aria-current="@(controller == "Explorer" ? "page" : null)"><span data-uk-icon="grid" aria-hidden="true"></span>共有エクスプローラー</a>
+                    <a asp-controller="Uploader" asp-action="Index" aria-current="@(controller == "Uploader" ? "page" : null)">ファイルを送る</a>
+                    <a href="/u/" aria-current="@(controller == "Inbox" ? "page" : null)">ファイルを受け取る</a>
+                    <a href="/delete/" aria-current="@(controller == "Delete" ? "page" : null)">URL の緊急削除</a>
                 </div>
                 <div class="app-nav-links">
-                    <a class="app-nav-link" id="config_button" asp-controller="AppSettings" asp-action="Index" aria-current="@(controller == "AppSettings" ? "page" : null)"><span data-uk-icon="icon: settings; ratio: .85" aria-hidden="true"></span>設定</a>
                     @if (authed)
                     {
-                        <a class="app-nav-link" id="logout_button" asp-controller="EasyCookieAuth" asp-action="Logout"><span data-uk-icon="icon: sign-out; ratio: .85" aria-hidden="true"></span>ログアウト</a>
+                        <button class="uk-button uk-button-text" type="button" aria-label="アカウントメニュー">@User.Identity?.Name <span data-uk-icon="chevron-down" aria-hidden="true"></span></button>
+                        <div class="app-account-menu" data-uk-dropdown="mode: click; pos: bottom-right">
+                            <a asp-controller="Account" asp-action="Authenticator">二要素認証</a><a asp-controller="Account" asp-action="Password">パスワード変更</a>
+                            @if (admin) { <a asp-controller="Administration" asp-action="Index">ユーザー・グループ管理</a><a asp-controller="Administration" asp-action="Security">認証設定</a><a id="config_button" asp-controller="AppSettings" asp-action="Index">システム設定</a> }
+                            <form asp-controller="Account" asp-action="Logout" method="post"><button class="uk-button uk-button-text" id="logout_button" type="submit">ログアウト</button></form>
+                        </div>
                     }
+                    else { <a asp-controller="Account" asp-action="Login">ログイン</a> }
                 </div>
             </div>
         </nav>
     </header>
-    <main class="app-main" id="main-content" tabindex="-1">
-        @RenderBody()
-        <p class="action-status" id="action-status" role="status" aria-live="polite" aria-atomic="true"></p>
-    </main>
-    <footer class="app-footer">
-        <div>
-            <p>@Page.SiteName | <a href="https://github.com/vehiclevisionjp/VehicleVision.Internal.FileCenter">ソースコード</a> | <a href="https://github.com/vehiclevisionjp/VehicleVision.Internal.FileCenter/blob/master/LICENSE">使用条件</a></p>
-            <p>Modifications Copyright &copy; 2026 PMC Co., Ltd. IT Solution Div.</p>
-            <p>Based on <a href="https://github.com/IPA-CyberLab/IPA-DN-FileCenter">IPA-DN-FileCenter</a>. Copyright &copy; 2020– IPA CyberLab. <a href="https://github.com/vehiclevisionjp/VehicleVision.Internal.FileCenter/blob/master/NOTICE">著作権・ライセンス情報</a></p>
-        </div>
-    </footer>
+    <main class="app-main" id="main-content" tabindex="-1">@RenderBody()<p class="action-status" id="action-status" role="status" aria-live="polite" aria-atomic="true"></p></main>
+    <footer class="app-footer"><div><p>@Page.SiteName | <a href="https://github.com/vehiclevisionjp/VehicleVision.Internal.FileCenter">ソースコード</a> | <a href="https://github.com/vehiclevisionjp/VehicleVision.Internal.FileCenter/blob/master/LICENSE">使用条件</a></p><p>Modifications Copyright &copy; 2026 PMC Co., Ltd. IT Solution Div.</p>
+            <p>Based on <a href="https://github.com/IPA-CyberLab/IPA-DN-FileCenter">IPA-DN-FileCenter</a>. Copyright &copy; 2020– IPA CyberLab. <a href="https://github.com/vehiclevisionjp/VehicleVision.Internal.FileCenter/blob/master/NOTICE">著作権・ライセンス情報</a></p></div></footer>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

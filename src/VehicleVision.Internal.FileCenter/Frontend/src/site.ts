@@ -1,4 +1,5 @@
 import UIkit from 'uikit';
+import { initializeDrive } from './drive';
 import Icons from 'uikit/dist/js/uikit-icons';
 import Prism from 'prismjs';
 import 'prismjs/components/prism-json';
@@ -9,6 +10,7 @@ UIkit.use(Icons);
 
 initializeClipboard();
 initializeForms();
+initializeDrive();
 Prism.highlightAll();
 
 document

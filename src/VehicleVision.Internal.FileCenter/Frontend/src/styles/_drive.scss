@@ -1,0 +1,264 @@
+// Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+// SPDX-License-Identifier: Apache-2.0
+
+.app-main:has(.drive-shell) {
+  max-width: 1500px;
+}
+
+.drive-shell {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 2rem;
+}
+
+.drive-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  align-self: start;
+  padding: 0.5rem 0;
+
+  > a {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.85rem 1rem;
+    border-radius: 0.6rem;
+    color: #43536b;
+    font-size: 0.9rem;
+    text-decoration: none;
+
+    &:hover,
+    &.is-current {
+      color: #19458f;
+      background: #e4edfc;
+    }
+  }
+}
+
+.drive-new-button {
+  margin-bottom: 0.75rem;
+  padding-block: 0.4rem;
+}
+
+.drive-content {
+  min-width: 0;
+  padding: 1.5rem;
+  background: white;
+  border: 1px solid #dbe3ee;
+  border-radius: 0.8rem;
+}
+
+.drive-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+
+  h1 {
+    margin: 0;
+    font-size: 1.6rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+}
+
+.drive-eyebrow {
+  margin: 0 0 0.3rem;
+  font-size: 0.75rem;
+  color: #64768a;
+  letter-spacing: 0.04em;
+}
+
+.drive-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+
+  .uk-button {
+    padding-inline: 0.9rem;
+    font-size: 0.8rem;
+  }
+
+  [data-selection-count] {
+    color: #64768a;
+    font-size: 0.8rem;
+  }
+}
+
+.drive-search,
+.drive-inline-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+
+  > .uk-input,
+  > .uk-select {
+    width: auto;
+    flex: 1;
+    min-width: 130px;
+  }
+
+  > .uk-form-label {
+    margin-bottom: 0;
+  }
+}
+
+.drive-search {
+  max-width: 500px;
+  margin-bottom: 1rem;
+}
+
+.drive-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.drive-table {
+  min-width: 650px;
+  margin-top: 0;
+
+  th {
+    color: #53647a;
+    font-size: 0.8rem;
+  }
+
+  td {
+    vertical-align: middle;
+    font-size: 0.85rem;
+  }
+
+  tr.is-selected {
+    background: #e9f0fe;
+  }
+
+  .drive-check {
+    width: 20px;
+  }
+}
+
+.drive-item-name {
+  min-width: 200px;
+
+  > .uk-icon {
+    margin-right: 0.4rem;
+    color: #64768a;
+  }
+
+  > a {
+    color: #26364a;
+    overflow-wrap: anywhere;
+  }
+}
+
+.drive-site-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 1rem;
+}
+
+.drive-site-card {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 0.75rem;
+  padding: 1.5rem;
+  border: 1px solid #dbe3ee;
+  border-radius: 0.65rem;
+  color: #26364a;
+  overflow-wrap: anywhere;
+
+  &:hover {
+    color: #19458f;
+    background: #f4f7ff;
+    text-decoration: none;
+  }
+}
+
+.drive-empty {
+  padding: 3rem 1rem;
+  text-align: center;
+  color: #64768a;
+
+  h2 {
+    font-size: 1.25rem;
+  }
+}
+
+.drive-auth-card {
+  max-width: 480px;
+  margin-inline: auto;
+
+  h1 {
+    font-size: 1.5rem;
+  }
+}
+
+.drive-drop-zone {
+  margin-bottom: 1.5rem;
+  padding: 1.5rem;
+  border: 2px dashed #afbdd1;
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+
+  &.is-dragging {
+    background: #e9f0fe;
+    border-color: #2459b8;
+  }
+}
+
+.drive-admin-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.2rem;
+}
+
+.drive-recovery-codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.drive-secret {
+  overflow-wrap: anywhere;
+}
+
+.app-account-menu {
+  max-width: 260px;
+
+  a,
+  button {
+    display: block;
+    margin-block: 0.3rem;
+  }
+}
+
+@media screen and (width <= 900px) {
+  .drive-shell {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .drive-sidebar {
+    flex-flow: row wrap;
+  }
+
+  .drive-content {
+    padding: 1rem;
+  }
+}
+
+@media screen and (width <= 600px) {
+  .drive-admin-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .drive-heading h1 {
+    font-size: 1.3rem;
+  }
+}

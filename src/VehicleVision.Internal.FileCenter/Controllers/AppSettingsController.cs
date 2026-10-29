@@ -26,7 +26,7 @@ using VehicleVision.Internal.FileCenter;
 namespace VehicleVision.Internal.FileCenter.Controllers;
 
 [AutoValidateAntiforgeryToken]
-[Authorize]
+[Authorize(Roles = Services.DriveAccess.Administrator)]
 public class AppSettingsController : Controller
 {
     readonly Server Server;

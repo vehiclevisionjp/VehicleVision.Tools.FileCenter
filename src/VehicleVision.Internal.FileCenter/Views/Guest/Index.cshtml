@@ -1,0 +1,20 @@
+@*
+Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+SPDX-License-Identifier: Apache-2.0
+*@
+@model DriveGuestModel
+@{ Page.Title = Model.Complete ? "アップロード完了" : Model.Site.Name + " へのアップロード"; }
+<h1>@Page.Title</h1><div class="uk-card uk-card-default app-card">
+    <partial name="_DriveNotice" />
+    @if (Model.Complete) {
+        <div class="uk-alert uk-alert-success" role="status">@Model.UploadedCount 件のファイルをアップロードしました。</div><p>ありがとうございました。画面を閉じていただいて構いません。</p><a class="uk-button uk-button-default" asp-controller="Guest" asp-action="Index" asp-route-id="@Model.Site.Id" asp-route-token="@Model.Token">続けてアップロードする</a>
+    } else {
+        <p>依頼者のサイトへファイルを送信します。既存のファイルは表示されません。</p>
+        <form method="post" enctype="multipart/form-data" data-submit-once>
+            @Html.AntiForgeryToken()
+            <div class="drive-drop-zone" data-drive-drop-zone><label class="uk-form-label" for="guest-files">送信するファイル（複数可）</label><input type="file" id="guest-files" name="files" multiple required data-drive-files /><p data-drive-file-label>ファイルをここにドロップすることもできます。</p></div>
+            @if (Model.Site.AllowFolderCreation) { <div class="uk-margin"><label class="uk-form-label" for="guest-folder">新しいフォルダ名（任意）</label><input class="uk-input" id="guest-folder" name="folderName" maxlength="200" placeholder="省略するとサイトのルートへ保存します" /></div> }
+            <button class="uk-button uk-button-primary" type="submit" data-submit-button>アップロードする</button>
+        </form>
+    }
+</div>

@@ -22,7 +22,10 @@ to its additions and modifications, not to ownership of the original code.
 Changes in this fork include .NET 10 migration, namespace and project
 reorganization, reduction of Cores to FileCenter's required functionality,
 cryptographic compatibility fixes, VehicleVision branding, UIkit / TypeScript /
-SCSS frontend, tests, documentation, and build / CI tooling.
+SCSS frontend, tests, documentation, and build / CI tooling. Further additions include the
+shared explorer, folder and ZIP operations, user/group permissions, account
+management and CSV import, SAML/TOTP authentication, SQL Server support,
+and Redis-backed sessions.
 
 The original code and this fork's additions and modifications are distributed
 under the Apache License, Version 2.0; see LICENSE. The Cores license is also

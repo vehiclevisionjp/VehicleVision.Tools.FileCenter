@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Debug',
     [int]$Port = 0,
@@ -98,7 +98,9 @@ try {
     $fields.json = 'false'
     $resultHtml = Post-Form ($baseUrl + '/Uploader/Upload') $fields $true
     Assert-True ($resultHtml.Contains('data-copy-target="textbody"') -and $resultHtml.Contains('language-json')) 'Upload result renders copy action and JSON'
-    $guestHtml = Post-Form ($baseUrl + '/u/Create') @{ auth = 'false'; days = '1'; log = 'true'; urlhint = 'manual-demo' }
+    $createForm = Get-Html '/u/'
+    $createToken = [Net.WebUtility]::HtmlDecode([regex]::Match($createForm, 'name="__RequestVerificationToken"[^>]*value="([^"]+)"').Groups[1].Value)
+    $guestHtml = Post-Form ($baseUrl + '/u/Create') @{ auth = 'false'; days = '1'; log = 'true'; urlhint = 'manual-demo'; __RequestVerificationToken = $createToken }
     $json = [regex]::Match($guestHtml, '<code class="language-json">([\s\S]*?)</code>').Groups[1].Value
     $guest = [Net.WebUtility]::HtmlDecode($json) | ConvertFrom-Json
     Assert-True ($guest.GeneratedUrlUploadDir -like "$baseUrl/u/*") 'Guest area created with a local upload URL'
@@ -117,6 +119,7 @@ try {
     $download = $http.GetAsync($result.GeneratedUrlFirstFileAuthCredentialDirect).GetAwaiter().GetResult()
     try { Assert-True (-not $download.IsSuccessStatusCode) 'Deleted URL rejects downloads' }
     finally { $download.Dispose() }
+    & (Join-Path $PSScriptRoot 'drive-smoke.ps1') -BaseUrl $baseUrl -RuntimeRoot $testRoot
     if ($Serve) {
         @{ BaseUrl = $baseUrl; RuntimeRoot = $testRoot; GuestUrl = $guest.GeneratedUrlUploadDir } | ConvertTo-Json | Set-Content (Join-Path $repoRoot 'TestResults/manual-session.json') -Encoding UTF8
         Write-Output "Demo server ready: $baseUrl (stop by creating TestResults/stop-manual)"

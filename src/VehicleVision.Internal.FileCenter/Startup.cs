@@ -23,6 +23,7 @@ using static VehicleVision.Internal.Cores.Globals.Web;
 
 using Microsoft.AspNetCore.Http.Features;
 using VehicleVision.Internal.FileCenter.Context;
+using VehicleVision.Internal.FileCenter.Services;
 
 namespace VehicleVision.Internal.FileCenter;
 
@@ -40,7 +41,7 @@ public class Startup
         StartupHelper = new HttpServerStartupHelper(configuration);
 
         // AspNetLib の初期化: 必要な機能のみ ON にすること
-        AspNetLib = new AspNetLib(AspNetLibFeatures.EasyCookieAuth);
+        AspNetLib = new AspNetLib(AspNetLibFeatures.None);
     }
 
     public IConfiguration Configuration { get; }
@@ -53,14 +54,8 @@ public class Startup
 
         // 基本的な設定を追加
         StartupHelper.ConfigureServices(services);
-
-        // リクエスト数制限機能を追加
+// リクエスト数制限機能を追加
         services.AddHttpRequestRateLimiter<HttpRequestRateLimiterHashKeys.SrcIPAddress>(_ => { });
-
-        ////// Cookie 認証機能を追加
-        EasyCookieAuth.LoginFormMessage.TrySet(@"システム設定を変更するには、管理者アカウントでログインしてください。アカウントが不明な場合はシステム管理者へお問い合わせください。");
-        EasyCookieAuth.AuthenticationPasswordValidator = StartupHelper.SimpleBasicAuthenticationPasswordValidator;
-        EasyCookieAuth.ConfigureServices(services, !StartupHelper.ServerOptions.AutomaticRedirectToHttpsIfPossible);
 
         // Razor ページを追加
         services.AddRazorPages();
@@ -77,12 +72,15 @@ public class Startup
 
         // 全ページ共通コンテキストの注入
         services.AddScoped<PageContext>();
+        services.AddDriveServices(new DrivePaths(Env.AppLocalDir));
     }
 
     // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
     public void Configure(IApplicationBuilder app, IWebHostEnvironment env, IHostApplicationLifetime lifetime)
     {
-        // リクエスト数制限
+        app.ApplicationServices.InitializeDriveAsync().GetAwaiter().GetResult();
+
+// リクエスト数制限
         app.UseHttpRequestRateLimiter<HttpRequestRateLimiterHashKeys.SrcIPAddress>();
 
         // wwwroot ディレクトリを static ファイルのルートとして追加
@@ -114,7 +112,9 @@ public class Startup
         app.UseRouting();
 
         // 認証・認可を実施
+        app.UseSession();
         app.UseAuthentication();
+        app.UseDriveAccountPolicy();
         app.UseAuthorization();
         StartupHelper.ConfigureAuth(app, env);
 

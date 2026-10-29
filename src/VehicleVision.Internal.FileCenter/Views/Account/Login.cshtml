@@ -1,0 +1,23 @@
+@*
+Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+SPDX-License-Identifier: Apache-2.0
+*@
+@model DriveLoginModel
+@{ Page.Title = "ログイン"; }
+<div class="drive-auth-card uk-card uk-card-default app-card">
+    <h1>共有エクスプローラーにログイン</h1>
+    <p>登録されたユーザーIDとパスワードでログインしてください。</p>
+    <partial name="_DriveNotice" />
+    <form asp-action="Login" method="post" data-submit-once>
+        <input asp-for="ReturnUrl" type="hidden" />
+        <div class="uk-margin"><label asp-for="UserName" class="uk-form-label">ユーザーID</label><input asp-for="UserName" class="uk-input" autocomplete="username" required /></div>
+        <div class="uk-margin"><label asp-for="Password" class="uk-form-label">パスワード</label><input asp-for="Password" class="uk-input" autocomplete="current-password" required /></div>
+        <button class="uk-button uk-button-primary" type="submit" data-submit-button>ログイン</button>
+    </form>
+    @if (Model.SamlEnabled)
+    {
+        <hr /><a class="uk-button uk-button-default" asp-controller="Saml" asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl">組織のアカウントでログイン（SAML）</a>
+    }
+    <p class="uk-text-meta uk-margin-top">アカウントが不明な場合はシステム管理者へお問い合わせください。</p>
+    <a href="/">ゲスト・PINアクセスを利用する</a>
+</div>

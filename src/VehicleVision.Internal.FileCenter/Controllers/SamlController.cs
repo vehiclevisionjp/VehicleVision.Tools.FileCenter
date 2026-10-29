@@ -1,0 +1,80 @@
+// Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+// SPDX-License-Identifier: Apache-2.0
+
+using System;
+using System.Security.Authentication;
+using System.Text;
+using System.Threading.Tasks;
+using System.Xml.Linq;
+using ITfoxtec.Identity.Saml2;
+using ITfoxtec.Identity.Saml2.MvcCore;
+using ITfoxtec.Identity.Saml2.Schemas;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
+using VehicleVision.Internal.FileCenter.Data;
+using VehicleVision.Internal.FileCenter.Services;
+
+namespace VehicleVision.Internal.FileCenter.Controllers;
+
+[AllowAnonymous, Route("Saml")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class SamlController(DriveSaml saml, DriveAuthSettingsStore settings, SignInManager<DriveUser> signIn, UserManager<DriveUser> users, ILogger<SamlController> logger) : Controller
+{
+    [HttpGet("Login")]
+    public IActionResult Login(string? returnUrl = null)
+    {
+        if (!settings.Current.SamlEnabled) return NotFound();
+        if (!Request.IsHttps) return BadRequest("SAMLログインにはHTTPSの公開URLを使用してください。");
+        var config = saml.Configuration();
+        var request = new Saml2AuthnRequest(config) { AssertionConsumerServiceUrl = new Uri(saml.Acs) };
+        var state = saml.Begin(Response, request.IdAsString, Url.IsLocalUrl(returnUrl) ? returnUrl! : "/Explorer");
+        var binding = new Saml2RedirectBinding { RelayState = state };
+        return binding.Bind(request).ToActionResult();
+    }
+
+    [HttpPost("Acs"), IgnoreAntiforgeryToken, RequestSizeLimit(1048576)]
+    public async Task<IActionResult> Acs()
+    {
+        try
+        {
+            if (!settings.Current.SamlEnabled || !Request.IsHttps) return BadRequest();
+            var http = Request.ToGenericHttpRequest(validate: true);
+            var binding = new Saml2PostBinding();
+            var pending = saml.ValidateCorrelation(Request, Request.Form["RelayState"]);
+            var response = new Saml2AuthnResponse(saml.Configuration());
+            binding.ReadSamlResponse(http, response);
+            if (response.Status != Saml2StatusCodes.Success) throw new AuthenticationException("SAML認証が拒否されました。");
+            binding.Unbind(http, response);
+            saml.ValidateResponse(response, pending);
+            saml.Consume(Request.Form["RelayState"].ToString(), pending);
+            var subject = response.Saml2SecurityToken.Assertion.Subject.NameId.Value;
+            var user = await users.FindByLoginAsync(DriveSaml.Provider, saml.ProviderKey(subject));
+            if (user == null || user.IsDisabled) return Forbid();
+            var result = await signIn.ExternalLoginSignInAsync(DriveSaml.Provider, saml.ProviderKey(subject), false, bypassTwoFactor: false);
+            if (result.RequiresTwoFactor) return RedirectToAction("Verify", "Account", new { returnUrl = pending.ReturnUrl });
+            if (!result.Succeeded) return Forbid();
+            return LocalRedirect(pending.ReturnUrl);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning("SAML response rejected ({ErrorType}).", ex.GetType().Name);
+            return BadRequest("SAMLログインに失敗しました。ログイン画面からやり直してください。");
+        }
+    }
+
+    [HttpGet("Metadata")]
+    public IActionResult Metadata()
+    {
+        var value = settings.Current;
+        if (!value.SamlEnabled) return NotFound();
+        XNamespace md = "urn:oasis:names:tc:SAML:2.0:metadata";
+        var descriptor = new XElement(md + "SPSSODescriptor",
+            new XAttribute("protocolSupportEnumeration", "urn:oasis:names:tc:SAML:2.0:protocol"),
+            new XAttribute("WantAssertionsSigned", "true"),
+            new XAttribute("AuthnRequestsSigned", !string.IsNullOrEmpty(value.SamlSigningPfxPath)));
+        descriptor.Add(new XElement(md + "AssertionConsumerService", new XAttribute("Binding", "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST"), new XAttribute("Location", saml.Acs), new XAttribute("index", "0"), new XAttribute("isDefault", "true")));
+        return Content(new XElement(md + "EntityDescriptor", new XAttribute("entityID", value.SamlEntityId), descriptor).ToString(), "application/samlmetadata+xml", Encoding.UTF8);
+    }
+}

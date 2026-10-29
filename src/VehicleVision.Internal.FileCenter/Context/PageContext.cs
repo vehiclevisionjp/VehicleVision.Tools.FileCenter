@@ -34,7 +34,7 @@ public class PageContext : AspPageContext
     // サイト名
     public PageContext()
     {
-        this.SiteName = "IPA FileCenter セキュアファイルアップロードシステム";
+        this.SiteName = FileCenterConsts.DefaultWebSiteTitle;
     }
 }
 

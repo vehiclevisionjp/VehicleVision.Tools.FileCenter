@@ -1,0 +1,12 @@
+@*
+Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+SPDX-License-Identifier: Apache-2.0
+*@
+@model string[]
+@{ Page.Title = "リカバリーコード"; }
+<h1>リカバリーコードを保管してください</h1>
+<div class="uk-card uk-card-default app-card">
+    <p>認証アプリが使えないときに、各コードを1回だけ使用できます。再発行すると以前のコードは無効になります。</p>
+    <div class="drive-recovery-codes">@foreach (var code in Model) { <code>@code</code> }</div>
+    <a class="uk-button uk-button-primary uk-margin-top" asp-controller="Explorer" asp-action="Index">共有エクスプローラーへ</a>
+</div>

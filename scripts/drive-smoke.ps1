@@ -1,0 +1,165 @@
+﻿[CmdletBinding()]
+param([Parameter(Mandatory)][string]$BaseUrl, [Parameter(Mandatory)][string]$RuntimeRoot)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Net.Http
+Add-Type -AssemblyName System.IO.Compression
+function New-Client {
+    $handler = [Net.Http.HttpClientHandler]::new()
+    $handler.CookieContainer = [Net.CookieContainer]::new()
+    $handler.AllowAutoRedirect = $false
+    $client = [Net.Http.HttpClient]::new($handler)
+    $client.Timeout = [TimeSpan]::FromSeconds(30)
+    return $client
+}
+function Check([bool]$Ok, [string]$Message) {
+    if (-not $Ok) { throw "Drive smoke failed: $Message" }
+    Write-Output "PASS $Message"
+}
+function Follow-Redirect($Client, $Response) {
+    for ($hop = 0; $hop -lt 8 -and [int]$Response.StatusCode -ge 300 -and [int]$Response.StatusCode -lt 400; $hop++) {
+        $next = [Uri]::new($Response.RequestMessage.RequestUri, $Response.Headers.Location)
+        $Response.Dispose()
+        $Response = $Client.GetAsync($next).GetAwaiter().GetResult()
+    }
+    return $Response
+}
+function Read-Page($Client, [string]$Route, [int]$Status = 200) {
+    $response = $Client.GetAsync($BaseUrl + $Route).GetAwaiter().GetResult()
+    $response = Follow-Redirect $Client $response
+    try {
+        if ([int]$response.StatusCode -ne $Status) { throw "GET workflow returned $([int]$response.StatusCode), expected $Status" }
+        return $response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+    } finally { $response.Dispose() }
+}
+function Token([string]$Html) {
+    $value = [Net.WebUtility]::HtmlDecode([regex]::Match($Html, 'name="__RequestVerificationToken"[^>]*value="([^"]+)"').Groups[1].Value)
+    if (-not $value) { throw 'Missing CSRF token' }
+    return $value
+}
+function Send-Page($Client, [string]$Route, [hashtable]$Fields, [string]$Html, [object[]]$Files = @(), [int]$Status = 200, [switch]$WithoutToken) {
+    $form = [Net.Http.MultipartFormDataContent]::new()
+    try {
+        if (-not $WithoutToken) { $form.Add([Net.Http.StringContent]::new((Token $Html)), '__RequestVerificationToken') }
+        foreach ($key in $Fields.Keys) { foreach ($value in @($Fields[$key])) { $form.Add([Net.Http.StringContent]::new([string]$value), $key) } }
+        foreach ($file in $Files) { $form.Add([Net.Http.ByteArrayContent]::new([Text.Encoding]::UTF8.GetBytes($file.Text)), $file.Field, $file.Name) }
+        $response = $Client.PostAsync($BaseUrl + $Route, $form).GetAwaiter().GetResult()
+        $response = Follow-Redirect $Client $response
+        try {
+            if ([int]$response.StatusCode -ne $Status) { throw "POST $($Route.Split('?')[0].Split('/')[1..2] -join '/') workflow returned $([int]$response.StatusCode), expected $Status" }
+            $bytes = $response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
+            return @{ Html = [Text.Encoding]::UTF8.GetString($bytes); Bytes = $bytes; Url = $response.RequestMessage.RequestUri.AbsolutePath }
+        } finally { $response.Dispose() }
+    } finally { $form.Dispose() }
+}
+function Node-Ids([string]$Html) { return ,@([regex]::Matches($Html, 'name="ids" value="([^"]+)"') | ForEach-Object { $_.Groups[1].Value }) }
+function Zip-Names([byte[]]$Bytes) {
+    $stream = [IO.MemoryStream]::new($Bytes, $false)
+    $zip = [IO.Compression.ZipArchive]::new($stream, [IO.Compression.ZipArchiveMode]::Read)
+    try { return @($zip.Entries | ForEach-Object { $_.FullName }) } finally { $zip.Dispose(); $stream.Dispose() }
+}
+$admin = New-Client; $reader = New-Client; $guest = New-Client
+try {
+    $credentials = Get-Content -LiteralPath (Join-Path $RuntimeRoot 'Local/App_VehicleVision.Internal.FileCenter/Config/Identity/InitialAdministrator.json') -Raw | ConvertFrom-Json
+    $login = Read-Page $admin '/Account/Login'
+    $signed = Send-Page $admin '/Account/Login' @{ UserName = $credentials.UserName; Password = $credentials.Password; ReturnUrl = '/Explorer' } $login
+    Check ($signed.Url -eq '/Explorer') 'Local administrator signs in with a server-side session'
+    [void](Send-Page $admin '/Explorer/CreateSite' @{ name = 'csrf-rejected' } $signed.Html -Status 400 -WithoutToken)
+    $site = Send-Page $admin '/Explorer/CreateSite' @{ name = 'プロジェクト共有'; allowFolderCreation = 'true' } $signed.Html
+    $siteId = $site.Url.Split('/')[-1]; $siteRoute = '/Explorer/Site/' + $siteId
+    $site = Send-Page $admin "/Explorer/Folder/$siteId" @{ name = '設計資料' } $site.Html
+    $folderId = (Node-Ids $site.Html)[0]
+    $site = Send-Page $admin "/Explorer/Folder/$siteId" @{ name = '設計資料' } $site.Html
+    Check ((Node-Ids $site.Html).Count -eq 2) 'Duplicate folder names have independent identities'
+    $nested = Send-Page $admin "/Explorer/Upload/$siteId" @{ folderId = $folderId } $site.Html @(@{Field='files'; Name='sample.txt'; Text='Shared explorer integration sample.'})
+    $fileId = (Node-Ids $nested.Html)[0]
+    Check ((Read-Page $admin "/Explorer/File/$fileId") -eq 'Shared explorer integration sample.') 'Nested uploaded files download unchanged'
+    $siteHtml = Read-Page $admin $siteRoute
+    [void](Send-Page $admin "/Explorer/Upload/$siteId" @{folderId='invalid-guid'} $siteHtml @(@{Field='files';Name='invalid.txt';Text='blocked'}) -Status 400)
+    $site = Send-Page $admin "/Explorer/Upload/$siteId" @{} $siteHtml @(@{Field='files';Name='same.txt';Text='one'},@{Field='files';Name='same.txt';Text='two'})
+    $allIds = Node-Ids $site.Html
+    $download = Send-Page $admin "/Explorer/Download/$siteId" @{ ids = $allIds } $site.Html
+    $names = Zip-Names $download.Bytes
+    Check ($names.Count -eq 5 -and ($names | Select-Object -Unique).Count -eq 5 -and ($names -match 'sample.txt').Count -eq 1) 'Multiple selection ZIP preserves nested files, empty folders and duplicate names'
+    $download = Send-Page $admin "/Explorer/Download/$siteId" @{ ids = $folderId } $site.Html
+    Check ((Zip-Names $download.Bytes).Count -eq 2) 'A folder downloads as ZIP'
+    $deleted = Send-Page $admin "/Explorer/Delete/$siteId" @{ ids = $folderId } $site.Html
+    [void](Read-Page $admin "/Explorer/File/$fileId" 404)
+    $trash = Read-Page $admin ($siteRoute + '?trash=true')
+    [void](Send-Page $admin "/Explorer/Restore/$siteId" @{ nodeId = $folderId } $trash)
+    Check ((Read-Page $admin "/Explorer/File/$fileId") -eq 'Shared explorer integration sample.') 'Trash blocks descendant downloads and restore returns access'
+
+    # No credentials are printed, stored in source, or rendered in the preview.
+    $randomBytes = [byte[]]::new(24); $random = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $random.GetBytes($randomBytes) } finally { $random.Dispose() }
+    $password = [Convert]::ToBase64String($randomBytes) + 'aA1!'
+    $csv = "userName,email,displayName,password,groups,requireTotp`nreader,reader@example.test,共有メンバー,$password,開発チーム,false"
+    $importForm = Read-Page $admin '/AccountImport'
+    $preview = Send-Page $admin '/AccountImport/Preview' @{} $importForm @(@{ Field='csv'; Name='accounts.csv'; Text=$csv })
+    Check ($preview.Html.Contains('action="/AccountImport/Apply"') -and -not $preview.Html.Contains($password)) 'CSV preview validates accounts without exposing passwords'
+    $jobId = [regex]::Match($preview.Html, 'name="id" value="([^"]+)"').Groups[1].Value
+    [void](Send-Page $admin '/AccountImport/Apply' @{ id = $jobId } $preview.Html)
+    $groups = Read-Page $admin '/Administration/Groups'
+    $userId = [regex]::Match($groups, '<option value="([^"]+)">[^<]*reader[^<]*</option>').Groups[1].Value
+    $groupId = [regex]::Match($groups, 'name="groupId" value="([^"]+)"').Groups[1].Value
+    Check ([bool]$userId -and [bool]$groupId) 'CSV application creates accounts and group membership'
+    $sharing = Read-Page $admin "/Explorer/Sharing/$siteId"
+    $sharing = Send-Page $admin "/Explorer/Grant/$siteId" @{ userId=$userId;permission='1' } $sharing
+    $login = Read-Page $reader '/Account/Login'
+    [void](Send-Page $reader '/Account/Login' @{ UserName='reader';Password=$password;ReturnUrl=$siteRoute } $login)
+    $readerPage = Read-Page $reader $siteRoute
+    [void](Send-Page $reader "/Explorer/Folder/$siteId" @{ name='denied' } $readerPage -Status 404)
+    [void](Read-Page $reader '/Administration' 403)
+    [void](Read-Page $reader '/AccountImport' 403)
+    Check ((Read-Page $reader "/Explorer/File/$fileId") -eq 'Shared explorer integration sample.') 'A read-only member downloads but cannot edit or administer'
+    $grantId = [regex]::Match($sharing.Html, 'name="grantId" value="([^"]+)"').Groups[1].Value
+    $sharing = Send-Page $admin "/Explorer/Revoke/$siteId" @{ grantId=$grantId } $sharing.Html
+    [void](Read-Page $reader $siteRoute 404)
+    $sharing = Send-Page $admin "/Explorer/Grant/$siteId" @{ groupId=$groupId;permission='3' } $sharing.Html
+    [void](Read-Page $reader "/Explorer/Sharing/$siteId")
+    [void](Send-Page $admin '/Administration/Member' @{groupId=$groupId;userId=$userId;remove='true'} $groups)
+    [void](Read-Page $reader $siteRoute 404)
+    Check $true 'User revocation and group membership removal take effect immediately'
+
+    $sharing = Send-Page $admin "/Explorer/GuestLink/$siteId" @{enable='true';days='1'} $sharing.Html
+    $guestRoute = [regex]::Match($sharing.Html, '/Guest/[a-f0-9-]+/[A-Za-z0-9]+').Value
+    $guestPage = Read-Page $guest $guestRoute
+    [void](Send-Page $guest $guestRoute @{} $guestPage @(@{Field='files';Name='guest.txt';Text='Guest contribution'}))
+    $siteHtml = Read-Page $admin $siteRoute
+    Check ($siteHtml.Contains('guest.txt')) 'Guest uploads appear in the authenticated shared explorer'
+    $sharing = Send-Page $admin "/Explorer/GuestLink/$siteId" @{enable='true';days='1'} $sharing.Html
+    [void](Read-Page $guest $guestRoute 404)
+    $guestRoute = [regex]::Match($sharing.Html, '/Guest/[a-f0-9-]+/[A-Za-z0-9]+').Value
+    $sharing = Send-Page $admin "/Explorer/Settings/$siteId" @{name='プロジェクト共有';allowFolderCreation='false'} $sharing.Html
+    $siteHtml = Read-Page $admin $siteRoute
+    Check (-not $siteHtml.Contains('id="drive-folder"')) 'Site folder policy hides folder creation'
+    $deniedFolder = Send-Page $admin "/Explorer/Folder/$siteId" @{name='forbidden-folder'} $siteHtml
+    Check (-not $deniedFolder.Html.Contains('data-node-name="forbidden-folder"')) 'Site folder policy is enforced by the server'
+    $guestPage = Read-Page $guest $guestRoute
+    $deniedGuest = Send-Page $guest $guestRoute @{folderName='forbidden-folder'} $guestPage @(@{Field='files';Name='denied.txt';Text='blocked'})
+    Check (-not (Read-Page $admin $siteRoute).Contains('denied.txt')) 'Guest folder creation obeys the site policy'
+    [void](Send-Page $admin "/Explorer/GuestLink/$siteId" @{enable='false';days='1'} $sharing.Html)
+    [void](Read-Page $guest $guestRoute 404)
+    Check $true 'Guest link rotation and revocation invalidate the old URL'
+    [void](Send-Page $admin "/Explorer/Settings/$siteId" @{name='プロジェクト共有';allowFolderCreation='true'} $sharing.Html)
+
+    # A signed-in legacy inbox is also visible to the owner's co-managers.
+    $legacyForm = Read-Page $admin '/u/'
+    $legacyCreated = Send-Page $admin '/u/Create' @{auth='false';days='1';log='true';inboxForcePrefixYymmdd='true'} $legacyForm
+    $sites = Read-Page $admin '/Explorer'
+    Check ([Net.WebUtility]::HtmlDecode($sites).Contains('ゲスト領域 ')) 'Authenticated legacy guest areas are listed for shared management'
+    $legacySiteId = @([regex]::Matches($sites, '/Explorer/Site/([a-f0-9-]+)') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -ne $siteId })[0]
+    $legacySharing = Read-Page $admin "/Explorer/Sharing/$legacySiteId"
+    [void](Send-Page $admin '/Administration/Member' @{groupId=$groupId;userId=$userId;remove='false'} (Read-Page $admin '/Administration/Groups'))
+    $legacySharing = Send-Page $admin "/Explorer/Grant/$legacySiteId" @{groupId=$groupId;permission='3'} $legacySharing
+    [void](Read-Page $reader "/Explorer/Sharing/$legacySiteId")
+    [void](Send-Page $admin "/Explorer/Settings/$legacySiteId" @{name='共同管理ゲスト';allowFolderCreation='false'} $legacySharing.Html)
+    $json = [regex]::Match($legacyCreated.Html, '<code class="language-json">([\s\S]*?)</code>').Groups[1].Value
+    $legacyResult = [Net.WebUtility]::HtmlDecode($json) | ConvertFrom-Json
+    $legacyRoute = ([Uri]$legacyResult.GeneratedUrlUploadDir).AbsolutePath
+    $legacyUploadForm = Read-Page $guest $legacyRoute
+    [void](Send-Page $guest $legacyRoute @{dirname_1='blocked'} $legacyUploadForm @(@{Field='file_1';Name='legacy.txt';Text='blocked'}) -Status 400)
+    [void](Send-Page $guest $legacyRoute @{json='true';getdir='false';getfile='false'} $legacyUploadForm @(@{Field='file_1';Name='legacy.txt';Text='Legacy guest contribution'}))
+    Check $true 'Legacy guest areas support group co-management and enforce folder policy'
+    [void](Send-Page $reader '/Account/Logout' @{} (Read-Page $reader '/Explorer'))
+    Check $true 'Authenticated HTTP workflow checks completed'
+} finally { $admin.Dispose(); $reader.Dispose(); $guest.Dispose() }

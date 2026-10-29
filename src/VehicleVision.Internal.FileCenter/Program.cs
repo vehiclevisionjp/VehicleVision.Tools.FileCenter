@@ -37,7 +37,7 @@ public class Program
                 UseKestrelWithIPACoreStack = false,
                 DebugKestrelToConsole = false,
                 UseSimpleBasicAuthentication = false,
-                HoldSimpleBasicAuthenticationDatabase = true,
+                HoldSimpleBasicAuthenticationDatabase = false,
                 AutomaticRedirectToHttpsIfPossible = false,
                 DenyRobots = true,
             }));

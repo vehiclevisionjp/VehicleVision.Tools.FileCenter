@@ -47,7 +47,7 @@ public class DeleteController : Controller
     [HttpPost]
     public async Task<IActionResult> IndexAsync([FromForm] DeleteForm delete, CancellationToken cancel)
     {
-        bool authed = (User.Identity?.IsAuthenticated ?? false);
+        bool authed = User.IsInRole(Services.DriveAccess.Administrator);
 
         if (delete.Force && authed == false && delete.Code._IsEmpty())
         {
