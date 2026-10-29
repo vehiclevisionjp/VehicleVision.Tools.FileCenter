@@ -67,8 +67,13 @@ jobs:
           $dotnet = if (Test-Path '.dotnet/dotnet.exe') { '.dotnet/dotnet.exe' } else { 'dotnet' }
           & $dotnet publish src/VehicleVision.Internal.FileCenter -c Release --no-restore -p:PublishReadyToRun=false -o TestResults/publish
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          foreach ($asset in @('wwwroot/dist/css/site.css', 'wwwroot/dist/js/site.js', 'wwwroot/dist/licenses/uikit.txt')) {
+          foreach ($asset in @('wwwroot/dist/css/site.css', 'wwwroot/dist/js/site.js', 'wwwroot/dist/licenses/uikit.txt', 'wwwroot/dist/licenses/prism.txt', 'wwwroot/dist/js/site.js.LEGAL.txt')) {
             if (-not (Test-Path (Join-Path 'TestResults/publish' $asset))) { throw "Missing published asset: $asset" }
+          }
+          foreach ($pair in @(@('LICENSE', 'LICENSE'), @('NOTICE', 'NOTICE'), @('src/VehicleVision.Internal.Cores/LICENSE', 'licenses/IPA-DN-Cores-LICENSE.txt'))) {
+            $published = Join-Path 'TestResults/publish' $pair[1]
+            if (-not (Test-Path $published)) { throw "Missing published license: $published" }
+            if ((Get-FileHash $pair[0]).Hash -ne (Get-FileHash $published).Hash) { throw "Published license differs from source: $published" }
           }
           foreach ($excluded in @('Frontend', 'Local', 'Log')) {
             if (Test-Path (Join-Path 'TestResults/publish' $excluded)) { throw "Unexpected published directory: $excluded" }

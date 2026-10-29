@@ -1,3 +1,7 @@
+// Modifications Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+// Modified for VehicleVision.Internal.FileCenter. See NOTICE for attribution.
+// SPDX-License-Identifier: Apache-2.0
+
 // Copyright (c) 2003-2018 Daiyuu Nobori.
 // Copyright (c) 2013-2018 SoftEther VPN Project, University of Tsukuba, Japan.
 // All Rights Reserved.

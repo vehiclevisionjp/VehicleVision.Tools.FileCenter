@@ -1,3 +1,8 @@
+@*
+Modifications Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+Modified for VehicleVision.Internal.FileCenter. See NOTICE for attribution.
+SPDX-License-Identifier: Apache-2.0
+*@
 @{
     bool authed = (User.Identity?.IsAuthenticated ?? false);
     string controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
@@ -45,8 +50,9 @@
     </main>
     <footer class="app-footer">
         <div>
-            <p>@Page.SiteName | <a href="https://github.com/IPA-CyberLab/IPA-DN-FileCenter">オープンソース GitHub ソースコード</a> | <a href="https://github.com/IPA-CyberLab/IPA-DN-FileCenter/blob/master/LICENSE">使用条件</a></p>
-            <p>Copyright &copy; @DateTime.Now.Year IPA 産業サイバーセキュリティセンター サイバー技術研究室. All rights reserved.</p>
+            <p>@Page.SiteName | <a href="https://github.com/vehiclevisionjp/VehicleVision.Internal.FileCenter">ソースコード</a> | <a href="https://github.com/vehiclevisionjp/VehicleVision.Internal.FileCenter/blob/master/LICENSE">使用条件</a></p>
+            <p>Modifications Copyright &copy; 2026 PMC Co., Ltd. IT Solution Div.</p>
+            <p>Based on <a href="https://github.com/IPA-CyberLab/IPA-DN-FileCenter">IPA-DN-FileCenter</a>. Copyright &copy; 2020– IPA CyberLab. <a href="https://github.com/vehiclevisionjp/VehicleVision.Internal.FileCenter/blob/master/NOTICE">著作権・ライセンス情報</a></p>
         </div>
     </footer>
     @await RenderSectionAsync("Scripts", required: false)

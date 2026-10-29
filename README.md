@@ -131,3 +131,7 @@ FileCenter が使うアップロード、ダウンロード、アクセス制限
 - アップロード・ゲスト領域作成・緊急削除・設定画面へのアクセスは HTTP 200。
 - ファイルをアップロードしてダウンロードし、内容の一致を確認。
 - Enter で正常終了（終了コード 0）。
+## 著作権とライセンス
+
+ベースおよび本Forkの追加・改変部分はApache-2.0です。元の著作権表示を維持し、PMCの改変部分は `Modifications Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.` と表示します。
+詳細は [NOTICE](NOTICE) と [著作権とライセンス](docs/licensing.md) を参照してください。

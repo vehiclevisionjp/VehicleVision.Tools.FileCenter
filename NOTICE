@@ -1,0 +1,34 @@
+VehicleVision.Internal.FileCenter
+
+Modifications Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+Japanese name: 株式会社ピー・エム・シー ITソリューション事業部
+
+This product is derived from the following Apache License 2.0 projects:
+
+IPA-DN-FileCenter
+https://github.com/IPA-CyberLab/IPA-DN-FileCenter
+Copyright (c) 2020- IPA CyberLab.
+
+IPA-DN-Cores (IPA Cores.NET)
+https://github.com/IPA-CyberLab/IPA-DN-Cores
+Copyright (c) 2018- IPA CyberLab.
+Copyright (c) 2003-2018 Daiyuu Nobori.
+Copyright (c) 2013-2018 SoftEther VPN Project, University of Tsukuba, Japan.
+
+Original per-file copyright and attribution notices are retained and remain
+applicable to the corresponding original code. PMC's statement applies only
+to its additions and modifications, not to ownership of the original code.
+
+Changes in this fork include .NET 10 migration, namespace and project
+reorganization, reduction of Cores to FileCenter's required functionality,
+cryptographic compatibility fixes, VehicleVision branding, UIkit / TypeScript /
+SCSS frontend, tests, documentation, and build / CI tooling.
+
+The original code and this fork's additions and modifications are distributed
+under the Apache License, Version 2.0; see LICENSE. The Cores license is also
+provided at licenses/IPA-DN-Cores-LICENSE.txt in published application output.
+
+Third-party components retain their own licenses and copyright notices.
+UIkit and Prism license texts are provided in wwwroot/dist/licenses/.
+This NOTICE provides attribution and does not alter any license terms.
+No endorsement by the upstream authors is implied.

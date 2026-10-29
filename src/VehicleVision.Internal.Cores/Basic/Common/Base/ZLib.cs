@@ -1,3 +1,7 @@
+// Modifications Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+// Modified for VehicleVision.Internal.FileCenter. See NOTICE for attribution.
+// SPDX-License-Identifier: Apache-2.0
+
 // Copyright (c) 2006, ComponentAce
 // http://www.componentace.com
 // All rights reserved.
