@@ -5,9 +5,9 @@ SPDX-License-Identifier: Apache-2.0
 @model DriveImportPreview
 @{ Page.Title = "CSV取り込みの確認"; }
 <h1>CSV取り込みの確認</h1><div class="uk-card uk-card-default app-card">
-    <p>ユーザーID、共有グループ、パスワード再設定の有無をご確認ください。プレビューの有効期限は15分です。</p>
+    <p>ユーザーID、共有グループ、パスワード再設定の有無、TOTP・有効状態をご確認ください。プレビューの有効期限は15分です。</p>
     @if (Model.HasErrors) { <div class="uk-alert uk-alert-danger" role="alert">エラーを修正してCSVを選択し直してください。まだ変更していません。</div> }
-    <div class="drive-table-scroll"><table class="uk-table uk-table-divider"><thead><tr><th>行</th><th>操作</th><th>ユーザーID・表示名</th><th>メール</th><th>グループ</th><th>認証情報</th><th>エラー</th></tr></thead><tbody>@foreach (var row in Model.Rows) { <tr><td>@row.Line</td><td>@row.Action</td><td>@row.UserName<br />@row.DisplayName</td><td>@row.Email</td><td>@row.Groups</td><td>@(row.ChangesPassword ? "パスワード設定あり" : "パスワード変更なし")<br />@(row.ChangesSaml ? "SAML連携設定あり" : "SAML変更なし")</td><td class="uk-text-danger">@string.Join(" / ", row.Errors)</td></tr> }</tbody></table></div>
+    <div class="drive-table-scroll"><table class="uk-table uk-table-divider"><thead><tr><th>行</th><th>操作</th><th>ユーザーID・表示名</th><th>メール</th><th>グループ</th><th>認証情報</th><th>ポリシー・状態</th><th>エラー</th></tr></thead><tbody>@foreach (var row in Model.Rows) { <tr><td>@row.Line</td><td>@row.Action</td><td>@row.UserName<br />@row.DisplayName</td><td>@row.Email</td><td>@row.Groups</td><td>@(row.ChangesPassword ? "パスワード設定あり" : "パスワード変更なし")<br />@(row.ChangesSaml ? "SAML連携設定あり" : "SAML変更なし")@if (row.ChangesSaml) { <br /><span>NameID: @row.SamlSubject</span> }</td><td>@if (row.Action == "スキップ") { <span>変更なし</span> } else { <span>TOTP: @(row.RequireTotp.HasValue ? (row.RequireTotp.Value ? "必須" : "任意") : row.Action == "新規作成" ? "任意" : "変更なし")</span><br /><span>アカウント: @(row.Disabled.HasValue ? (row.Disabled.Value ? "無効" : "有効") : row.Action == "新規作成" ? "有効" : "変更なし")</span> }</td><td class="uk-text-danger">@string.Join(" / ", row.Errors)</td></tr> }</tbody></table></div>
     @if (!Model.HasErrors) { <form asp-action="Apply" method="post" data-submit-once data-confirm-submit="このCSVの内容を適用しますか？"><input type="hidden" name="id" value="@Model.Id" /><button class="uk-button uk-button-primary" type="submit" data-submit-button>確認して取り込む</button></form> }
     <a class="uk-button uk-button-default uk-margin-top" asp-action="Index">CSVを選択し直す</a>
 </div>

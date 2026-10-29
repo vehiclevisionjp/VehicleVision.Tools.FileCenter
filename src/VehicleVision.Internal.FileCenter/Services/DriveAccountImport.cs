@@ -20,7 +20,7 @@ namespace VehicleVision.Internal.FileCenter.Services;
 
 public sealed record DriveImportRow(int Line, string UserName, string Email, string DisplayName, string Password, string SamlSubject, string[] Groups, bool? RequireTotp, bool? Disabled, string[] Errors);
 public sealed record DriveImportPlan(DriveImportRow[] Rows, bool UpdateExisting);
-public sealed record DriveImportPreviewRow(int Line, string UserName, string Email, string DisplayName, string Groups, string Action, bool ChangesPassword, bool ChangesSaml, string[] Errors);
+public sealed record DriveImportPreviewRow(int Line, string UserName, string Email, string DisplayName, string Groups, string Action, bool ChangesPassword, bool ChangesSaml, bool? RequireTotp, bool? Disabled, string SamlSubject, string[] Errors);
 public sealed record DriveImportPreview(Guid Id, IReadOnlyList<DriveImportPreviewRow> Rows, bool HasErrors);
 public sealed record DriveImportResult(int Created, int Updated, int Skipped);
 
@@ -111,7 +111,7 @@ public sealed class DriveAccountImport(DriveDbContext db, UserManager<DriveUser>
             }
             var checkedRow = row with { DisplayName = title, Errors = errors.ToArray() };
             rows.Add(checkedRow);
-            previews.Add(new(row.Line, row.UserName, row.Email, title, string.Join("; ", row.Groups), skip ? "スキップ" : existing == null ? "新規作成" : "更新", row.Password.Length > 0 && !skip, row.SamlSubject.Length > 0 && !skip, checkedRow.Errors));
+            previews.Add(new(row.Line, row.UserName, row.Email, title, string.Join("; ", row.Groups), skip ? "スキップ" : existing == null ? "新規作成" : "更新", row.Password.Length > 0 && !skip, row.SamlSubject.Length > 0 && !skip, row.RequireTotp, row.Disabled, row.SamlSubject, checkedRow.Errors));
         }
         db.ImportJobs.RemoveRange(db.ImportJobs.Where(x => x.ExpiresUtc <= DateTime.UtcNow));
         if (rows.Any(x => x.Errors.Length > 0)) return new(Guid.Empty, previews, true);

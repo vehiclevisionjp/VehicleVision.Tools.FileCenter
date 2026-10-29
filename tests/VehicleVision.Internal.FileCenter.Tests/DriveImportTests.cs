@@ -36,13 +36,16 @@ public class DriveImportTests
     {
         await using var f = new DriveTestFixture(); using var services = Services(f); await services.InitializeDriveAsync();
         using var scope = services.CreateScope(); var importer = scope.ServiceProvider.GetRequiredService<DriveAccountImport>(); var db = scope.ServiceProvider.GetRequiredService<DriveDbContext>();
-        var csv = "userName,email,displayName,password,groups,requireTotp\nu1,u1@example.test,利用者1,Import-TestPassword123!,開発;営業,true\nu2,u2@example.test,利用者2,Import-TestPassword123!,開発,false";
+        var csv = "userName,email,displayName,password,groups,requireTotp,disabled\nu1,u1@example.test,利用者1,Import-TestPassword123!,開発;営業,true,false\nu2,u2@example.test,利用者2,Import-TestPassword123!,開発,false,true";
         var preview = await importer.PreviewAsync(new StringReader(csv), "creator", false, default);
         Assert.False(preview.HasErrors); Assert.Equal(1, await db.Users.CountAsync());
+        Assert.True(preview.Rows[0].RequireTotp); Assert.True(preview.Rows[1].Disabled);
         Assert.DoesNotContain("Import-TestPassword123!", JsonSerializer.Serialize(preview));
         Assert.DoesNotContain("Import-TestPassword123!", (await db.ImportJobs.SingleAsync()).ProtectedPlan);
         var result = await importer.ApplyAsync(preview.Id, "creator", default);
         Assert.Equal(2, result.Created); Assert.Equal(3, await db.Users.CountAsync()); Assert.Equal(2, await db.Groups.CountAsync()); Assert.Equal(3, await db.GroupMembers.CountAsync());
+        Assert.True((await db.Users.SingleAsync(x => x.UserName == "u1")).RequireTotp);
+        Assert.True((await db.Users.SingleAsync(x => x.UserName == "u2")).IsDisabled);
         Assert.Equal("", (await db.ImportJobs.AsNoTracking().SingleAsync()).ProtectedPlan);
         await Assert.ThrowsAsync<ArgumentException>(() => importer.ApplyAsync(preview.Id, "creator", default));
     }
