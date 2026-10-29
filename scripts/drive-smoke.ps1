@@ -1,4 +1,7 @@
-﻿[CmdletBinding()]
+﻿# Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+# SPDX-License-Identifier: Apache-2.0
+
+[CmdletBinding()]
 param([Parameter(Mandatory)][string]$BaseUrl, [Parameter(Mandatory)][string]$RuntimeRoot)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Net.Http
@@ -160,6 +163,27 @@ try {
     [void](Send-Page $guest $legacyRoute @{dirname_1='blocked'} $legacyUploadForm @(@{Field='file_1';Name='legacy.txt';Text='blocked'}) -Status 400)
     [void](Send-Page $guest $legacyRoute @{json='true';getdir='false';getfile='false'} $legacyUploadForm @(@{Field='file_1';Name='legacy.txt';Text='Legacy guest contribution'}))
     Check $true 'Legacy guest areas support group co-management and enforce folder policy'
+    $settingsHtml = Read-Page $admin '/AppSettings'
+    $settingsForm = [regex]::Match($settingsHtml, '<form data-submit-once[\s\S]*?</form>').Value
+    $settingsFields = @{}
+    foreach ($inputTag in [regex]::Matches($settingsForm, '<input\b[^>]*>')) {
+        $fieldName = [regex]::Match($inputTag.Value, '\bname="([^"]+)"').Groups[1].Value
+        if (-not $fieldName -or $fieldName -eq '__RequestVerificationToken') { continue }
+        if ($inputTag.Value -match 'type="checkbox"' -and $inputTag.Value -notmatch '\bchecked') { continue }
+        if (-not $settingsFields.ContainsKey($fieldName)) { $settingsFields[$fieldName] = [Net.WebUtility]::HtmlDecode([regex]::Match($inputTag.Value, '\bvalue="([^"]*)"').Groups[1].Value) }
+    }
+    $settingsFields.PIN = [Guid]::NewGuid().ToString('N')
+    [void](Send-Page $admin '/AppSettings' $settingsFields $settingsHtml)
+    $pinForm = Read-Page $guest '/'
+    Check ($pinForm.Contains('id="PIN"')) 'The original simple PIN gate remains active'
+    $wrongPin = Send-Page $guest '/Uploader/PIN' @{pin='wrong-pin'} $pinForm
+    Check (-not $wrongPin.Html.Contains('data-upload-input')) 'An incorrect PIN cannot open the uploader'
+    $rightPin = Send-Page $guest '/Uploader/PIN' @{pin=$settingsFields.PIN} $pinForm
+    Check ($rightPin.Html.Contains('data-upload-input') -and ((Read-Page $guest '/u/') -match 'action="/u/create/?"')) 'A correct PIN opens the uploader and guest-area creation'
+    Check ((Read-Page $guest '/Explorer').Contains('name="UserName"')) 'PIN access does not sign into the shared explorer'
+    $settingsFields.PIN = ''
+    [void](Send-Page $admin '/AppSettings' $settingsFields (Read-Page $admin '/AppSettings'))
+
     [void](Send-Page $reader '/Account/Logout' @{} (Read-Page $reader '/Explorer'))
     Check $true 'Authenticated HTTP workflow checks completed'
 } finally { $admin.Dispose(); $reader.Dispose(); $guest.Dispose() }

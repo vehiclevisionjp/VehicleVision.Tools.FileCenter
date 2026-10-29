@@ -14,6 +14,7 @@ src/
     Views/
 tests/
   VehicleVision.Internal.Cores.Tests/   共通処理の回帰テスト
+  VehicleVision.Internal.FileCenter.Tests/  共有・認証・CSV・DB/セッションの回帰テスト
 scripts/dev.ps1                        セットアップ・ビルド・テスト
 .vscode/                               F5 デバッグ設定
 ```
@@ -27,7 +28,7 @@ Windows PowerShell 5.1 または PowerShell 7、Git、Node.js 24 以降（npm �
 Visual Studio のインストールは不要です。
 
 ```powershell
-git clone https://github.com/pmc-ko/VehicleVision.Internal.FileCenter.git
+git clone https://github.com/vehiclevisionjp/VehicleVision.Internal.FileCenter.git
 cd VehicleVision.Internal.FileCenter
 powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 Setup
 .\scripts\dev.ps1 Verify
@@ -38,8 +39,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 Setup
 同じ SDK が未導入ならリポジトリ内の `.dotnet` にインストールします。
 SDK・NuGet キャッシュ・実行時データは Git 管理対象外です。
 `Verify` は全体を再ビルドして回帰テストを実行し、`TestResults/` に結果を保存します。
-GitHub Actions は Linux でフロントの Lint・整形・型チェック・10件の振る舞いテストと配信資産の再現性を確認します。
-Windows の Debug / Release では27件の.NETテストと、隔離データによる実HTTPの回帰テストを実行します。
+GitHub Actions は Linux でフロントの Lint・整形・型チェック・13件の振る舞いテストと配信資産の再現性を確認します。
+Windows の Debug / Release では.NETテスト（共通27件・共有機能41件）と、隔離データによる実HTTPの回帰テストを実行します。SQL Server・Redisの実接続テストはLinuxの専用CIでも実行します。ローカルで接続情報を省略した場合は2件をスキップします。
 Releaseでは配信資産がpublish先に含まれ、開発用ファイルが混入しないことも確認します。
 
 `scripts/smoke.ps1 -Configuration Debug` はビルド後に単独でも実行できます。
@@ -123,9 +124,9 @@ FileCenter が使うアップロード、ダウンロード、アクセス制限
 非推奨 API 警告はビルドエラーとして扱います。その他の既存コードの解析警告は残っています。
 ## 検証結果
 
-2026-10-28、Windows / SDK 10.0.403 で確認しました。
+2026-10-29、Windows / SDK 10.0.403 で確認しました。
 
-- Debug / Release: 全体ビルド成功、各 27 テスト成功、失敗・スキップ 0。
+- Debug / Release: 全体ビルド成功、各 68 テスト成功（SQL Server・Redisの接続情報あり）、失敗・スキップ 0。
 - 非推奨 API 警告 0、NuGet の既知の脆弱性 0（間接依存を含む）。
 - VS Code の事前タスク `Debug` が成功し、起動用ファイルを生成。
 - アップロード・ゲスト領域作成・緊急削除・設定画面へのアクセスは HTTP 200。
@@ -135,3 +136,14 @@ FileCenter が使うアップロード、ダウンロード、アクセス制限
 
 ベースおよび本Forkの追加・改変部分はApache-2.0です。元の著作権表示を維持し、PMCの改変部分は `Modifications Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.` と表示します。
 詳細は [NOTICE](NOTICE) と [著作権とライセンス](docs/licensing.md) を参照してください。
+
+## 共有エクスプローラーと認証
+
+ユーザー・グループ単位の共有、階層フォルダ、同一名の項目、複数選択・フォルダのZIP、ゴミ箱・復元、ゲスト受付と従来ゲスト領域の共同管理を提供します。サイトごとにフォルダ作成を制限できます。
+
+ID/PASS・SAML・TOTP、管理者によるユーザー管理とCSV一括インポートに対応します。GWSのCSV列名に対応し、OIDCやGoogle APIによる同期は導入していません。DBはSQLite / SQL Server、サーバー側セッションはInproc / Redisから選べます。
+
+- [スクリーンショット付き操作ガイド](docs/user-guide.md)
+- [初期設定・SAML/GWS・SQL Server・Redis・バックアップ](docs/deployment.md)
+
+GWSの実テナント接続は公開HTTPSホストとIdP証明書を設定して確認してください。旧識別子・既存ゲスト領域の自動移行は行いません。
