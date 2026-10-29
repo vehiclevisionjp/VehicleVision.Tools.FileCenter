@@ -69,7 +69,7 @@ try {
             Invoke-Checked 'npm.cmd' @('ci', '--no-fund', '--no-audit')
         }
         if ($Task -in @('Verify', 'Test')) {
-            Invoke-Checked 'npm.cmd' @('test')
+            Invoke-Checked 'npm.cmd' @('run', 'verify')
         }
         else {
             Invoke-Checked 'npm.cmd' @('run', 'build')
@@ -79,7 +79,7 @@ try {
 
     switch ($Task) {
         'Debug' {
-            $debugConfig = Join-Path $repoRoot 'src/VehicleVision.Internal.FileCenter/Local/App_IPA.DN.FileCenter/Config/AppSettings/WebServer.json'
+            $debugConfig = Join-Path $repoRoot 'src/VehicleVision.Internal.FileCenter/Local/App_VehicleVision.Internal.FileCenter/Config/AppSettings/WebServer.json'
             if (-not (Test-Path -LiteralPath $debugConfig)) {
                 New-Item -ItemType Directory -Force (Split-Path -Parent $debugConfig) | Out-Null
                 $json = @{ Root = @{ HttpPorts = '18081'; HttpsPorts = ''; LocalHostOnly = $true; IsDevelopmentMode = $true } } | ConvertTo-Json -Depth 5

@@ -1,0 +1,42 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /src/VehicleVision.Internal.FileCenter/Frontend
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Asia/Tokyo
+    open-pull-requests-limit: 5
+    groups:
+      frontend-development:
+        dependency-type: development
+        update-types: [minor, patch]
+      frontend-runtime:
+        dependency-type: production
+        update-types: [minor, patch]
+    # Keep the compiler within typescript-eslint's supported range.
+    ignore:
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Asia/Tokyo
+    open-pull-requests-limit: 5
+    groups:
+      dotnet-patches:
+        update-types: [patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Asia/Tokyo
+    groups:
+      actions:
+        patterns: ['*']

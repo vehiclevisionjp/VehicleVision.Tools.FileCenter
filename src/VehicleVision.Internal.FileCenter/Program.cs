@@ -17,7 +17,7 @@ public class Program
 {
     public static int Main(string[] args)
     {
-        const string appName = "IPA.DN.FileCenter";
+        const string appName = FileCenterConsts.AppName;
 
         return StandardMainFunctions.DaemonMain.DoMain(
             new CoresLibOptions(CoresMode.Application,

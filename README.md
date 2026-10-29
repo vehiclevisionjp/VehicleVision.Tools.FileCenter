@@ -38,7 +38,19 @@ powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 Setup
 同じ SDK が未導入ならリポジトリ内の `.dotnet` にインストールします。
 SDK・NuGet キャッシュ・実行時データは Git 管理対象外です。
 `Verify` は全体を再ビルドして回帰テストを実行し、`TestResults/` に結果を保存します。
-GitHub Actions も Windows 上で Debug / Release を検証します。
+GitHub Actions は Linux でフロントの Lint・整形・型チェック・10件の振る舞いテストと配信資産の再現性を確認します。
+Windows の Debug / Release では27件の.NETテストと、隔離データによる実HTTPの回帰テストを実行します。
+Releaseでは配信資産がpublish先に含まれ、開発用ファイルが混入しないことも確認します。
+
+`scripts/smoke.ps1 -Configuration Debug` はビルド後に単独でも実行できます。
+ファイルの送受信、ゲスト領域、CSRF保護、緊急削除を一時的な `TestResults/smoke-*` 環境で確認し、通常の `Local/` は使用しません。
+画面確認用に起動を保つ場合は `-Serve -Port 18182` を指定します。`TestResults/stop-manual` を作成すると正常終了します。
+テスト環境には使い捨ての認証情報やアップロードデータを含むため、CIの保存対象は `*.trx` のみに限定しています。
+
+Dependabotは毎週月曜日の日本時間09:00にnpm・NuGet・GitHub Actionsを確認します。
+互換範囲の更新はグループ化し、メジャー更新は個別に確認します。
+npm依存の更新時は `npm run verify` を実行して `wwwroot/dist/` もコミットしてください。
+TypeScriptは `typescript-eslint` の対応範囲に固定しています。メジャー更新は両者の互換性を確認して手動で行います。
 
 ## フロントエンド
 
@@ -57,7 +69,8 @@ CSS、JavaScript、SVGアイコン、JSON 構文強調はすべてローカル�
 ```powershell
 npm ci
 npm run build   # TypeScript の型チェック、JS バンドル、SCSS生成
-npm test        # コピー成功・失敗、ファイル選択、連続送信、メニューの回帰テスト
+npm test        # コピー、ファイル選択、連続送信、キーボード操作の回帰テスト
+npm run verify  # ESLint・Stylelint・Prettier・型チェック・全フロントテスト
 npm run watch  # 保存時に再生成（型チェックは npm run check）
 ```
 
@@ -88,13 +101,12 @@ F5 の事前タスクが Debug ビルドと初回のローカル設定作成を�
 ```
 
 設定と保存データは `src/VehicleVision.Internal.FileCenter/Local/` に作成されます。
-実行時のアプリ識別子は既存データとの互換性のため `IPA.DN.FileCenter` を維持しています。
+実行時のアプリ識別子は `VehicleVision.Internal.FileCenter` です。
 
-- Web 設定と初期管理者パスワード: `Local/App_IPA.DN.FileCenter/Config/AppSettings/WebServer.json`
-- アプリ設定: `Local/App_IPA.DN.FileCenter/Config/FileCenter/Settings.json`
+- Web 設定と初期管理者パスワード: `Local/App_VehicleVision.Internal.FileCenter/Config/AppSettings/WebServer.json`
+- アプリ設定: `Local/App_VehicleVision.Internal.FileCenter/Config/FileCenter/Settings.json`
 
-旧構成の `IPA-DN-FileCenter/Local/` または `VehicleVision.Internal.FileCenter/Local/` がある場合は、
-新しい本体フォルダ直下へ移してください。
+旧識別子の設定フォルダーを自動移行する処理はありません。
 新規のローカル設定を作らずに起動した場合の既定ポートは HTTP 80 / HTTPS 443 です。
 
 ## 共通ライブラリと上流
@@ -113,7 +125,7 @@ FileCenter が使うアップロード、ダウンロード、アクセス制限
 
 2026-10-28、Windows / SDK 10.0.403 で確認しました。
 
-- Debug / Release: 全体ビルド成功、各 22 テスト成功、失敗・スキップ 0。
+- Debug / Release: 全体ビルド成功、各 27 テスト成功、失敗・スキップ 0。
 - 非推奨 API 警告 0、NuGet の既知の脆弱性 0（間接依存を含む）。
 - VS Code の事前タスク `Debug` が成功し、起動用ファイルを生成。
 - アップロード・ゲスト領域作成・緊急削除・設定画面へのアクセスは HTTP 200。

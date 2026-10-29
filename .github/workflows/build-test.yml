@@ -8,15 +8,43 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  frontend:
+    name: Frontend quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: src/VehicleVision.Internal.FileCenter/Frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: src/VehicleVision.Internal.FileCenter/Frontend/package-lock.json
+      - run: npm ci --no-fund --no-audit
+      - name: Lint, format, type check and browser behavior tests
+        run: npm run verify
+      - name: Check committed assets are reproducible and up to date
+        run: git diff --exit-code -- ../wwwroot/dist
+
   verify:
+    name: .NET ${{ matrix.configuration }}
+    needs: frontend
     runs-on: windows-2022
+    timeout-minutes: 25
     strategy:
+      fail-fast: false
       matrix:
         configuration: [Debug, Release]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
@@ -24,12 +52,31 @@ jobs:
       - name: Set up SDK and restore dependencies
         shell: pwsh
         run: ./scripts/dev.ps1 Setup
-      - name: Build and run existing unit tests
+      - name: Build and run regression tests
         shell: pwsh
         run: ./scripts/dev.ps1 Verify -Configuration ${{ matrix.configuration }}
-      - name: Save test results
+      - name: Test real HTTP workflows with isolated data
+        shell: pwsh
+        run: ./scripts/smoke.ps1 -Configuration ${{ matrix.configuration }}
+      - name: Verify publish output
+        if: matrix.configuration == 'Release'
+        shell: pwsh
+        run: |
+          $env:DOTNET_CLI_HOME = Join-Path $PWD '.cli'
+          $env:NUGET_PACKAGES = Join-Path $PWD '.packages'
+          $dotnet = if (Test-Path '.dotnet/dotnet.exe') { '.dotnet/dotnet.exe' } else { 'dotnet' }
+          & $dotnet publish src/VehicleVision.Internal.FileCenter -c Release --no-restore -p:PublishReadyToRun=false -o TestResults/publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($asset in @('wwwroot/dist/css/site.css', 'wwwroot/dist/js/site.js', 'wwwroot/dist/licenses/uikit.txt')) {
+            if (-not (Test-Path (Join-Path 'TestResults/publish' $asset))) { throw "Missing published asset: $asset" }
+          }
+          foreach ($excluded in @('Frontend', 'Local', 'Log')) {
+            if (Test-Path (Join-Path 'TestResults/publish' $excluded)) { throw "Unexpected published directory: $excluded" }
+          }
+      - name: Save unit test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-results-${{ matrix.configuration }}
           path: TestResults/*.trx
+          retention-days: 7

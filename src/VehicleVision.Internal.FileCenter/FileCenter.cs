@@ -63,14 +63,15 @@ namespace VehicleVision.Internal.FileCenter;
 public class FileCenterConsts
 {
     public const string DefaultStoreRoot = "./Local/DataRoot/";
-    public const string SingleInstanceKey = "IPA.DN.FileCenter";
+    public const string AppName = "VehicleVision.Internal.FileCenter";
+    public const string SingleInstanceKey = AppName;
     public const string HiveSettingsName = "FileCenter/Settings";
 
     public const string FileBrowserDownloadHttpDir = "/d";
 
     public const string FileBrowserUploadInboxHttpDir = "/u";
 
-    public const string DefaultWebSiteTitle = "「IPA FileCenter」 - オープンソース セキュアファイルアップロードシステム";
+    public const string DefaultWebSiteTitle = "VehicleVision FileCenter";
 
     public const int MaxUploadFileFormElements = 10;
 
