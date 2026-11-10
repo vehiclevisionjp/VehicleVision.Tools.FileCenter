@@ -141,3 +141,6 @@ TypeScriptのメジャー更新はtypescript-eslintの対応範囲と併せて�
 ## ドキュメントサイト
 
 リポジトリのルートで`npm ci`、`npm run docs:build`を実行する。本文の正本は`docs/*.md`、出力は`docs/.vitepress/dist`。`docs/.vitepress/site`は生成物で直接編集しない。詳しい管理手順は[Pages設定](https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter/blob/master/docs/.vitepress/README.md)を参照。GitHub Pagesは社内限定の`public=false`を配信前後に確認し、合わなければ配信しない。
+## ログイン画面の局所HTTP検証
+
+publish成果物に対して`./scripts/smoke.ps1 -Configuration Release -ManagedHost -PublishPath TestResults/publish -LoginUiMode both`を実行する。`both`・`password`・`sso`・`none`の4組合せで、提供する認証方式、非JSでの可視性、CSRF、入力エラー時の方式選択とユーザーID保持、パスワードの非再表示、拠点外POSTの拒否を確認する。合成SAMLのIdPは`.invalid`で、実テナントに接続しない。`-LoginUiMode`は一時試験専用で、常駐デモには使用しない。

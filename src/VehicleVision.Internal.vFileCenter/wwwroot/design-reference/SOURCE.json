@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repository": "vehiclevisionjp/VehicleVision.DesignReference",
-  "commit": "79ab68d0d0dbbff55f06e6312fb5e0610f27fc7d",
+  "commit": "159858dcdb8089334e4ede295537ab5c441cd212",
   "designReferenceVersion": "2.6",
   "framework": {
     "name": "uikit",
@@ -51,6 +51,16 @@
       "source": "components/app-theme-init.js",
       "destination": "components/app-theme-init.js",
       "sha256": "09ae7a62f138fd94ecbd94ccc965d8803a18de3956c4b80721dbdaf64fad4869"
+    },
+    {
+      "source": "components/app-login-tabs.css",
+      "destination": "components/app-login-tabs.css",
+      "sha256": "118bc4c1d9f9de2f9b7567b70e1fa1f4d72ef8e5551a9053faeda12354a78421"
+    },
+    {
+      "source": "components/app-login-tabs.js",
+      "destination": "components/app-login-tabs.js",
+      "sha256": "5599ea5b08bd9d22b53f1651483fe7a296444d17628defa0bed14b30f117e2f5"
     }
   ],
   "generated": [
@@ -104,7 +114,7 @@
     },
     {
       "path": "fonts/app/SOURCE.json",
-      "sha256": "3a747c2871b3578034454946ada4c907a372a3921f0b1b83fd0753b5dcffcf68"
+      "sha256": "68af8b054cb51712d3ccfc253db2a9c15eafe4c8cbfbe7cb6356908086717a06"
     },
     {
       "path": "fonts/app/ZenKakuGothicNew-Bold.ext.woff2",
