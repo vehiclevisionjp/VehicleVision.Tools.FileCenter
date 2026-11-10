@@ -85,6 +85,13 @@ jobs:
         if: matrix.configuration == 'Release'
         shell: pwsh
         run: ./scripts/smoke.ps1 -Configuration Release -ManagedHost -PublishPath TestResults/publish
+      - name: Test login methods and failed submissions from published application
+        if: matrix.configuration == 'Release'
+        shell: pwsh
+        run: |
+          foreach ($mode in @('both', 'password', 'sso', 'none')) {
+            ./scripts/smoke.ps1 -Configuration Release -ManagedHost -PublishPath TestResults/publish -LoginUiMode $mode
+          }
       - name: Save unit test results
         if: always()
         uses: actions/upload-artifact@v7

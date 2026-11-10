@@ -35,3 +35,14 @@ Chrome上で共通色・書体・Google Icons適用後の送信画面を確認�
 - 共通デザインのダーク/モバイル/200%拡大・キーボード等の実画面受入。
 
 コード・ローカルQAの成功を、Azure実機・本番確認の完了とは扱わない。
+
+## ログイン方式の共通タブ追加
+
+基準は統合済みmaster `c1f48087`。vCommon `a1d1b3116b952e5a029776e21eaf82567448230c`、DesignReference `159858dcdb8089334e4ede295537ab5c441cd212`の57資産へ更新し、共通の`app-login-tabs.css/js`を採用した。controller/model/認証backend・共有認証コードに変更はない。
+
+- Linux publishとCores27件・アプリ60件が成功。外部接続先未指定9件はskip。
+- publish成果物でSSO/IDPASS両方・IDPASSのみ・SSOのみ・双方不可の4状態を確認。CSRF、拠点外からの直接POST拒否、入力エラー時のlocal選択・ユーザーIDとreturn URL保持・パスワードの非再表示が成功。
+- 実際のRazor応答6件をJSDOMへ読み込み、非JSでの利用可能panelの可視性、単一方式の非タブ化、初期SSO/エラー後local、ARIAの関連付け、Home/End・クリックでの切替、入力DOMと値の保持、切替時に認証送信しないことを確認。
+- 既存のゲスト送受信・共有・ZIP・暗号化・CSRF・PIN等のHTTP smoke63項目が成功。
+
+この局所DOM/HTTP確認はpixel確認ではない。過去のCUA停止境界を維持し、vFileCenter実画面での再試行や画像取得はしていない。Azure実機・実GWSテナントでの受入も本変更では行っていない。合成runtimeと認証情報を含む試験領域は確認後に撤去済み。

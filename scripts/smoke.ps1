@@ -7,7 +7,8 @@ param(
     [string]$PublishPath,
     [switch]$BlobStorage,
     [switch]$ListenOnAllInterfaces,
-    [string]$SyntheticSiteCidrs = '127.0.0.1/32,::1/128'
+    [string]$SyntheticSiteCidrs = '127.0.0.1/32,::1/128',
+    [ValidateSet('', 'both', 'password', 'sso', 'none')][string]$LoginUiMode = ''
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
@@ -37,6 +38,21 @@ $configRoot = Join-Path $runtimeRoot 'Local/App_VehicleVision.Internal.FileCente
 New-Item -ItemType Directory -Path (Join-Path $configRoot 'AppSettings'), (Join-Path $configRoot 'FileCenter') -Force | Out-Null
 @{ Root = @{ HttpPorts = "$Port"; HttpsPorts = ''; LocalHostOnly = $true; IsDevelopmentMode = $true } } | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $configRoot 'AppSettings/WebServer.json') -Encoding UTF8
 @{ PIN = ''; WebSiteTitle = 'VehicleVision vFileCenter'; SmtpHostname = ''; ShowRecipientNameTextBox = $true } | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $configRoot 'FileCenter/Settings.json') -Encoding UTF8
+if ($LoginUiMode) {
+    if ($Serve) { throw 'Login UI fixtures cannot be used as a persistent demo.' }
+    $SyntheticSiteCidrs = if ($LoginUiMode -in @('both', 'password')) { '127.0.0.1/32,::1/128' } else { '192.0.2.0/24' }
+    if ($LoginUiMode -in @('both', 'sso')) {
+        New-Item -ItemType Directory -Path (Join-Path $configRoot 'Identity') -Force | Out-Null
+        $fixtureKey = [Security.Cryptography.RSA]::Create(2048)
+        try {
+            $fixtureRequest = [Security.Cryptography.X509Certificates.CertificateRequest]::new('CN=Synthetic FileCenter IdP', $fixtureKey, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)
+            $fixtureCertificate = $fixtureRequest.CreateSelfSigned([DateTimeOffset]::UtcNow.AddDays(-1), [DateTimeOffset]::UtcNow.AddDays(1))
+            try {
+                @{ SamlEnabled = $true; SamlEntityId = 'urn:example:vfilecenter:test'; SamlPublicBaseUrl = 'https://filecenter.example.invalid'; SamlIdpIssuer = 'https://idp.example.invalid'; SamlSsoUrl = 'https://idp.example.invalid/saml'; SamlCertificatePem = $fixtureCertificate.ExportCertificatePem() } | ConvertTo-Json | Set-Content (Join-Path $configRoot 'Identity/Authentication.json') -Encoding UTF8
+            } finally { $fixtureCertificate.Dispose() }
+        } finally { $fixtureKey.Dispose() }
+    }
+}
 
 $start = [Diagnostics.ProcessStartInfo]::new()
 $localDotnet = Join-Path $repoRoot '.dotnet/dotnet.exe'
@@ -117,10 +133,47 @@ try {
     Assert-True ($homeHtml.Contains('vv-header vv-app-header') -and $homeHtml.Contains('vv-brand-icon') -and $homeHtml.Contains('width="32"')) 'Published layout uses the common product header'
     $header = [regex]::Match($homeHtml, '<header[\s\S]*?</header>').Value
     Assert-True ($header.Contains('data-theme-set="light"') -and $header.Contains('data-theme-set="dark"') -and $header.Contains('data-theme-set="auto"')) 'Theme controls are available in the common header'
-    foreach ($asset in @('/design-reference/css/colors-explicit.css', '/design-reference/css/app-base.css', '/design-reference/css/app-fonts.css', '/design-reference/css/app-icons.css', '/design-reference/tokens/export/uikit-theme-explicit.css', '/design-reference/components/app-ui.css', '/design-reference/components/app-layout.css', '/design-reference/components/app-theme-init.js', '/images/vfilecenter/favicon.svg')) {
+    foreach ($asset in @('/design-reference/css/colors-explicit.css', '/design-reference/css/app-base.css', '/design-reference/css/app-fonts.css', '/design-reference/css/app-icons.css', '/design-reference/tokens/export/uikit-theme-explicit.css', '/design-reference/components/app-ui.css', '/design-reference/components/app-layout.css', '/design-reference/components/app-theme-init.js', '/design-reference/components/app-login-tabs.css', '/design-reference/components/app-login-tabs.js', '/images/vfilecenter/favicon.svg')) {
         Assert-True ((Get-Html $asset).Length -gt 0) "Published shared asset $asset is available"
     }
     Assert-True ($homeHtml -notmatch '<script[^>]+src="https?://|jquery|onchange=|onclick=') 'No CDN scripts, jQuery or inline handlers'
+    if ($LoginUiMode) {
+        $loginHtml = Get-Html '/Account/Login?returnUrl=%2FExplorer%3Floginqa%3D1'
+        [IO.File]::WriteAllText((Join-Path $testRoot "login-$LoginUiMode-get.html"), $loginHtml)
+        $localAvailable = $LoginUiMode -in @('both', 'password')
+        $ssoAvailable = $LoginUiMode -in @('both', 'sso')
+        Assert-True ($loginHtml.Contains('data-vv-login-panel="local"') -eq $localAvailable) 'Login exposes the local panel only for approved office clients'
+        Assert-True ($loginHtml.Contains('data-vv-login-panel="sso"') -eq $ssoAvailable) 'Login exposes SSO only when it is configured'
+        Assert-True ($loginHtml -notmatch '<section[^>]*data-vv-login-panel[^>]*\shidden(?:\s|=|>)') 'Both available methods remain visible without JavaScript'
+        Assert-True ($loginHtml.Contains('href="/"')) 'Guest and PIN access remains outside the login panels'
+        if ($ssoAvailable) {
+            Assert-True ($loginHtml.Contains('data-vv-login-selected="sso"')) 'Initial login prefers SSO'
+            Assert-True ($loginHtml.Contains('/Saml/Login?returnUrl=')) 'SSO retains its server authentication route and return URL'
+        }
+        if ($localAvailable) {
+            $loginToken = [Net.WebUtility]::HtmlDecode([regex]::Match($loginHtml, 'name="__RequestVerificationToken"[^>]*value="([^"]+)"').Groups[1].Value)
+            Assert-True (-not [string]::IsNullOrEmpty($loginToken)) 'Local login retains an antiforgery token'
+            [void](Post-Form ($baseUrl + '/Account/Login') @{ UserName = 'login-ui-missing'; Password = 'UI-only-password-123!' } $false 400)
+            Assert-True $true 'Local login rejects a POST without antiforgery protection'
+            $attemptedUser = 'login-ui-<missing>&"'
+            $invalidLogin = Post-Form ($baseUrl + '/Account/Login') @{ UserName = $attemptedUser; Password = 'UI-only-password-123!'; ReturnUrl = '/Explorer?loginqa=1'; __RequestVerificationToken = $loginToken }
+            [IO.File]::WriteAllText((Join-Path $testRoot "login-$LoginUiMode-error.html"), $invalidLogin)
+            Assert-True ($invalidLogin.Contains('data-vv-login-selected="local"')) 'Failed local login reopens the local method'
+            $userInput = [regex]::Match($invalidLogin, '<input[^>]*name="UserName"[^>]*>').Value
+            $userValue = [Net.WebUtility]::HtmlDecode([regex]::Match($userInput, 'value="([^"]*)"').Groups[1].Value)
+            Assert-True ($userValue -eq $attemptedUser) 'Failed login preserves and encodes the attempted user ID'
+            Assert-True (-not $invalidLogin.Contains('UI-only-password-123!')) 'Failed login never redisplays the submitted password'
+            Assert-True ($invalidLogin.Contains('value="/Explorer?loginqa=1"')) 'Failed login preserves its local return URL'
+        } else {
+            Assert-True (-not $loginHtml.Contains('name="Password"')) 'Disallowed ID and password inputs are not emitted'
+            $deleteForm = Get-Html '/delete/'
+            $loginToken = [Net.WebUtility]::HtmlDecode([regex]::Match($deleteForm, 'name="__RequestVerificationToken"[^>]*value="([^"]+)"').Groups[1].Value)
+            [void](Post-Form ($baseUrl + '/Account/Login') @{ UserName = 'login-ui-missing'; Password = 'UI-only-password-123!'; __RequestVerificationToken = $loginToken } $false 403)
+            Assert-True $true 'Disallowed local login still fails on the server with valid CSRF protection'
+        }
+        return
+    }
+
     foreach ($route in @('/u/', '/delete/', '/AppSettings/')) {
         $html = Get-Html $route
         Assert-True ($html.Contains('app-main')) "Route $route rendered with shared layout"
