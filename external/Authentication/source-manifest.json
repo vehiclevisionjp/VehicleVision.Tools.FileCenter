@@ -1,0 +1,42 @@
+{
+  "repository": "https://github.com/vehiclevisionjp/VehicleVision.Internal.vProxy",
+  "commit": "1cddbb3320fd19af83c0bd689e6bf76ced56c2d8",
+  "hashMode": "sha256-utf8-lf",
+  "files": [
+    {
+      "source": "src/VehicleVision.Internal.Authentication/AuthenticationPolicy.cs",
+      "target": "src/Authentication/AuthenticationPolicy.cs",
+      "sha256": "425e67ba5333ac2dceb01ffb64758f6fd2b967d2f1602fd306d318f09425e4dc"
+    },
+    {
+      "source": "src/VehicleVision.Internal.Authentication/LocalPasswordAccessPolicy.cs",
+      "target": "src/Authentication/LocalPasswordAccessPolicy.cs",
+      "sha256": "c92ef9f59e6391ec9ce65fa90547087c182335bbfa2b2d1cb9455e9b1bb4cd7f"
+    },
+    {
+      "source": "src/VehicleVision.Internal.Authentication/VehicleVision.Internal.Authentication.csproj",
+      "target": "src/Authentication/VehicleVision.Internal.Authentication.csproj",
+      "sha256": "24f5898ef78c24fccf206f13d7b21331664c932fb92552036080c4421e672dc7"
+    },
+    {
+      "source": "src/VehicleVision.Internal.Authentication.Saml/SamlOptions.cs",
+      "target": "src/Authentication.Saml/SamlOptions.cs",
+      "sha256": "70b864c5003e6fdd4cc5f123e3736264aa71cfde906d0d3d60440b955a74a775"
+    },
+    {
+      "source": "src/VehicleVision.Internal.Authentication.Saml/SamlServiceProvider.cs",
+      "target": "src/Authentication.Saml/SamlServiceProvider.cs",
+      "sha256": "c88325eecbfe61e0a2bd52dfac89a0bebf1a01906f7674f024c3673fd9ecb98f"
+    },
+    {
+      "source": "src/VehicleVision.Internal.Authentication.Saml/VehicleVision.Internal.Authentication.Saml.csproj",
+      "target": "src/Authentication.Saml/VehicleVision.Internal.Authentication.Saml.csproj",
+      "sha256": "be438763409aa0a9a3468fe53b39d0000a1d00b34e5da190b8b5452995e3d8e0"
+    },
+    {
+      "source": "tests/VProxy.Checks/SamlChecks.cs",
+      "target": "tests/Authentication.Saml/SamlChecks.cs",
+      "sha256": "eab919b2e71a73509b1e1ce4b1b8727a2aeda45b546edd6e02486c0f1143df5e"
+    }
+  ]
+}

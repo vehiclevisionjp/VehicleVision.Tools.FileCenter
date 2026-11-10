@@ -1,0 +1,4 @@
+.vp-doc img { max-width: 100%; height: auto; }
+.vp-doc :is(h1, h2, h3), .VPNavBarTitle { font-family: 'Zen Maru Gothic', 'Zen Kaku Gothic New', sans-serif; }
+.vp-doc table { display: block; overflow-x: auto; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

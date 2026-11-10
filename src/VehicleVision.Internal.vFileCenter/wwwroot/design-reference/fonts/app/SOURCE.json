@@ -1,0 +1,24 @@
+{
+  "source": "vehiclevisionjp/VehicleVision.DesignReference",
+  "commit": "79ab68d0d0dbbff55f06e6312fb5e0610f27fc7d",
+  "designReferenceVersion": "2.6",
+  "manifestSha256": "db6b5105e475f0ad99d5afcd883d25c69421d6ca93f47dcab2a9c1a9f24869c8",
+  "profile": "recommended",
+  "withoutCode": false,
+  "icons": [
+    "rounded"
+  ],
+  "iconSha256": {
+    "rounded": "3a0c75876e6e161f9afc145472130c25f5490c9434c0d5217d8745d155aa6183"
+  },
+  "licenses": [
+    "Myrica-LICENSE_M+.txt",
+    "Myrica-LICENSE_OFL.txt",
+    "Myrica-README.md",
+    "ZenKakuGothicNew-OFL.txt",
+    "ZenMaruGothic-OFL.txt",
+    "MaterialSymbols-LICENSE.txt"
+  ],
+  "cssDir": "../../css",
+  "note": "scripts/fonts/sync-app-fonts.mjs が作る。手で直さない。更新は DesignReference の最新で同じコマンドを実行する。"
+}

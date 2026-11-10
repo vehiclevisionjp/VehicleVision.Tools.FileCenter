@@ -1,0 +1,26 @@
+.git
+.github
+.vscode
+.cli
+.dotnet
+.packages
+.tools
+**/bin
+**/obj
+**/node_modules
+**/Local
+**/Log
+**/TestResults
+TestResults
+outputs
+*.log
+*.private.*
+.env
+.env.*
+**/*.pfx
+**/*.p12
+**/*.key
+# Public upstream Cores startup-test fixtures, not deployment credentials.
+!src/VehicleVision.Internal.Cores/Basic/ResourceRoot/SampleDefaultCert/SampleDefaultCert.p12
+!src/VehicleVision.Internal.Cores/Basic/ResourceRoot/SampleDefaultCert/221125CoresDebugCA_20221125.p12
+!src/VehicleVision.Internal.Cores/Basic/ResourceRoot/SampleDefaultCert/190804CoresDebugCA.p12

@@ -1,5 +1,5 @@
 {
-  "dotnet.defaultSolution": "VehicleVision.Internal.FileCenter.sln",
+  "dotnet.defaultSolution": "VehicleVision.Internal.vFileCenter.sln",
   "files.exclude": {
     "**/bin": true,
     "**/obj": true,

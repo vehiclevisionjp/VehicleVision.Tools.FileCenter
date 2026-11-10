@@ -5,10 +5,10 @@
 ## 環境とプロジェクト
 
 開発用の `scripts/dev.ps1` はWindows PowerShell 5.1 / PowerShell 7向けです。Git、Node.js 24以降とnpm、NuGet・npmへの接続が必要です。
-SDKの指定は [global.json](https://github.com/vehiclevisionjp/VehicleVision.Internal.FileCenter/blob/master/global.json)、.NET・npmの依存は各プロジェクトファイルと `package-lock.json` を正とします。
+SDKの指定は [global.json](https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter/blob/master/global.json)、.NET・npmの依存は各プロジェクトファイルと `package-lock.json` を正とします。
 
 ```text
-src/VehicleVision.Internal.FileCenter/       Razor Webアプリ
+src/VehicleVision.Internal.vFileCenter/       Razor Webアプリ
   Controllers/                             ゲスト・共有・認証・管理のHTTP入口
   Data/                                    Identity・サイト・階層・共有のDBモデル
   Services/                                権限、ファイル、SAML、CSV、セッション
@@ -16,7 +16,7 @@ src/VehicleVision.Internal.FileCenter/       Razor Webアプリ
   wwwroot/dist/                            生成した配信資産と依存ライセンス
 src/VehicleVision.Internal.Cores/            FileCenter用共通ライブラリ
 tests/VehicleVision.Internal.Cores.Tests/    共通処理の回帰
-tests/VehicleVision.Internal.FileCenter.Tests/  共有・認証・CSV・インフラの回帰
+tests/VehicleVision.Internal.vFileCenter.Tests/  共有・認証・CSV・インフラの回帰
 scripts/                                   セットアップ・ビルド・HTTP回帰
 ```
 
@@ -43,7 +43,7 @@ VS Codeではリポジトリを開き、推奨C#拡張を有効にして **FileC
 
 ## フロントエンド
 
-`src/VehicleVision.Internal.FileCenter/Frontend` で実行します。
+`src/VehicleVision.Internal.vFileCenter/Frontend` で実行します。
 
 ```powershell
 npm ci
@@ -125,9 +125,19 @@ Webホストでは起動後の `/healthz`、標準入力を閉じても稼働す
 
 ## CIと依存更新
 
-[GitHub Actions](https://github.com/vehiclevisionjp/VehicleVision.Internal.FileCenter/blob/master/.github/workflows/build-test.yml)はフロント品質、Windows Debug / Releaseのビルド・回帰・実HTTP、LinuxのSQL Server・Redis・Azurite実接続とBlobの実HTTPを担当します。Windows Releaseではpublish成果物からWebホストを起動して確認します。
+[GitHub Actions](https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter/blob/master/.github/workflows/build-test.yml)はフロント品質、Windows Debug / Releaseのビルド・回帰・実HTTP、LinuxのSQL Server・Redis・Azurite実接続とBlobの実HTTPを担当します。Windows Releaseではpublish成果物からWebホストを起動して確認します。
 Releaseではpublishに配信資産・ライセンスがあり、開発用 `Frontend`・`Local`・`Log` が混入しないことも確認します。テスト結果の保存はTRXのみ、保持期間は7日です。
 
-[Dependabot](https://github.com/vehiclevisionjp/VehicleVision.Internal.FileCenter/blob/master/.github/dependabot.yml)はnpm・NuGet・Actionsを毎週月曜09:00（日本時間）に確認します。更新はCI結果と互換性を確認して取り込みます。
+[Dependabot](https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter/blob/master/.github/dependabot.yml)はnpm・NuGet・Actionsを毎週月曜09:00（日本時間）に確認します。更新はCI結果と互換性を確認して取り込みます。
 TypeScriptのメジャー更新はtypescript-eslintの対応範囲と併せて確認します。更新PRの取り込みはCI結果とレビューを確認して行います。
-非推奨API警告は [Directory.Build.targets](https://github.com/vehiclevisionjp/VehicleVision.Internal.FileCenter/blob/master/Directory.Build.targets) でエラー扱いにしています。その他の既存解析警告は残っています。
+非推奨API警告は [Directory.Build.targets](https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter/blob/master/Directory.Build.targets) でエラー扱いにしています。その他の既存解析警告は残っています。
+
+## 共通資産の固定版検査
+
+`node scripts/check-common.mjs`でvCommon認証・同期ツール・DesignReferenceトークン/書体/Google IconsとUIkit採用版を照合する。固定元は`vcommon.lock.json`、共有認証は`external/Authentication/.vcommon-source.json`、デザイン同期ツールは`external/DesignTools/SOURCE.json`に記録する。共有コードをアプリ側で直接改変せず、正本へ戻して固定版を更新する。
+
+デザイン資産の更新には`node external/DesignTools/scripts/design-sync.mjs --source <固定コミットを取得済みのDesignReference> --target src/VehicleVision.Internal.vFileCenter/wwwroot/design-reference`を使う。元のDesignReference作業ツリーのHEADや未コミット変更は同期元にしない。
+
+## ドキュメントサイト
+
+リポジトリのルートで`npm ci`、`npm run docs:build`を実行する。本文の正本は`docs/*.md`、出力は`docs/.vitepress/dist`。`docs/.vitepress/site`は生成物で直接編集しない。詳しい管理手順は[Pages設定](https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter/blob/master/docs/.vitepress/README.md)を参照。GitHub Pagesは社内限定の`public=false`を配信前後に確認し、合わなければ配信しない。

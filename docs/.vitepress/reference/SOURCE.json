@@ -1,0 +1,91 @@
+{
+  "repository": "vehiclevisionjp/VehicleVision.DesignReference",
+  "commit": "9ad346286f11151d0114560e95d2a2c365c41a31",
+  "files": [
+    {
+      "source": "tokens/export/vitepress-theme.css",
+      "target": "theme.css",
+      "text": true,
+      "sha256": "8bfdf6cd1fa8d0077d0b42001b489276f476cfbeed23783ca1fe4770342afcd6"
+    },
+    {
+      "source": "docs/.vitepress/site-badge.mts",
+      "target": "site-badge.mts",
+      "text": true,
+      "sha256": "9447894ce79af7da35c6922cffc23102341951135cedbb3f3a49e430e22a65a3"
+    },
+    {
+      "source": "fonts/ZenKakuGothicNew-Regular.woff2",
+      "target": "public/fonts/ZenKakuGothicNew-Regular.woff2",
+      "text": false,
+      "sha256": "9d3deb92fe9983c02622e57a595d0d46cc6db6306e8c7f7b1c696f9fec12c6c6"
+    },
+    {
+      "source": "fonts/ZenKakuGothicNew-Bold.woff2",
+      "target": "public/fonts/ZenKakuGothicNew-Bold.woff2",
+      "text": false,
+      "sha256": "f7d03cb99b61f811073053a1d7f5a351834c915e4116a013a7d72c0a283096dc"
+    },
+    {
+      "source": "fonts/ZenMaruGothic-Bold.woff2",
+      "target": "public/fonts/ZenMaruGothic-Bold.woff2",
+      "text": false,
+      "sha256": "1d33914f96ce5ae8eb2a01286f8b2b011284dd732c053fe081c4c93e3db514fb"
+    },
+    {
+      "source": "fonts/MyricaM.woff2",
+      "target": "public/fonts/MyricaM.woff2",
+      "text": false,
+      "sha256": "eb1f07e11b7dc19a86b2e8e37190872c7d1b59199a86b5a1169d21ff1630ed15"
+    },
+    {
+      "source": "fonts/licenses/ZenKakuGothicNew-OFL.txt",
+      "target": "public/fonts/licenses/ZenKakuGothicNew-OFL.txt",
+      "text": true,
+      "sha256": "0fac78a235c98d640cb06332eb5362c211d86fa03c011df438c35005d22ad2c7"
+    },
+    {
+      "source": "fonts/licenses/ZenMaruGothic-OFL.txt",
+      "target": "public/fonts/licenses/ZenMaruGothic-OFL.txt",
+      "text": true,
+      "sha256": "2a20cf7ce1909d8ee1e949095d340f7d7656705f7c810a2d6faf56800ad0cb3d"
+    },
+    {
+      "source": "fonts/licenses/Myrica-LICENSE_M+.txt",
+      "target": "public/fonts/licenses/Myrica-LICENSE_M+.txt",
+      "text": true,
+      "sha256": "709a947495475caec3aa74220cf3fc02b0d2004f9e3171bd9b74d7a3ba9d3fd1"
+    },
+    {
+      "source": "fonts/licenses/Myrica-LICENSE_OFL.txt",
+      "target": "public/fonts/licenses/Myrica-LICENSE_OFL.txt",
+      "text": true,
+      "sha256": "2785c333cd73316222d596ca535e8d2cc2d6a78833301c45b9b60aefdf28d213"
+    },
+    {
+      "source": "assets/icons/products/Internal.vFileCenter/favicon.svg",
+      "target": "public/icons/vfilecenter/favicon.svg",
+      "text": true,
+      "sha256": "df8f7d05cee287236d63646f303e14360dd871717cf1ff240fe6e3d41017fceb"
+    },
+    {
+      "source": "assets/icons/products/Internal.vFileCenter/favicon.ico",
+      "target": "public/icons/vfilecenter/favicon.ico",
+      "text": false,
+      "sha256": "e0685d35fc0cf400060a5ded439319e3032eed1205db7428881b480a187fdf13"
+    },
+    {
+      "source": "assets/icons/products/Internal.vFileCenter/biikurun-icon-180.png",
+      "target": "public/icons/vfilecenter/icon-180.png",
+      "text": false,
+      "sha256": "f2504c1640747d7ccfb10de65707b74ccb6fdbab42b083102cfb84f305e7b996"
+    }
+  ],
+  "generatedFiles": [
+    {
+      "target": "fonts.css",
+      "sha256": "3df6f11c570a77bb8bb9b45a8633e01a53a41663836ef70ef0ab4c93349caccd"
+    }
+  ],
+  "note": "同期は固定コミットのGit blobから行う。作業ツリーやmainの内容を直接コピーしない。"
+}

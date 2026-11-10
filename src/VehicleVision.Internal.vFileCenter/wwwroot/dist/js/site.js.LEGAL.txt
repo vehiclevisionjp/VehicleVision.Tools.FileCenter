@@ -1,0 +1,14 @@
+Bundled license information:
+
+uikit/dist/js/uikit.js:
+  /*! UIkit 3.25.29 | https://www.getuikit.com | (c) 2014 - 2026 YOOtheme | MIT License */
+
+prismjs/prism.js:
+  /**
+   * Prism: Lightweight, robust, elegant syntax highlighting
+   *
+   * @license MIT <https://opensource.org/licenses/MIT>
+   * @author Lea Verou <https://lea.verou.me>
+   * @namespace
+   * @public
+   */

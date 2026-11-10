@@ -1,0 +1,17 @@
+@*
+Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+SPDX-License-Identifier: Apache-2.0
+*@
+@{ Page.Title = "CSVアカウント一括インポート"; }
+<div class="drive-heading vv-page-head"><h1>CSVアカウント一括インポート</h1><a class="uk-button uk-button-default" asp-controller="Administration" asp-action="Index">ユーザー管理へ</a></div><partial name="_DriveNotice" />
+<div class="uk-card uk-card-default app-card vv-card"><p>UTF-8のCSVを選択すると、取り込む前に内容とエラーを確認できます。1回5000行・2MB以内です。</p>
+    <p><a asp-action="Template">CSVテンプレートをダウンロード</a></p>
+    <form asp-action="Preview" method="post" enctype="multipart/form-data" data-submit-once>
+        <div class="uk-margin"><label class="uk-form-label" for="account-csv">CSVファイル</label><input id="account-csv" name="csv" type="file" accept=".csv,text/csv" required /></div>
+        <div class="uk-margin"><label><input class="uk-checkbox" type="checkbox" name="updateExisting" value="true" /> 同じユーザーIDの既存アカウントを更新する（管理者アカウントを除く）</label></div>
+        <button class="uk-button uk-button-primary" type="submit" data-submit-button>内容をプレビュー</button>
+    </form>
+    <hr /><h2>列の指定</h2><table class="uk-table uk-table-divider"><thead><tr><th>列名</th><th>内容</th></tr></thead><tbody>
+        <tr><td>userName</td><td>ユーザーID。省略した場合はemailを使用します。</td></tr><tr><td>email</td><td>メールアドレス（必須）。</td></tr><tr><td>displayName</td><td>表示名。First Name / Last Name列からの合成にも対応します。</td></tr><tr><td>password</td><td>初期パスワード。新規でSAML NameIDもない場合に必要です。</td></tr><tr><td>samlSubject</td><td>IdPから通知されるNameID。SAML専用ユーザーはパスワードを空欄にできます。</td></tr><tr><td>groups</td><td>グループ名をセミコロンで区切ります。存在しないグループは作成し、既存の所属は削除しません。</td></tr><tr><td>requireTotp / disabled</td><td>true / false または1 / 0。空欄は既存設定を維持します。</td></tr>
+    </tbody></table><p class="uk-text-meta">GWSのEmail Address、First Name、Last Name、Passwordなどの列名にも対応します。GWSから出力された伏字のパスワードは取り込みません。SAML利用時はIdP Issuerを先に設定し、NameIDをCSVで指定してください。</p>
+</div>

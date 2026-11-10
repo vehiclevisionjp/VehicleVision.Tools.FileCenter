@@ -1,0 +1,46 @@
+@*
+Modifications Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+Modified for VehicleVision.Internal.vFileCenter. See NOTICE for attribution.
+SPDX-License-Identifier: Apache-2.0
+*@
+@model UploadResult
+
+@{
+    Model._MarkNotNull();
+    Page.Title = "新しいゲストアップロード領域が作成されました";
+
+    var dbSnapshot = Server.DbSnapshot;
+
+    string bodyTxt = Model.ToString();
+
+    string bodyForUploaderTxt = Model.ToString(true);
+}
+
+<h1>@Page.FullTitle</h1>
+
+<div class="uk-card uk-card-default app-card vv-card">
+    <div class="app-content">
+        <p class="uk-text-lead uk-text-bold">1. 自動生成されたゲストアップロード領域 URL</p>
+        <p class="uk-text-bold"><a href="@Model.GeneratedUrlUploadDir">@Model.GeneratedUrlUploadDir</a></p>
+        <p>上記の URL を、ファイルをアップロードしてもらいたい相手にメール等でお伝えください。以下の「本文」を利用すると便利です。</p>
+        <div class="uk-margin-medium" aria-hidden="true"></div>
+        <p class="uk-text-lead uk-text-bold">2. 以下の本文をメールに貼り付けて、アップロードを依頼したい相手に送信します。</p>
+        <button class="uk-button uk-button-default uk-text-bold" type="button" data-copy-target="textbody"><span class="material-symbols-rounded app-icon" aria-hidden="true">content_copy</span>&nbsp;以下の本文をクリップボードにコピーする</button>
+        <div class="form-control">
+            <textarea class="uk-textarea copy-text is-result" id="textbody" readonly aria-label="共有用の本文またはコマンド">@bodyForUploaderTxt</textarea>
+        </div>
+        <div class="uk-margin-medium" aria-hidden="true"></div>
+        <p class="uk-text-lead uk-text-bold">3. このゲストアップロード領域からのファイルのダウンロード用 URL 等の情報は以下のとおりです。必ず保存しておいてください。</p>
+        <button class="uk-button uk-button-danger uk-text-bold" type="button" data-copy-target="textbody2"><span class="material-symbols-rounded app-icon" aria-hidden="true">content_copy</span>&nbsp;以下の本文をクリップボードにコピーする</button>
+        <div class="form-control">
+            <textarea class="uk-textarea copy-text is-result" id="textbody2" readonly aria-label="依頼者が保存するダウンロード情報">@bodyTxt</textarea>
+        </div>
+        <div class="uk-margin-medium" aria-hidden="true"></div>
+        <div class="uk-margin-medium" aria-hidden="true"></div>
+        <p class="uk-text-lead uk-text-bold">4. 技術者向け情報</p>
+        <p>以下は、このアップロード結果をコンピュータ処理プログラムによって自動使用したいと考える高度な技術者向けの情報です。(このような高度な技術者以外の方は、無視していただいて差し支えありません)</p>
+        <div class="form-control">
+            <pre><code class="language-json">@Model._ObjectToJson()</code></pre>
+        </div>
+    </div>
+</div>

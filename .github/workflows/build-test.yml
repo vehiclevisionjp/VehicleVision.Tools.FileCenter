@@ -19,15 +19,18 @@ jobs:
     timeout-minutes: 10
     defaults:
       run:
-        working-directory: src/VehicleVision.Internal.FileCenter/Frontend
+        working-directory: src/VehicleVision.Internal.vFileCenter/Frontend
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: src/VehicleVision.Internal.FileCenter/Frontend/package-lock.json
+          cache-dependency-path: src/VehicleVision.Internal.vFileCenter/Frontend/package-lock.json
       - run: npm ci --no-fund --no-audit
+      - name: Verify pinned common authentication and design sources
+        working-directory: .
+        run: node scripts/check-common.mjs
       - name: Lint, format, type check and browser behavior tests
         run: npm run verify
       - name: Check committed assets are reproducible and up to date
@@ -48,7 +51,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: src/VehicleVision.Internal.FileCenter/Frontend/package-lock.json
+          cache-dependency-path: src/VehicleVision.Internal.vFileCenter/Frontend/package-lock.json
       - name: Set up SDK and restore dependencies
         shell: pwsh
         run: ./scripts/dev.ps1 Setup
@@ -65,7 +68,7 @@ jobs:
           $env:DOTNET_CLI_HOME = Join-Path $PWD '.cli'
           $env:NUGET_PACKAGES = Join-Path $PWD '.packages'
           $dotnet = if (Test-Path '.dotnet/dotnet.exe') { '.dotnet/dotnet.exe' } else { 'dotnet' }
-          & $dotnet publish src/VehicleVision.Internal.FileCenter -c Release --no-restore -p:PublishReadyToRun=false -o TestResults/publish
+          & $dotnet publish src/VehicleVision.Internal.vFileCenter -c Release --no-restore -p:PublishReadyToRun=false -o TestResults/publish
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           foreach ($asset in @('wwwroot/dist/css/site.css', 'wwwroot/dist/js/site.js', 'wwwroot/dist/licenses/uikit.txt', 'wwwroot/dist/licenses/prism.txt', 'wwwroot/dist/js/site.js.LEGAL.txt')) {
             if (-not (Test-Path (Join-Path 'TestResults/publish' $asset))) { throw "Missing published asset: $asset" }
@@ -122,7 +125,7 @@ jobs:
           test "$ready" = true
           docker exec filecenter-test-redis redis-cli ping
       - name: Verify both database providers, session stores and authorization
-        run: dotnet test tests/VehicleVision.Internal.FileCenter.Tests -c Release --nologo --logger trx --results-directory TestResults
+        run: dotnet test tests/VehicleVision.Internal.vFileCenter.Tests -c Release --nologo --logger trx --results-directory TestResults
       - name: Test managed-host guest, PIN and shared workflows on private Blob storage
         shell: pwsh
         run: ./scripts/smoke.ps1 -Configuration Release -ManagedHost -BlobStorage

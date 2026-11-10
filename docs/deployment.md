@@ -4,7 +4,7 @@
 
 ## 初回起動と設定ファイル
 
-アプリ識別子は `VehicleVision.Internal.FileCenter` です。以下の相対パスは、データルートを指定しない従来起動でのアプリ本体フォルダを基準にします。App Serviceや `--web` のデータ配置・ポートは [Azure向け手順](azure-storage.md) を参照してください。旧識別子・旧領域からの自動移行処理はありません。
+実行時識別子は互換性のため `VehicleVision.Internal.FileCenter` を継続使用します。コードと製品名は `vFileCenter` です。以下の相対パスは、データルートを指定しない従来起動でのアプリ本体フォルダを基準にします。App Serviceや `--web` のデータ配置・ポートは [Azure向け手順](azure-storage.md) を参照してください。旧識別子・旧領域からの自動移行処理はありません。
 
 | パス | 内容 |
 | --- | --- |
@@ -12,6 +12,7 @@
 | `Local/App_VehicleVision.Internal.FileCenter/Config/FileCenter/Settings.json` | 既存ゲスト機能、PIN、アップロード上限、SMTP等。 |
 | `Local/App_VehicleVision.Internal.FileCenter/Config/Identity/InitialAdministrator.json` | ユーザーが存在しない初回起動時に生成する管理者情報。 |
 | `Local/App_VehicleVision.Internal.FileCenter/Config/Identity/Infrastructure.json` | DB・セッション・Local/Blobストレージ・Data Protection証明書。起動時に読みます。 |
+| `Local/App_VehicleVision.Internal.FileCenter/Config/Identity/LocalPasswordAccess.json` | [拠点IP限定ID/PASSと信頼するプロキシ](local-password-access.md)。空・未設定は拒否。 |
 | `Local/App_VehicleVision.Internal.FileCenter/Config/Identity/Authentication.json` | 最初の認証設定と、各ノードのSAML用PFX参照。 |
 | `Local/App_VehicleVision.Internal.FileCenter/Drive.db` | 標準のSQLite DB。 |
 | `Local/App_VehicleVision.Internal.FileCenter/PrivateFiles/` | 認証ユーザーの実ファイル。ファイル名は内部GUIDで管理。 |
@@ -114,7 +115,7 @@ Windowsのリポジトリルートで、セットアップ・検証後に作成�
 $env:DOTNET_CLI_HOME = Join-Path $PWD '.cli'
 $env:NUGET_PACKAGES = Join-Path $PWD '.packages'
 $dotnet = if (Test-Path '.dotnet/dotnet.exe') { '.dotnet/dotnet.exe' } else { 'dotnet' }
-& $dotnet publish src/VehicleVision.Internal.FileCenter -c Release --no-restore -p:PublishReadyToRun=false -o TestResults/publish
+& $dotnet publish src/VehicleVision.Internal.vFileCenter -c Release --no-restore -p:PublishReadyToRun=false -o TestResults/publish
 if ($LASTEXITCODE -ne 0) { throw 'publish failed' }
 ```
 
@@ -129,7 +130,7 @@ Git管理のソースや `Frontend/node_modules` を運用先で展開する必�
 
 ```powershell
 if (-not (Test-Path .\approot)) { New-Item -ItemType File -Path .\approot | Out-Null }
-dotnet .\VehicleVision.Internal.FileCenter.dll /notelnet Daemon Test
+dotnet .\VehicleVision.Internal.vFileCenter.dll /notelnet Daemon Test
 ```
 
 常時運用の起動・停止・再起動は、組織のサービス管理方法と実行アカウントを決めて構成します。この手順はサービス登録を自動実行しません。

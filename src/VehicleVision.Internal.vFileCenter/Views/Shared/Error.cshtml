@@ -1,0 +1,28 @@
+@*
+Modifications Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+Modified for VehicleVision.Internal.vFileCenter. See NOTICE for attribution.
+SPDX-License-Identifier: Apache-2.0
+*@
+@model ErrorViewModel
+@{
+    Model._MarkNotNull();
+    Page.Title = "エラー";
+
+    string ErrorStr = "エラー: " + (Model.ErrorInfo?.Message ?? "不明なエラーが発生しました。");
+}
+
+<div class="uk-card uk-card-default app-card vv-card">
+    <div class="app-content">
+        <article class="uk-alert uk-alert-warning">
+            <div class="uk-text-bold">
+                <p><span class="material-symbols-rounded app-icon" aria-hidden="true">warning</span>&nbsp;@ErrorStr</p>
+            </div>
+            <div class="">
+                <p>エラーが発生しました。ブラウザの [戻る] をクリックし、リクエスト内容を確認して再試行してください。<br>問題が解決しない場合は、以下のメッセージを管理者にお問い合わせください。</p>
+                <p><b>エラー内容:</b><BR>@ErrorStr</p>
+                <p><b>エラー発生日時:</b><BR>@DateTimeOffset.Now._ToDtStr(withMSsecs: true)</p>
+                <p><b>リクエスト ID:</b><BR>@Model.RequestId</p>
+            </div>
+        </article>
+    </div>
+</div>

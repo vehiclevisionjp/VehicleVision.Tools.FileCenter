@@ -21,7 +21,7 @@ if (-not (Test-Path (Join-Path $sdkDir "sdk/$sdkVersion"))) {
         }
     }
 }
-$solution = Join-Path $repoRoot 'VehicleVision.Internal.FileCenter.sln'
+$solution = Join-Path $repoRoot 'VehicleVision.Internal.vFileCenter.sln'
 $testProject = Join-Path $repoRoot 'tests/VehicleVision.Internal.Cores.Tests/VehicleVision.Internal.Cores.Tests.csproj'
 
 function Invoke-Checked {
@@ -62,7 +62,7 @@ try {
         throw 'VehicleVision.Internal.Cores sources are missing. Restore src/VehicleVision.Internal.Cores and tests from this repository.'
     }
 
-    $frontendDir = Join-Path $repoRoot 'src/VehicleVision.Internal.FileCenter/Frontend'
+    $frontendDir = Join-Path $repoRoot 'src/VehicleVision.Internal.vFileCenter/Frontend'
     Push-Location $frontendDir
     try {
         if ($Task -eq 'Setup') {
@@ -79,7 +79,7 @@ try {
 
     switch ($Task) {
         'Debug' {
-            $debugConfig = Join-Path $repoRoot 'src/VehicleVision.Internal.FileCenter/Local/App_VehicleVision.Internal.FileCenter/Config/AppSettings/WebServer.json'
+            $debugConfig = Join-Path $repoRoot 'src/VehicleVision.Internal.vFileCenter/Local/App_VehicleVision.Internal.FileCenter/Config/AppSettings/WebServer.json'
             if (-not (Test-Path -LiteralPath $debugConfig)) {
                 New-Item -ItemType Directory -Force (Split-Path -Parent $debugConfig) | Out-Null
                 $json = @{ Root = @{ HttpPorts = '18081'; HttpsPorts = ''; LocalHostOnly = $true; IsDevelopmentMode = $true } } | ConvertTo-Json -Depth 5
@@ -104,9 +104,9 @@ try {
         }
         'Run' {
             Invoke-Checked $dotnetExe @('build', $solution, '-c', $Configuration, '--nologo')
-            Push-Location (Join-Path $repoRoot 'src/VehicleVision.Internal.FileCenter')
+            Push-Location (Join-Path $repoRoot 'src/VehicleVision.Internal.vFileCenter')
             try {
-                Invoke-Checked $dotnetExe @('exec', (Join-Path $repoRoot "src/VehicleVision.Internal.FileCenter/bin/$Configuration/net10.0/VehicleVision.Internal.FileCenter.dll"), '/notelnet', 'Daemon', 'Test')
+                Invoke-Checked $dotnetExe @('exec', (Join-Path $repoRoot "src/VehicleVision.Internal.vFileCenter/bin/$Configuration/net10.0/VehicleVision.Internal.vFileCenter.dll"), '/notelnet', 'Daemon', 'Test')
             }
             finally { Pop-Location }
         }

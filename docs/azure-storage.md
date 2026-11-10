@@ -1,4 +1,11 @@
+<!-- vFileCenterの本番配備先はAzure PaaS（App Service前提）。Dockerは必須ではない。 -->
 # Azure App ServiceとBlob Storage
+
+vFileCenterはAzure PaaSへ配備する方針とし、App Serviceを主経路とする。実際のsubscription・resource group・App Service/plan・公開Origin・RBAC・費用は未確定であり、本変更で新規資源を作成していない。DockerはローカルLinux QAの手段で、本番の必須条件ではない。
+
+GWS SAMLと拠点IP限定ID/PASSは[共通基盤](common-platform.md)と[接続元制限](local-password-access.md)に従う。App Serviceの実入口で、信頼proxy・転送段数・HTTPS・解決後の接続元を確認する。`ASPNETCORE_FORWARDEDHEADERS_ENABLED`だけで任意の転送元を信用させない。
+
+既存`HOME/data/FileCenter`、旧RuntimeApplicationId、Blobのcontainer/prefix、DB/Redis、Data Protection証明書・鍵、GWSのSP/ACS設定を照合してから切り替える。Key Vault参照を採用する場合も、既存のアプリ設定名と権限を維持し、PFX/パスワード/接続文字列をGitへ置かない。
 
 [ドキュメント一覧](README.md) / [共通設定](deployment.md) / [バックアップ・障害対応](operations.md)
 
@@ -6,7 +13,7 @@ Windows x64、導入済みの.NET 10を使うframework-dependent構成を対象�
 
 ## 起動方式とデータの場所
 
-App Serviceでは `WEBSITE_SITE_NAME` を検出してWebホストで起動します。従来の `Daemon Test` や標準入力による停止は使いません。IISとの連携でポート・プロセスの起動停止を扱うため、この方式では `WebServer.json` の80/443待受設定を使いません。単体で同じホストを確認する場合は `dotnet VehicleVision.Internal.FileCenter.dll --web --urls http://localhost:18183` を使用できます。
+App Serviceでは `WEBSITE_SITE_NAME` を検出してWebホストで起動します。従来の `Daemon Test` や標準入力による停止は使いません。IISとの連携でポート・プロセスの起動停止を扱うため、この方式では `WebServer.json` の80/443待受設定を使いません。単体で同じホストを確認する場合は `dotnet VehicleVision.Internal.vFileCenter.dll --web --urls http://localhost:18183` を使用できます。
 
 設定・ログの基準は、`FILECENTER_DATA_ROOT` に指定した絶対パスです。App Serviceで省略すると、環境変数 `HOME` 配下の `data/FileCenter` を使います。ドライブ文字を固定せず、実環境の `HOME` を確認してください。[Microsoftのファイルシステム仕様](https://learn.microsoft.com/en-us/azure/app-service/operating-system-functionality)ではHOMEを永続共有領域、ローカル一時領域を非永続としています。
 

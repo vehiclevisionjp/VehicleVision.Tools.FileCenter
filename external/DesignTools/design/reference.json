@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "repository": "vehiclevisionjp/VehicleVision.DesignReference",
+  "commit": "79ab68d0d0dbbff55f06e6312fb5e0610f27fc7d",
+  "designReferenceVersion": "2.6",
+  "framework": {
+    "name": "uikit",
+    "version": "3.25.29"
+  },
+  "theme": "explicit",
+  "fontDelivery": "bundled",
+  "files": [
+    {
+      "source": "css/colors-explicit.css",
+      "destination": "css/colors-explicit.css",
+      "sha256": "53b71ee7f1bcc418464301e4cc03786def02066e6ee228f752342f7e8de5693c"
+    },
+    {
+      "source": "css/app-base.css",
+      "destination": "css/app-base.css",
+      "sha256": "da4841e3e69c4299da2fd4759517c76aa57617d70838a9c83a1a0d41cc304356"
+    },
+    {
+      "source": "components/app-ui.css",
+      "destination": "components/app-ui.css",
+      "sha256": "bc6bde1d1206d6eb216d2eadedf0d47130761f9ac5b1b0e4d2eb3e871f3e07c4"
+    },
+    {
+      "source": "components/app-theme.js",
+      "destination": "components/app-theme.js",
+      "sha256": "f4470b1b3cc6f9362433ac2182844f7b8e4b6014fa9dbe69c9e01354d151c524"
+    },
+    {
+      "source": "tokens/export/uikit-theme-explicit.css",
+      "destination": "tokens/export/uikit-theme-explicit.css",
+      "sha256": "f51dc6bcab58f10f72b352510efa3196552e7072a5e96f16d4d85644dac1d436"
+    },
+    {
+      "source": "components/app-layout.css",
+      "destination": "components/app-layout.css",
+      "sha256": "52a085c08d7164ae78ce79afb77b7d38d38dd47884ba9e03d297632dacb366e5"
+    },
+    {
+      "source": "components/app-theme-init.js",
+      "destination": "components/app-theme-init.js",
+      "sha256": "09ae7a62f138fd94ecbd94ccc965d8803a18de3956c4b80721dbdaf64fad4869"
+    }
+  ],
+  "fontContract": {
+    "manifestSha256": "db6b5105e475f0ad99d5afcd883d25c69421d6ca93f47dcab2a9c1a9f24869c8",
+    "verifyScriptSha256": "75293dcf1a25e6fb95bb3ba89a8078f758da717c6790d7ca42234058b4d6c0bb"
+  }
+}

@@ -1,0 +1,74 @@
+@*
+Modifications Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+Modified for VehicleVision.Internal.vFileCenter. See NOTICE for attribution.
+SPDX-License-Identifier: Apache-2.0
+*@
+@{
+    bool authed = User.Identity?.IsAuthenticated ?? false;
+    bool admin = User.IsInRole(DriveAccess.Administrator);
+    string controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+}
+<!DOCTYPE html>
+<html lang="ja" data-theme="light">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@Page.FullTitle</title>
+    <link rel="icon" type="image/svg+xml" href="~/images/vfilecenter/favicon.svg" asp-append-version="true" />
+    <link rel="alternate icon" type="image/x-icon" href="~/favicon.ico" asp-append-version="true" />
+    <link rel="apple-touch-icon" href="~/images/vfilecenter/icon-180.png" asp-append-version="true" />
+    <script src="~/design-reference/components/app-theme-init.js" data-key="vv-vfilecenter-theme" asp-append-version="true"></script>
+    <link rel="stylesheet" href="~/dist/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/design-reference/css/colors-explicit.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/design-reference/css/app-base.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/design-reference/css/app-fonts.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/design-reference/css/app-icons.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/design-reference/tokens/export/uikit-theme-explicit.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/design-reference/components/app-ui.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/design-reference/components/app-layout.css" asp-append-version="true" />
+    <script src="~/dist/js/site.js" asp-append-version="true" defer></script>
+    <script src="~/design-reference/components/app-theme.js" data-key="vv-vfilecenter-theme" asp-append-version="true" defer></script>
+</head>
+<body>
+    <a class="skip-link uk-button uk-button-primary" href="#main-content">本文へ移動</a>
+    <header class="app-header vv-header vv-app-header">
+        <nav class="app-navbar" aria-label="メインナビゲーション">
+            <div class="app-brand-group">
+                <a class="app-brand vv-brand" asp-controller="Explorer" asp-action="Index" aria-label="vFileCenter トップ"><img class="vv-brand-icon" src="~/images/vfilecenter/favicon.svg" width="32" height="32" alt="" asp-append-version="true" /><span><strong>vFileCenter</strong><small>VehicleVision</small></span></a>
+                <button class="app-menu-toggle vv-icon-btn" type="button" data-nav-toggle aria-label="メニュー" aria-expanded="false" aria-controls="main-navigation"><span class="material-symbols-rounded app-icon" aria-hidden="true">menu</span></button>
+            </div>
+            <div class="app-menu" id="main-navigation">
+                <div class="app-nav-links">
+                    <a asp-controller="Explorer" asp-action="Index" aria-current="@(controller == "Explorer" ? "page" : null)"><span class="material-symbols-rounded app-icon" aria-hidden="true">grid_view</span>共有エクスプローラー</a>
+                    <a asp-controller="Uploader" asp-action="Index" aria-current="@(controller == "Uploader" ? "page" : null)">ファイルを送る</a>
+                    <a href="/u/" aria-current="@(controller == "Inbox" ? "page" : null)">ファイルを受け取る</a>
+                    <a href="/delete/" aria-current="@(controller == "Delete" ? "page" : null)">URL の緊急削除</a>
+                </div>
+                <div class="app-header-tools vv-header-tools">
+                <div class="app-theme-controls vv-segmented uk-button-group" role="group" aria-label="表示テーマ">
+                    <button class="uk-button uk-button-default uk-button-small" type="button" data-theme-set="light" aria-pressed="true">ライト</button>
+                    <button class="uk-button uk-button-default uk-button-small" type="button" data-theme-set="dark" aria-pressed="false">ダーク</button>
+                    <button class="uk-button uk-button-default uk-button-small" type="button" data-theme-set="auto" aria-pressed="false">システム</button>
+                </div>
+                <div class="app-nav-links vv-header-account">
+                    @if (authed)
+                    {
+                        <button class="uk-button uk-button-text" type="button" aria-label="アカウントメニュー">@User.Identity?.Name <span class="material-symbols-rounded app-icon" aria-hidden="true">expand_more</span></button>
+                        <div class="app-account-menu" data-uk-dropdown="mode: click; pos: bottom-right">
+                            <a asp-controller="Account" asp-action="Authenticator">二要素認証</a><a asp-controller="Account" asp-action="Password">パスワード変更</a>
+                            @if (admin) { <a asp-controller="Administration" asp-action="Index">ユーザー・グループ管理</a><a asp-controller="Administration" asp-action="Security">認証設定</a><a id="config_button" asp-controller="AppSettings" asp-action="Index">システム設定</a> }
+                            <form asp-controller="Account" asp-action="Logout" method="post"><button class="uk-button uk-button-text" id="logout_button" type="submit">ログアウト</button></form>
+                        </div>
+                    }
+                    else { <a asp-controller="Account" asp-action="Login">ログイン</a> }
+                </div>
+                </div>
+            </div>
+        </nav>
+    </header>
+    <main class="app-main vv-main" id="main-content" tabindex="-1">@RenderBody()<p class="action-status" id="action-status" role="status" aria-live="polite" aria-atomic="true"></p></main>
+    <footer class="app-footer"><div><p>@Page.SiteName | <a href="https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter">ソースコード</a> | <a href="https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter/blob/master/LICENSE">使用条件</a></p><p>Modifications Copyright &copy; 2026 PMC Co., Ltd. IT Solution Div.</p>
+            <p>Based on <a href="https://github.com/IPA-CyberLab/IPA-DN-FileCenter">IPA-DN-FileCenter</a>. Copyright &copy; 2020– IPA CyberLab. <a href="https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter/blob/master/NOTICE">著作権・ライセンス情報</a></p></div></footer>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
