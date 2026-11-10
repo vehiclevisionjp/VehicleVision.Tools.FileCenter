@@ -66,6 +66,8 @@ public sealed class DriveTicketRevocationTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => unavailable.RetrieveAsync(key));
         await Assert.ThrowsAsync<InvalidOperationException>(() => unavailable.RemoveAsync(key));
         Assert.NotNull(await cache.GetAsync("AuthenticationTicket:" + key)); Assert.NotNull(await valid.RetrieveAsync(key));
+        var disabledUnavailable = new DriveTicketStore(cache, protection, new UnavailableFactory(), new() { Enabled = false });
+        await Assert.ThrowsAsync<InvalidOperationException>(() => disabledUnavailable.RetrieveAsync(key));
     }
     private sealed class UnavailableFactory : IDbContextFactory<DriveDbContext> { public DriveDbContext CreateDbContext() => throw new InvalidOperationException("Synthetic database outage."); }
     private sealed class ControlledCache(IDistributedCache? backing = null) : IDistributedCache

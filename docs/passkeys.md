@@ -28,7 +28,7 @@
 
 既存のキャッシュだけの ticket store は、sliding renew の Set が logout の Remove より後に完了するとセッションが再作成され得た。追加の `TicketRevocations` を永続的な失効の正本とする。logout は random ticket key の SHA-256 と失効時刻だけを unique INSERT で確定してから Inproc / Redis の payload を削除する。遅い renew が payload を後で書いても、Retrieve は取得後に権威 DB を照合して拒否する。単純な cache Get→Set の条件分岐には依存しない。
 
-この table が一度導入された DB は `Enabled=false` に戻しても journal を引き続き参照する。UI / 新規パスキー操作の無効化と、既存 ticket の失効は別の境界である。journal の読取 / 失効 INSERT エラー時は fail-closed とし、logout 成功を返さない。複数 App Service instance / Redis 利用時も全 instance が同じ権威 DB とこの版の store を使う。旧 store の instance と新 store の混在を安全な rolling deployment と扱わない。
+この table が一度導入された DB は `Enabled=false` に戻しても journal を引き続き参照する。UI / 新規パスキー操作の無効化と、既存 ticket の失効は別の境界である。運用アカウントには journal の SELECT / INSERT 権限が必要で、既存 Identity / ceremony / passkey への必要な権限も別途確認する。journal の読取 / 失効 INSERT エラー時は fail-closed とし、logout 成功を返さない。複数 App Service instance / Redis 利用時も全 instance が同じ権威 DB とこの版の store を使う。旧 store の instance と新 store の混在を安全な rolling deployment と扱わない。
 
 tombstone は期限で自動削除しないため、logout / 無効 ticket に応じて小さな行が増える。backup / 容量監視へ含める。今回 cleanup / purge を追加しない。DB 復元時に journal だけを巻き戻す、table を落とす、旧 store に戻して Redis ticket を再利用する操作を切り戻しとして行わない。旧版へ戻す場合は全 ticket cache を別途失効する具体的な運用を受け入れてから実施する。schema 未導入の既存 DB は UI 無効のまま旧 cache 経路を維持するが、新しい session 失効保証の対象ではない。
 ## DB と設定の導入・切り戻し（運用者が別途実施）

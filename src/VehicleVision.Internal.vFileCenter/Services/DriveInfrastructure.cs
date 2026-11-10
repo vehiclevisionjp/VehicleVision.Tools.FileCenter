@@ -116,8 +116,17 @@ public sealed class DriveTicketStore(IDistributedCache cache, IDataProtectionPro
         try
         {
             await using var command = connection.CreateCommand();
-            command.CommandText = db.Database.IsSqlite() ? "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='TicketRevocations'" : db.Database.IsSqlServer() ? "SELECT CASE WHEN OBJECT_ID(N'TicketRevocations', N'U') IS NULL THEN 0 ELSE 1 END" : throw new InvalidOperationException("Unsupported authentication journal provider.");
-            return Convert.ToInt32(await command.ExecuteScalarAsync()) == 1;
+            if (db.Database.IsSqlite())
+            {
+                command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='TicketRevocations'";
+                return Convert.ToInt32(await command.ExecuteScalarAsync()) == 1;
+            }
+            if (!db.Database.IsSqlServer()) throw new InvalidOperationException("Unsupported authentication journal provider.");
+            // Metadata visibility can make OBJECT_ID return NULL on denied access. Probe directly:
+            // only a genuine invalid-object error is legacy; permission/outage errors propagate.
+            command.CommandText = "SELECT TOP(0) Id, RevokedUtc FROM TicketRevocations";
+            try { await using var reader = await command.ExecuteReaderAsync(); return true; }
+            catch (Microsoft.Data.SqlClient.SqlException error) when (error.Number == 208) { return false; }
         }
         finally { await connection.CloseAsync(); }
     }
