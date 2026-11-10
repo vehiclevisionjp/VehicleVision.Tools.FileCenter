@@ -7,6 +7,7 @@ public sealed class DrivePasskeyManageModel
 {
     public DrivePasskeyItem[] Items { get; set; } = [];
     public bool LocalPasswordAllowed { get; set; }
+    public bool HasPassword { get; set; }
     public bool RequiresTotp { get; set; }
     public string Grant { get; set; } = "";
     public string Operation { get; set; } = "";

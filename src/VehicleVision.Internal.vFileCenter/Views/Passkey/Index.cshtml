@@ -5,14 +5,25 @@
     <h1>パスキーを管理</h1>
     <p>このアカウントに登録したパスキーだけを管理できます。端末の本人確認と、設定済みの場合は二要素認証を行います。</p>
     <p class="uk-text-meta">追加・名前変更・削除後は全セッションを失効し、この端末もログアウトします。再度ログインしてください。</p>
-    @if (!Model.LocalPasswordAllowed && Model.Items.Length == 0)
-    { <p role="status">初回登録には承認済み拠点からのパスワード再認証が必要です。SAML の再ログインだけでは登録できません。パスワード未設定の SAML 専用アカウントは現在登録できません。</p> }
+    @if (!Model.HasPassword && Model.Items.Length == 0)
+    { <p role="status">このアカウントはパスワードと既存パスキーがなく、現在は初回登録を利用できません。SAML の再ログインだけを本人再認証として使うことはできません。管理者の代理登録や一時パスワードの発行も行いません。</p> }
+    else if (!Model.LocalPasswordAllowed && Model.Items.Length == 0)
+    { <p role="status">初回登録には承認済み拠点からのパスワード再認証が必要です。SAML の再ログインだけでは登録できません。</p> }
     <noscript><p>パスキーの登録・端末による再認証には JavaScript と対応ブラウザーが必要です。パスワードによる再認証・登録済みパスキーの名前変更・削除は JavaScript なしでも利用できます。</p></noscript>
     <div class="uk-overflow-auto"><table class="uk-table vv-table"><caption>登録済みパスキー</caption><thead><tr><th>名前</th><th>登録日時（UTC）</th></tr></thead><tbody>
     @foreach (var item in Model.Items) { <tr><td>@item.Name</td><td>@item.CreatedAt.UtcDateTime.ToString("yyyy-MM-dd HH:mm")</td></tr> }
     @if (Model.Items.Length == 0) { <tr><td colspan="2">登録済みのパスキーはありません。</td></tr> }
     </tbody></table></div>
-    @if (Model.Grant.Length == 0)
+    @if (DrivePasskeySessions.Get(User) is null)
+    {
+        <p role="status">機能の有効化前からのログイン状態です。パスキーの管理には一度ログアウトして再ログインしてください。その他の既存操作は引き続き利用できます。</p>
+        <form asp-controller="Account" asp-action="Logout" method="post"><button class="uk-button uk-button-primary" type="submit">ログアウトする</button></form>
+    }
+    else if (!Model.HasPassword && Model.Items.Length == 0)
+    {
+        <p>利用可能な本人再認証の経路がないため、登録操作を開始できません。</p>
+    }
+    else if (Model.Grant.Length == 0)
     {
         <h2 class="uk-h4">操作と本人確認</h2>
         <form asp-action="PasswordFresh" method="post" data-passkey-manage data-fresh-options="@Url.Action("FreshOptions")" data-fresh-complete="@Url.Action("Fresh")" data-registration-options="@Url.Action("RegistrationOptions")" data-registration-complete="@Url.Action("Register")" data-change="@Url.Action("Change")">
@@ -24,7 +35,7 @@
                 <div class="uk-margin"><label for="passkey-code" class="uk-form-label">二要素認証コード</label><input id="passkey-code" name="code" class="uk-input" autocomplete="one-time-code" required maxlength="128" /></div>
                 <label><input class="uk-checkbox" type="checkbox" name="recovery" value="true" /> リカバリーコードを使用する</label>
             }
-            @if (Model.LocalPasswordAllowed)
+            @if (Model.LocalPasswordAllowed && Model.HasPassword)
             { <div class="uk-margin"><label for="passkey-password" class="uk-form-label">現在のパスワード（パスワードで確認する場合）</label><input id="passkey-password" name="password" type="password" class="uk-input" autocomplete="current-password" maxlength="1024" /></div><button type="submit" class="uk-button uk-button-primary">パスワードで本人確認して続ける</button> }
             @if (Model.Items.Length > 0) { <button type="button" class="uk-button uk-button-default" data-passkey-fresh hidden>登録済みパスキーで本人確認して続ける</button> }
             <p data-passkey-status role="status" aria-live="polite"></p>

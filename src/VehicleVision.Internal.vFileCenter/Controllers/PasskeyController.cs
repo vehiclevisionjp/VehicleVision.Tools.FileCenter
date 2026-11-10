@@ -101,6 +101,6 @@ public sealed class PasskeyController(DrivePasskeys passkeys, UserManager<DriveU
     private async Task<DrivePasskeyManageModel> Model()
     {
         var user = await users.GetUserAsync(User) ?? throw new InvalidOperationException("Account is unavailable.");
-        return new() { Items = (await users.GetPasskeysAsync(user)).Select(x => new DrivePasskeyItem(WebEncoders.Base64UrlEncode(x.CredentialId), x.Name ?? "パスキー", x.CreatedAt)).ToArray(), LocalPasswordAllowed = localPassword.Allows(HttpContext), RequiresTotp = user.TwoFactorEnabled || user.RequireTotp || HttpContext.RequestServices.GetRequiredService<DriveAuthSettingsStore>().Current.RequireTotp };
+        return new() { Items = (await users.GetPasskeysAsync(user)).Select(x => new DrivePasskeyItem(WebEncoders.Base64UrlEncode(x.CredentialId), x.Name ?? "パスキー", x.CreatedAt)).ToArray(), LocalPasswordAllowed = localPassword.Allows(HttpContext), HasPassword = await users.HasPasswordAsync(user), RequiresTotp = user.TwoFactorEnabled || user.RequireTotp || HttpContext.RequestServices.GetRequiredService<DriveAuthSettingsStore>().Current.RequireTotp };
     }
 }
