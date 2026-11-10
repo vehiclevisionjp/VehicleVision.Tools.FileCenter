@@ -95,6 +95,8 @@ public static class DriveAuthentication
         services.AddSingleton(TimeProvider.System);
         services.Configure<IdentityPasskeyOptions>(passkeys.Configure);
         services.AddScoped<DrivePasskeyWriteScope>();
+        services.AddScoped<DrivePasskeys>();
+        services.AddScoped<IPasskeyHandler<DriveUser>, PasskeyHandler<DriveUser>>();
         services.AddSingleton<DrivePasskeyCeremonies>();
         services.AddSingleton(new DriveLocalPasswordAccess(DriveLocalPasswordSettings.Load(paths)));
         // Auto-enabled IIS/App Service forwarding must not run with a broader trust policy before our gate.
@@ -262,3 +264,4 @@ public static class DriveAuthentication
             await next();
         });
 }
+

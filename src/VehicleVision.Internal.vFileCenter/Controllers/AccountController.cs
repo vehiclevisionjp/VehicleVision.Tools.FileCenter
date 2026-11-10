@@ -7,6 +7,7 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Threading.Tasks;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -23,12 +24,13 @@ namespace VehicleVision.Internal.vFileCenter.Controllers;
 public sealed class AccountController(UserManager<DriveUser> users, SignInManager<DriveUser> signIn, DriveAuthSettingsStore settings, DriveLocalPasswordAccess localPassword) : Controller
 {
     [HttpGet, AllowAnonymous]
-    public IActionResult Login(string? returnUrl = null) => View(new DriveLoginModel { ReturnUrl = SafeReturn(returnUrl), SamlEnabled = settings.Current.SamlEnabled, LocalPasswordAllowed = localPassword.Allows(HttpContext) });
+    public IActionResult Login(string? returnUrl = null) => View(new DriveLoginModel { ReturnUrl = SafeReturn(returnUrl), SamlEnabled = settings.Current.SamlEnabled, LocalPasswordAllowed = localPassword.Allows(HttpContext), PasskeyEnabled = HttpContext.RequestServices.GetRequiredService<DrivePasskeySettings>().AllowsRequest(HttpContext) });
 
     [HttpPost, AllowAnonymous]
     public async Task<IActionResult> Login(DriveLoginModel model)
     {
         model.SamlEnabled = settings.Current.SamlEnabled;
+        model.PasskeyEnabled = HttpContext.RequestServices.GetRequiredService<DrivePasskeySettings>().AllowsRequest(HttpContext);
         model.LocalPasswordAllowed = localPassword.Allows(HttpContext);
         if (!localPassword.Enforce(HttpContext)) return StatusCode(403);
         if (ModelState.IsValid)
@@ -181,3 +183,4 @@ public sealed class AccountController(UserManager<DriveUser> users, SignInManage
         return model;
     }
 }
+

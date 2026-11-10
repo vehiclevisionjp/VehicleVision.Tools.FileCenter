@@ -123,7 +123,7 @@ public sealed class DriveDbContext(DbContextOptions<DriveDbContext> options)
         builder.Entity<IdentityUserToken<string>>().Property(x => x.LoginProvider).Metadata.SetMaxLength(null);
         builder.Entity<IdentityUserToken<string>>().Property(x => x.Name).Metadata.SetMaxLength(null);
         // SQL Server's clustered key limit is smaller than a WebAuthn credential ID.
-        builder.Entity<IdentityUserPasskey<string>>().HasKey(x => x.CredentialId).IsClustered(false);
+        builder.Entity<IdentityUserPasskey<string>>(entity => { entity.ToTable("AspNetUserPasskeys"); entity.HasKey(x => x.CredentialId).IsClustered(false); entity.Property(x => x.CredentialId).HasMaxLength(1024); entity.OwnsOne(x => x.Data).ToJson(); entity.HasOne<DriveUser>().WithMany().HasForeignKey(x => x.UserId).IsRequired(); });
         builder.Entity<DrivePasskeyCeremony>(entity =>
         {
             entity.HasKey(x => x.Id);
@@ -166,3 +166,4 @@ public sealed class DriveDbContext(DbContextOptions<DriveDbContext> options)
         builder.Entity<DriveGrant>().ToTable(t => t.HasCheckConstraint("GrantTarget", "(UserId IS NOT NULL AND GroupId IS NULL) OR (UserId IS NULL AND GroupId IS NOT NULL)"));
     }
 }
+

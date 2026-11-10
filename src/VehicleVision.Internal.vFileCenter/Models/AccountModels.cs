@@ -11,6 +11,7 @@ public sealed class DriveLoginModel
     [Required, DataType(DataType.Password)] public string Password { get; set; } = "";
     public string? ReturnUrl { get; set; }
     public bool SamlEnabled { get; set; }
+    public bool PasskeyEnabled { get; set; }
     public bool LocalPasswordAllowed { get; set; }
 }
 
@@ -36,3 +37,4 @@ public sealed class DrivePasswordModel
     [Required, MinLength(12), DataType(DataType.Password)] public string NewPassword { get; set; } = "";
     [Required, Compare(nameof(NewPassword)), DataType(DataType.Password)] public string ConfirmPassword { get; set; } = "";
 }
+

@@ -100,8 +100,9 @@ public sealed class DrivePasskeyFoundationTests
     private sealed class LegacyIdentity(DbContextOptions<LegacyIdentity> options) : IdentityDbContext<DriveUser>(options)
     {
         protected override Version SchemaVersion => IdentitySchemaVersions.Version1;
-        protected override void OnModelCreating(ModelBuilder model) { base.OnModelCreating(model); model.Entity<DriveUser>().Property(x => x.Id).HasMaxLength(128); model.Entity<DriveUser>().Property(x => x.SamlSubject).HasMaxLength(1024); }
+        protected override void OnModelCreating(ModelBuilder model) { base.OnModelCreating(model); model.Ignore<IdentityUserPasskey<string>>(); model.Entity<DriveUser>().Property(x => x.Id).HasMaxLength(128); model.Entity<DriveUser>().Property(x => x.SamlSubject).HasMaxLength(1024); }
     }
     private sealed class CeremonyClock : TimeProvider { private DateTimeOffset now = DateTimeOffset.UtcNow; public override DateTimeOffset GetUtcNow() => now; public void Advance(TimeSpan value) => now += value; }
     private static DrivePasskeyCeremonies Ceremonies(DriveTestFixture fixture, TimeProvider clock) => new(new TestDbFactory(fixture.Options), DataProtectionProvider.Create(new DirectoryInfo(Path.Combine(fixture.Root, "passkey-keys"))), clock);
 }
+
