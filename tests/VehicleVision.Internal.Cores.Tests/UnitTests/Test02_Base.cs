@@ -1,4 +1,6 @@
 // IPA Cores.NET
+// Modifications Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+// 変更: GlobalLockTestの待機・競合同期とCI診断を改善。
 // 
 // Copyright (c) 2019- IPA CyberLab.
 // Copyright (c) 2003-2018 Daiyuu Nobori.
@@ -268,62 +270,89 @@ public class Test02_Base : IClassFixture<CoresLibUnitTestFixtureInstance>
     }
 
     [Fact]
-    public void GlobalLockTest()
+    public async Task GlobalLockTest()
     {
-        GlobalLock k = new GlobalLock("test_lock1");
+        var k = new GlobalLock($"test_lock1_{Guid.NewGuid():N}");
+        var ownerAcquired = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var contenderAttempting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var contenderEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseOwner = new ManualResetEventSlim(false);
+        var errors = new ConcurrentQueue<Exception>();
+        var stages = new ConcurrentQueue<string>();
+        var elapsed = Stopwatch.StartNew();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        void Note(string stage) => stages.Enqueue($"{elapsed.ElapsedMilliseconds}ms {stage}");
+        string Diagnostic(string message) => $"{message} ({k.Name})\n{string.Join("\n", stages)}\n{string.Join("\n", errors)}";
+        async Task WaitStage(Task task, string stage)
+        {
+            try { await task.WaitAsync(deadline.Token); }
+            catch (Exception ex) { throw new Xunit.Sdk.XunitException(Diagnostic($"Waiting for {stage} failed: {ex}")); }
+        }
 
-        Event startEvent = new Event(true);
-        Event event2 = new Event(true);
-        Event event3 = new Event(true);
-        RefBool fail = new RefBool();
-
-        var thread1 = ThreadObj.Start(x =>
+        // Native workers exercise the real lock; async orchestration leaves the runner free
+        // for the Task.Yield continuations used by Mutant/SingleThreadWorker.
+        var thread1 = ThreadObj.Start(_ =>
         {
             try
             {
-                startEvent.Wait();
-
+                Note("owner attempting lock");
                 using (k.Lock())
                 {
-                    event2.Set();
-
-                    if (event3.Wait(100))
+                    Note("owner acquired lock");
+                    ownerAcquired.TrySetResult();
+                    releaseOwner.Wait();
+                }
+                Note("owner released lock");
+            }
+            catch (Exception ex) { errors.Enqueue(ex); ownerAcquired.TrySetException(ex); }
+            finally { Note("owner finished"); }
+        }, isBackground: true);
+        ThreadObj? thread2 = null;
+        try
+        {
+            await WaitStage(ownerAcquired.Task, "owner acquisition");
+            thread2 = ThreadObj.Start(_ =>
+            {
+                try
+                {
+                    Note("contender attempting lock");
+                    contenderAttempting.TrySetResult();
+                    using (k.Lock())
                     {
-                        fail.Set(true);
+                        Note("contender acquired lock");
+                        contenderEntered.TrySetResult();
                     }
+                    Note("contender released lock");
                 }
-            }
-            catch
-            {
-                fail.Set(true);
-            }
-        });
-
-        var thread2 = ThreadObj.Start(x =>
+                catch (Exception ex) { errors.Enqueue(ex); contenderAttempting.TrySetException(ex); }
+                finally { Note("contender finished"); }
+            }, isBackground: true);
+            await WaitStage(contenderAttempting.Task, "contender start");
+            // Preserve the original 100ms exclusion assertion, after the contender has started.
+            // The owner cannot release early: only this test's finally block opens that gate.
+            await WaitStage(Task.Delay(100), "100ms exclusion window");
+            Assert.True(errors.IsEmpty, Diagnostic("A lock worker failed."));
+            Assert.False(contenderEntered.Task.IsCompleted, Diagnostic("The contender entered while the owner held the lock."));
+        }
+        finally
         {
-            try
+            Note("owner release requested");
+            releaseOwner.Set();
+            var workers = thread2 == null
+                ? new[] { thread1.WaitForEndAsync() }
+                : new[] { thread1.WaitForEndAsync(), thread2.WaitForEndAsync() };
+            try { await Task.WhenAll(workers).WaitAsync(TimeSpan.FromSeconds(30)); }
+            catch (TimeoutException) { throw new Xunit.Sdk.XunitException(Diagnostic("Lock workers did not finish after owner release.")); }
+            finally
             {
-                startEvent.Wait();
-
-                event2.Wait();
-
-                using (k.Lock())
-                {
-                    event3.Set();
-                }
+                // A failed background worker may still reference the gate. Avoid disposing it
+                // underneath that worker; bounded failure must not hang the test process.
+                if (thread1.IsFinished && (thread2?.IsFinished ?? true)) releaseOwner.Dispose();
             }
-            catch
-            {
-                fail.Set(true);
-            }
-        });
-
-        startEvent.Set();
-
-        Assert.True(thread1.WaitForEnd(5000));
-        Assert.True(thread2.WaitForEnd(5000));
-
-        Assert.False(fail.Value);
+        }
+        Assert.True(contenderEntered.Task.IsCompletedSuccessfully, Diagnostic("The contender never acquired the released lock."));
+        Assert.True(errors.IsEmpty, Diagnostic("A lock worker failed during release."));
+        Con.WriteLine(Diagnostic("Staged GlobalLock contention completed."));
     }
 
     [Fact]
