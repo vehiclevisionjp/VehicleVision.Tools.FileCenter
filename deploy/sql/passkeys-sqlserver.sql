@@ -23,4 +23,11 @@ BEGIN
   );
   CREATE INDEX [IX_PasskeyCeremonies_ExpiresUtc] ON [PasskeyCeremonies] ([ExpiresUtc]);
 END;
+IF OBJECT_ID(N'TicketRevocations', N'U') IS NULL
+BEGIN
+  CREATE TABLE [TicketRevocations] (
+    [Id] nvarchar(64) NOT NULL CONSTRAINT [PK_TicketRevocations] PRIMARY KEY,
+    [RevokedUtc] datetime2 NOT NULL
+  );
+END;
 COMMIT;

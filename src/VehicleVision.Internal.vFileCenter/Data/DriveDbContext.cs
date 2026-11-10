@@ -100,6 +100,7 @@ public sealed class DriveDbContext(DbContextOptions<DriveDbContext> options)
     : IdentityDbContext<DriveUser>(options), IDataProtectionKeyContext
 {
     protected override Version SchemaVersion => IdentitySchemaVersions.Version3;
+    public DbSet<DriveTicketRevocation> TicketRevocations => Set<DriveTicketRevocation>();
     public DbSet<DrivePasskeyCeremony> PasskeyCeremonies => Set<DrivePasskeyCeremony>();
     public DbSet<DriveSite> Sites => Set<DriveSite>();
     public DbSet<DriveNode> Nodes => Set<DriveNode>();
@@ -115,6 +116,7 @@ public sealed class DriveDbContext(DbContextOptions<DriveDbContext> options)
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<DriveTicketRevocation>(entity => { entity.HasKey(x => x.Id); entity.Property(x => x.Id).HasMaxLength(64); });
         // Keep the existing v1 Identity column shapes. v3 adds passkeys, but must not
         // narrow existing phone numbers or login/token key columns during adoption.
         builder.Entity<DriveUser>().Property(x => x.PhoneNumber).Metadata.SetMaxLength(null);
@@ -166,4 +168,3 @@ public sealed class DriveDbContext(DbContextOptions<DriveDbContext> options)
         builder.Entity<DriveGrant>().ToTable(t => t.HasCheckConstraint("GrantTarget", "(UserId IS NOT NULL AND GroupId IS NULL) OR (UserId IS NULL AND GroupId IS NOT NULL)"));
     }
 }
-

@@ -24,13 +24,20 @@
 - CredentialId はアプリ全体で一意。標準 store の無条件 global upsert を補強し、Serializable transaction 内で登録は create-only、assertion は existing-only、変更 / 削除は本人所有を要求する。他人への上書き・削除後の credential 復活を拒否する。
 - Cookie 名、既存 users / roles、RuntimeApplicationId `VehicleVision.Internal.FileCenter`、DP keys、SAML SP は保持する。機能無効時にパスキー方式 Cookie を利用できない。
 
+## logout と遅延 Cookie 更新
+
+既存のキャッシュだけの ticket store は、sliding renew の Set が logout の Remove より後に完了するとセッションが再作成され得た。追加の `TicketRevocations` を永続的な失効の正本とする。logout は random ticket key の SHA-256 と失効時刻だけを unique INSERT で確定してから Inproc / Redis の payload を削除する。遅い renew が payload を後で書いても、Retrieve は取得後に権威 DB を照合して拒否する。単純な cache Get→Set の条件分岐には依存しない。
+
+この table が一度導入された DB は `Enabled=false` に戻しても journal を引き続き参照する。UI / 新規パスキー操作の無効化と、既存 ticket の失効は別の境界である。journal の読取 / 失効 INSERT エラー時は fail-closed とし、logout 成功を返さない。複数 App Service instance / Redis 利用時も全 instance が同じ権威 DB とこの版の store を使う。旧 store の instance と新 store の混在を安全な rolling deployment と扱わない。
+
+tombstone は期限で自動削除しないため、logout / 無効 ticket に応じて小さな行が増える。backup / 容量監視へ含める。今回 cleanup / purge を追加しない。DB 復元時に journal だけを巻き戻す、table を落とす、旧 store に戻して Redis ticket を再利用する操作を切り戻しとして行わない。旧版へ戻す場合は全 ticket cache を別途失効する具体的な運用を受け入れてから実施する。schema 未導入の既存 DB は UI 無効のまま旧 cache 経路を維持するが、新しい session 失効保証の対象ではない。
 ## DB と設定の導入・切り戻し（運用者が別途実施）
 
 既存アプリは `EnsureCreated` のみで自動 migration はない。v3 を有効にしても既存 Identity 列を短縮しない。新規 DB は追加テーブルを含むが、既存 DB は以下の operator-reviewed additive SQL が必要。アプリ起動時の有効化 preflight は読み取りだけで、schema 不足や global primary key 不備なら停止する。
 
 1. 対象 Azure App Service、DB、鍵保存、RP/公開 Origin、TLS / 信頼プロキシ、復旧担当を決める。実資源や本番有効化の承認は source PR と分ける。App Service Plan / SQL Server・Azure SQL 方針は既存 Azure 文書に従う。
 2. DB と DP keys をバックアップし復元を確認する。合成コピーで適用 / 既存 users・roles・long login keys・SAML・ID/PASS・TOTP・既存 Cookie 互換を検証する。
-3. SQLite は [`deploy/sql/passkeys-sqlite.sql`](https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter/blob/master/deploy/sql/passkeys-sqlite.sql)、SQL Server / Azure SQL は [`deploy/sql/passkeys-sqlserver.sql`](https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter/blob/master/deploy/sql/passkeys-sqlserver.sql) を実 DB の既存 Id 型 / schema と照合して適用する。`AspNetUserPasskeys` と `PasskeyCeremonies` と index の追加のみで、users / keys の作り直しや既存列の ALTER はしない。SQL Server の CredentialId PK は NONCLUSTERED（1024 byte）。
+3. SQLite は [`deploy/sql/passkeys-sqlite.sql`](https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter/blob/master/deploy/sql/passkeys-sqlite.sql)、SQL Server / Azure SQL は [`deploy/sql/passkeys-sqlserver.sql`](https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter/blob/master/deploy/sql/passkeys-sqlserver.sql) を実 DB の既存 Id 型 / schema と照合して適用する。`AspNetUserPasskeys`、`PasskeyCeremonies`、`TicketRevocations` と index の追加のみで、users / keys の作り直しや既存列の ALTER はしない。SQL Server の CredentialId PK は NONCLUSTERED（1024 byte）。
 4. Git 外の既存 Identity ディレクトリへ `Passkeys.json` を置く。例は有効化しない状態：
 
    ```json

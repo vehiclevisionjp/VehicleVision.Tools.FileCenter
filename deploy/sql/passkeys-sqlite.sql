@@ -14,4 +14,8 @@ CREATE TABLE IF NOT EXISTS "PasskeyCeremonies" (
   "CreatedUtc" TEXT NOT NULL, "ExpiresUtc" TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS "IX_PasskeyCeremonies_ExpiresUtc" ON "PasskeyCeremonies" ("ExpiresUtc");
+CREATE TABLE IF NOT EXISTS "TicketRevocations" (
+  "Id" TEXT NOT NULL CONSTRAINT "PK_TicketRevocations" PRIMARY KEY,
+  "RevokedUtc" TEXT NOT NULL
+);
 COMMIT;

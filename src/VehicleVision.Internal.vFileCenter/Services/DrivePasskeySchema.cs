@@ -19,7 +19,7 @@ public static class DrivePasskeySchema
             if (close) await connection.OpenAsync();
             await using (var columns = connection.CreateCommand())
             {
-                columns.CommandText = "SELECT CredentialId, UserId, Data FROM AspNetUserPasskeys WHERE 1=0; SELECT Id, Purpose, UserId, SessionHash, BrowserHash, StampHash, CredentialHash, ProtectedState, CreatedUtc, ExpiresUtc FROM PasskeyCeremonies WHERE 1=0;";
+                columns.CommandText = "SELECT Id, RevokedUtc FROM TicketRevocations WHERE 1=0; SELECT CredentialId, UserId, Data FROM AspNetUserPasskeys WHERE 1=0; SELECT Id, Purpose, UserId, SessionHash, BrowserHash, StampHash, CredentialHash, ProtectedState, CreatedUtc, ExpiresUtc FROM PasskeyCeremonies WHERE 1=0;";
                 await using var reader = await columns.ExecuteReaderAsync();
                 while (await reader.NextResultAsync()) { }
             }
