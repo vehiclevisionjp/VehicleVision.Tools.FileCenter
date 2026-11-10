@@ -131,6 +131,11 @@ public static class DriveAuthentication
             options.Cookie.SameSite = SameSiteMode.Lax;
             options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
             options.ExpireTimeSpan = TimeSpan.FromHours(8);
+            options.Events.OnSigningIn = context =>
+            {
+                if (passkeys.Enabled && context.Principal?.Identity?.IsAuthenticated == true) DrivePasskeySessions.New(context.Principal);
+                return Task.CompletedTask;
+            };
         });
         services.Configure<SecurityStampValidatorOptions>(options =>
         {
@@ -141,6 +146,7 @@ public static class DriveAuthentication
                 // Keep just the server-issued sign-in method and MFA result, never old roles or other claims.
                 if (context.NewPrincipal is not { } refreshed) return Task.CompletedTask;
                 var current = context.CurrentPrincipal ?? new ClaimsPrincipal();
+                if (passkeys.Enabled) DrivePasskeySessions.Refresh(current, refreshed);
                 AuthenticationMethod.Stamp(refreshed, AuthenticationMethod.Get(current));
                 foreach (var identity in refreshed.Identities)
                     foreach (var claim in identity.FindAll("amr").ToArray()) identity.RemoveClaim(claim);
@@ -173,6 +179,7 @@ public static class DriveAuthentication
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<DriveDbContext>();
         await db.Database.EnsureCreatedAsync();
+        if (scope.ServiceProvider.GetRequiredService<DrivePasskeySettings>().Enabled) await DrivePasskeySchema.AssertReadyAsync(db);
         if (scope.ServiceProvider.GetService<AzureFileStorage>() is { } blob) await blob.InitializeAsync();
         scope.ServiceProvider.GetRequiredService<DriveAuthSettingsStore>().Initialize();
         var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
@@ -226,7 +233,8 @@ public static class DriveAuthentication
                 }
                 else
                 {
-                    if (!context.RequestServices.GetRequiredService<DriveLocalPasswordAccess>().AllowsSession(context))
+                    if (AuthenticationMethod.Get(context.User) == AuthenticationMethod.Passkey && !context.RequestServices.GetRequiredService<DrivePasskeySettings>().Enabled
+                        || !context.RequestServices.GetRequiredService<DriveLocalPasswordAccess>().AllowsSession(context))
                     {
                         await context.SignOutAsync(IdentityConstants.ApplicationScheme);
                         context.User = new ClaimsPrincipal(new ClaimsIdentity());

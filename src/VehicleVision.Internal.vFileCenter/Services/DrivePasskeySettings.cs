@@ -30,13 +30,13 @@ public sealed record DrivePasskeySettings
     }
     public bool AllowsRequest(HttpContext context) => Enabled
         && string.Equals(context.Request.Scheme + "://" + context.Request.Host.Value, Origin, StringComparison.Ordinal)
-        && (!context.Request.Headers.TryGetValue("Origin", out var origin) || origin.Count == 1 && origin[0] == Origin);
+        && (context.Request.Headers.TryGetValue("Origin", out var origin) ? origin.Count == 1 && origin[0] == Origin : !HttpMethods.IsPost(context.Request.Method));
     public void Configure(IdentityPasskeyOptions options)
     {
         options.ServerDomain = Enabled ? RpId : "disabled.invalid";
         options.UserVerificationRequirement = "required";
         options.ResidentKeyRequirement = "required";
         options.AuthenticatorTimeout = CeremonyLifetime;
-        options.ValidateOrigin = context => System.Threading.Tasks.Task.FromResult(Enabled && context.Origin == Origin && !context.CrossOrigin && context.TopOrigin is null && AllowsRequest(context.HttpContext));
+        options.ValidateOrigin = context => System.Threading.Tasks.ValueTask.FromResult(Enabled && context.Origin == Origin && !context.CrossOrigin && context.TopOrigin is null && AllowsRequest(context.HttpContext));
     }
 }

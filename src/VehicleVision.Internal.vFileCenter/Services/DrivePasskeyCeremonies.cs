@@ -58,7 +58,7 @@ public sealed class DrivePasskeyCeremonies(IDbContextFactory<DriveDbContext> fac
             return value is not null && value.Purpose == purpose && value.UserId == binding.UserId && value.SessionHash == binding.SessionHash && value.BrowserHash == binding.BrowserHash
                 && value.StampHash == binding.StampHash && value.CredentialHash == credentialHash && value.CreatedUtc == row.CreatedUtc && value.ExpiresUtc == row.ExpiresUtc ? value : null;
         }
-        catch (Exception error) when (error is CryptographicException or JsonException or ArgumentException) { return null; }
+        catch (Exception error) when (error is CryptographicException or JsonException or ArgumentException or FormatException) { return null; }
     }
     public async Task RevokeAsync(string userId)
     {
