@@ -18,7 +18,7 @@
 
 - RP と Origin は設定固定の exact HTTPS origin / exact DNS host。親ドメイン wildcard や RequestHost からの RP 決定を許さない。UV は required。native の署名検証を置き換えない。同期鍵を hardware-bound / 自動 MFA 達成とは呼ばない。
 - POST は MVC antiforgery と exact Origin を要求する。フォーム / assertion サイズを制限する。CSP の緩和や inline script は追加しない。
-- native state は DP 保護して DB に保持し、client へは opaque ticket だけを渡す。HttpOnly / Secure / SameSite Strict の専用 browser cookie、ユーザー、実 login session の nonce、purpose、期限、発行時 SecurityStamp に結合する。ログイン開始時のユーザー解決は server で行い、完了時の client username は採用しない。
+- native state は DP 保護して DB に保持し、client へは opaque ticket だけを渡す。HttpOnly / Secure / SameSite Strict の専用 browser cookie、ユーザー、実 login session の nonce、purpose、期限、発行時 SecurityStamp に結合する。ログイン開始時のユーザー解決は server で行い、完了時の client username は採用しない。匿名開始後に別の login / logout を行った場合も、その browser の保留 state を DB から失効する。認証済み session で匿名ログインを重ねない。
 - options 発行後の stamp 更新、無効化、lockout、credential 削除を検査する。ユーザー解決後の新しい stamp で古い assertion を有効化しない。署名 / TOTP 検証時点の snapshot で Cookie を作り、以後のアプリ policy も現 stamp を照合する。
 - challenge は DB の条件付き DELETE で原子的に一回 consume する。署名失敗を後続 transaction の rollback で元に戻さない。2分の ceremony / 5分の fresh grant は期限を延長しない。同一 browser の保留 state は20件、全体5000件に制限する。期限切れは発行時と既存 cleanup で削除する。
 - CredentialId はアプリ全体で一意。標準 store の無条件 global upsert を補強し、Serializable transaction 内で登録は create-only、assertion は existing-only、変更 / 削除は本人所有を要求する。他人への上書き・削除後の credential 復活を拒否する。
@@ -50,4 +50,3 @@ CI の Linux native tests は合成 P-256 署名の attestation / assertion を�
 - [Microsoft 公式 .NET 10 案内](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/passkeys/?view=aspnetcore-10.0)
 - [対象版 SignInManager](https://github.com/dotnet/aspnetcore/blob/v10.0.14/src/Identity/Core/src/SignInManager.cs)
 - [対象版 EF store](https://github.com/dotnet/aspnetcore/blob/v10.0.14/src/Identity/EntityFrameworkCore/src/UserStore.cs)
-

@@ -22,7 +22,7 @@ public sealed class PasskeyController(DrivePasskeys passkeys, UserManager<DriveU
     [HttpPost, AllowAnonymous]
     public async Task<IActionResult> LoginOptions(string userName)
     {
-        if (!passkeys.Available(HttpContext) || string.IsNullOrWhiteSpace(userName) || userName.Length > 256) return Failure();
+        if (!passkeys.Available(HttpContext) || User.Identity?.IsAuthenticated == true || string.IsNullOrWhiteSpace(userName) || userName.Length > 256) return Failure();
         var options = await passkeys.LoginOptions(HttpContext, userName); return Json(options);
     }
     [HttpPost, AllowAnonymous]
@@ -104,5 +104,3 @@ public sealed class PasskeyController(DrivePasskeys passkeys, UserManager<DriveU
         return new() { Items = (await users.GetPasskeysAsync(user)).Select(x => new DrivePasskeyItem(WebEncoders.Base64UrlEncode(x.CredentialId), x.Name ?? "パスキー", x.CreatedAt)).ToArray(), LocalPasswordAllowed = localPassword.Allows(HttpContext), RequiresTotp = user.TwoFactorEnabled || user.RequireTotp || HttpContext.RequestServices.GetRequiredService<DriveAuthSettingsStore>().Current.RequireTotp };
     }
 }
-
-

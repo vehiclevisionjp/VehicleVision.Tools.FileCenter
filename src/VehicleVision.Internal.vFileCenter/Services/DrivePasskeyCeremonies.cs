@@ -65,13 +65,13 @@ public sealed class DrivePasskeyCeremonies(IDbContextFactory<DriveDbContext> fac
         }
         catch (Exception error) when (error is CryptographicException or JsonException or ArgumentException or FormatException) { return null; }
     }
-    public async Task RevokeAsync(string userId)
+    public async Task RevokeBrowserAsync(string browserHash)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        await db.PasskeyCeremonies.Where(x => x.BrowserHash == browserHash).ExecuteDeleteAsync();
+    }    public async Task RevokeAsync(string userId)
     {
         await using var db = await factory.CreateDbContextAsync();
         await db.PasskeyCeremonies.Where(x => x.UserId == userId).ExecuteDeleteAsync();
     }
 }
-
-
-
-

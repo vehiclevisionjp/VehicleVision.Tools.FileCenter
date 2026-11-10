@@ -50,6 +50,10 @@ public sealed class DrivePasskeyHttpTests
             var attested = await native.PerformAttestationAsync(new() { HttpContext = context, AttestationState = options.AttestationState, CredentialJson = key.Create(options.CreationOptionsJson) }); Assert.True(attested.Succeeded, attested.Failure?.Message);
             var db = services.GetRequiredService<DriveDbContext>(); await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable); using (services.GetRequiredService<DrivePasskeyWriteScope>().Enter(DrivePasskeyWriteKind.Create)) DriveAuthentication.Ensure(await users.AddOrUpdatePasskeyAsync(user, attested.Passkey!)); await tx.CommitAsync();
         }
+                await f.Token(); var beforeSession = await f.Post("/Passkey/LoginOptions", new() { ["userName"] = "admin" });
+        var old = JsonDocument.Parse(await beforeSession.Content.ReadAsStringAsync()).RootElement;
+        await f.TestLogin(); Assert.Equal(HttpStatusCode.Redirect, (await f.Post("/Account/Logout", new())).StatusCode); await f.Token();
+        Assert.Equal(HttpStatusCode.BadRequest, (await f.Post("/Passkey/Login", new() { ["ticket"] = old.GetProperty("ticket").GetString()!, ["credentialJson"] = key.Assert(old.GetProperty("options").GetString()!, userId) })).StatusCode);
         await f.Token(); var response = await f.Post("/Passkey/LoginOptions", new() { ["userName"] = "admin" }, peer: "198.51.100.9");
         var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement; var ticket = body.GetProperty("ticket").GetString()!; var signed = key.Assert(body.GetProperty("options").GetString()!, userId);
         Assert.Equal(HttpStatusCode.OK, (await f.Post("/Passkey/Login", new() { ["ticket"] = ticket, ["credentialJson"] = signed }, peer: "198.51.100.9")).StatusCode);

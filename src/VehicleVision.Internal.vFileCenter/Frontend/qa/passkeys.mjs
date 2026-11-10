@@ -19,6 +19,7 @@ const config = path.join(
 await mkdir(path.join(config, 'Identity'), { recursive: true });
 await mkdir(path.join(config, 'AppSettings'), { recursive: true });
 await mkdir(path.join(config, 'FileCenter'), { recursive: true });
+await writeFile(path.join(publish, 'approot'), '');
 const origin = 'https://localhost:5443';
 const password = 'Synthetic-local-only!123';
 const json = async (file, value) =>

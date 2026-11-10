@@ -133,10 +133,17 @@ public static class DriveAuthentication
             options.Cookie.SameSite = SameSiteMode.Lax;
             options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
             options.ExpireTimeSpan = TimeSpan.FromHours(8);
-            options.Events.OnSigningIn = context =>
+            options.Events.OnSigningIn = async context =>
             {
-                if (passkeys.Enabled && context.Principal?.Identity?.IsAuthenticated == true) DrivePasskeySessions.New(context.Principal);
-                return Task.CompletedTask;
+                if (passkeys.Enabled && context.Principal?.Identity?.IsAuthenticated == true)
+                {
+                    await context.HttpContext.RequestServices.GetRequiredService<DrivePasskeys>().InvalidateBrowser(context.HttpContext);
+                    DrivePasskeySessions.New(context.Principal);
+                }
+            };
+            options.Events.OnSigningOut = async context =>
+            {
+                if (passkeys.Enabled) await context.HttpContext.RequestServices.GetRequiredService<DrivePasskeys>().InvalidateBrowser(context.HttpContext);
             };
         });
         services.Configure<SecurityStampValidatorOptions>(options =>
@@ -264,4 +271,3 @@ public static class DriveAuthentication
             await next();
         });
 }
-

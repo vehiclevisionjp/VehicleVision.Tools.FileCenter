@@ -60,6 +60,7 @@ public sealed class DrivePasskeys(DriveDbContext db, UserManager<DriveUser> user
         tickets.Protect(JsonSerializer.Serialize(new DrivePasskeyTicket(await ceremonies.IssueAsync(purpose, binding, state, lifetime, credential), purpose, binding, credential)));
     private async Task<DrivePasskeyState?> Consume(HttpContext context, string? ticket, string purpose, bool authenticated, string? credential = null)
     {
+        if (!authenticated && context.User.Identity?.IsAuthenticated == true) return null;
         if (!Available(context) || ticket is null || ticket.Length > 8192 || Browser(context, false) is not { } browser) return null;
         try
         {
@@ -97,9 +98,14 @@ public sealed class DrivePasskeys(DriveDbContext db, UserManager<DriveUser> user
         // Uses the assertion-time snapshot, never a newer stamp fetched after revocation.
         await signIn.Context.SignInAsync(IdentityConstants.ApplicationScheme, principal);
     }
-    public async Task<DrivePasskeyOptions> LoginOptions(HttpContext context, string userName)
+    public async Task InvalidateBrowser(HttpContext context)
     {
-        if (!Available(context) || userName.Length is < 1 or > 256) throw new InvalidOperationException("Passkey is unavailable.");
+        if (Browser(context, false) is { } browser) await ceremonies.RevokeBrowserAsync(DrivePasskeyCeremonies.Hash(browser));
+        context.Response.Cookies.Delete(BrowserCookie, new CookieOptions { Secure = true, HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/" });
+        context.Response.Cookies.Delete("__Host-vFileCenter.PasskeyPending", new CookieOptions { Secure = true, HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/" });
+    }    public async Task<DrivePasskeyOptions> LoginOptions(HttpContext context, string userName)
+    {
+        if (!Available(context) || context.User.Identity?.IsAuthenticated == true || userName.Length is < 1 or > 256) throw new InvalidOperationException("Passkey is unavailable.");
         var user = await users.FindByNameAsync(userName);
         var binding = Binding(context, user, Browser(context, true)!, false);
         // Username is resolved server-side at issuance. Completion cannot select a new subject.
@@ -223,5 +229,3 @@ public sealed class DrivePasskeys(DriveDbContext db, UserManager<DriveUser> user
         await ceremonies.RevokeAsync(user.Id); await signIn.SignOutAsync(); return true;
     }
 }
-
-

@@ -54,7 +54,11 @@ public sealed class DrivePasskeyNativeTests
         Assert.False((await f.Login(second, good)).Succeeded);
         var bad = await f.LoginOptions(); Assert.False((await f.Login(bad, key.Assert(bad.Options, userId, corrupt: true))).Succeeded);
         Assert.False((await f.Login(bad, key.Assert(bad.Options, userId))).Succeeded); // native failure still consumes
-        var disabled = await f.LoginOptions();
+        var unknown = await f.LoginOptions("unknown-account"); Assert.False((await f.Login(unknown, key.Assert(unknown.Options, userId))).Succeeded);
+        var locked = await f.LoginOptions();
+        await f.WithUsers(async (users, user) => DriveAuthentication.Ensure(await users.SetLockoutEndDateAsync(user, DateTimeOffset.UtcNow.AddMinutes(15))));
+        Assert.False((await f.Login(locked, key.Assert(locked.Options, userId))).Succeeded);
+        await f.WithUsers(async (users, user) => DriveAuthentication.Ensure(await users.SetLockoutEndDateAsync(user, null)));        var disabled = await f.LoginOptions();
         await f.WithUsers(async (users, user) => { user.IsDisabled = true; DriveAuthentication.Ensure(await users.UpdateAsync(user)); });
         Assert.False((await f.Login(disabled, key.Assert(disabled.Options, userId))).Succeeded);
     }
@@ -103,6 +107,12 @@ public sealed class DrivePasskeyNativeTests
         Assert.False(await f.Totp(pending.Ticket!, Totp(secret)));
         options = await f.LoginOptions(); pending = await f.Login(options, key.Assert(options.Options, await f.UserId()));
         Assert.True(await f.Totp(pending.Ticket!, Totp(secret))); Assert.False(await f.Totp(pending.Ticket!, Totp(secret)));
+        string recoveryCode = "";
+        await f.WithUsers(async (users, user) => { recoveryCode = (await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 1))!.Single(); });
+        options = await f.LoginOptions(); pending = await f.Login(options, key.Assert(options.Options, await f.UserId()));
+        Assert.True(await f.Totp(pending.Ticket!, recoveryCode, true));
+        options = await f.LoginOptions(); pending = await f.Login(options, key.Assert(options.Options, await f.UserId()));
+        Assert.False(await f.Totp(pending.Ticket!, recoveryCode, true));
     }
     private static string Totp(string secret)
     {
@@ -147,9 +157,9 @@ public sealed class DrivePasskeyNativeTests
             var db = services.GetRequiredService<DriveDbContext>(); await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
             using (services.GetRequiredService<DrivePasskeyWriteScope>().Enter(DrivePasskeyWriteKind.Create)) DriveAuthentication.Ensure(await users.AddOrUpdatePasskeyAsync(user, result.Passkey!)); await tx.CommitAsync();
         }
-        public async Task<DrivePasskeyOptions> LoginOptions()
+        public async Task<DrivePasskeyOptions> LoginOptions(string userName = "admin")
         {
-            using var scope = Provider.CreateScope(); var context = Context(scope.ServiceProvider); var result = await scope.ServiceProvider.GetRequiredService<DrivePasskeys>().LoginOptions(context, "admin");
+            using var scope = Provider.CreateScope(); var context = Context(scope.ServiceProvider); var result = await scope.ServiceProvider.GetRequiredService<DrivePasskeys>().LoginOptions(context, userName);
             if (context.Response.Headers.SetCookie.Count > 0) browser = context.Response.Headers.SetCookie.First(x => x!.StartsWith("__Host-vFileCenter.PasskeyBrowser="))!.Split(';')[0].Split('=', 2)[1]; return result;
         }
         public async Task<DrivePasskeyOutcome> Login(DrivePasskeyOptions options, string credential, string? browser = null)
@@ -160,8 +170,6 @@ public sealed class DrivePasskeyNativeTests
         public async Task<DrivePasskeyOptions?> RegistrationOptions(string grant) { using var scope = Provider.CreateScope(); return await scope.ServiceProvider.GetRequiredService<DrivePasskeys>().RegistrationOptions(Context(scope.ServiceProvider, auth: true), grant); }
         public async Task<bool> Register(DrivePasskeyOptions options, string json, string name) { using var scope = Provider.CreateScope(); return await scope.ServiceProvider.GetRequiredService<DrivePasskeys>().Register(Context(scope.ServiceProvider, auth: true), options.Ticket, json, name); }
         public async Task<bool> Change(string grant, string operation, string target, string name) { using var scope = Provider.CreateScope(); return await scope.ServiceProvider.GetRequiredService<DrivePasskeys>().Change(Context(scope.ServiceProvider, auth: true), grant, operation, target, name); }
-        public async Task<bool> Totp(string ticket, string code) { using var scope = Provider.CreateScope(); return await scope.ServiceProvider.GetRequiredService<DrivePasskeys>().CompleteTotp(Context(scope.ServiceProvider), ticket, code, false); }        public async ValueTask DisposeAsync() { await Provider.DisposeAsync(); if (!Path.GetFullPath(root).StartsWith(Path.Combine(Path.GetTempPath(), "FileCenterPasskey_"), StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException(); Directory.Delete(root, true); }
+        public async Task<bool> Totp(string ticket, string code, bool recovery = false) { using var scope = Provider.CreateScope(); return await scope.ServiceProvider.GetRequiredService<DrivePasskeys>().CompleteTotp(Context(scope.ServiceProvider), ticket, code, recovery); }        public async ValueTask DisposeAsync() { await Provider.DisposeAsync(); if (!Path.GetFullPath(root).StartsWith(Path.Combine(Path.GetTempPath(), "FileCenterPasskey_"), StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException(); Directory.Delete(root, true); }
     }
 }
-
-
