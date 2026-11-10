@@ -106,7 +106,16 @@ public sealed class DriveTicketStore(IDistributedCache cache, IDataProtectionPro
     // including on another instance. Permanent DB tombstones make those bytes unusable.
     // Once installed, the journal remains authoritative even when the passkey UI is disabled.
     // Legacy databases without the additive table retain their old cache path until reviewed migration.
-    private readonly Lazy<Task<bool>> journal = new(() => DetectJournal(factory, passkeys));
+    private int journalPresent;
+    private async Task<bool> JournalActive()
+    {
+        if (passkeys?.Enabled == true || System.Threading.Volatile.Read(ref journalPresent) == 1) return true;
+        // Cache presence only. Absence/outages must not become a permanent legacy fallback
+        // when another instance installs the reviewed additive schema.
+        if (!await DetectJournal(factory, passkeys)) return false;
+        System.Threading.Volatile.Write(ref journalPresent, 1);
+        return true;
+    }
     private static async Task<bool> DetectJournal(IDbContextFactory<DriveDbContext>? factory, DrivePasskeySettings? passkeys)
     {
         if (passkeys?.Enabled == true) return true;
@@ -118,7 +127,7 @@ public sealed class DriveTicketStore(IDistributedCache cache, IDataProtectionPro
             await using var command = connection.CreateCommand();
             if (db.Database.IsSqlite())
             {
-                command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='TicketRevocations'";
+                command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='TicketRevocations' COLLATE NOCASE";
                 return Convert.ToInt32(await command.ExecuteScalarAsync()) == 1;
             }
             if (!db.Database.IsSqlServer()) throw new InvalidOperationException("Unsupported authentication journal provider.");
@@ -132,7 +141,7 @@ public sealed class DriveTicketStore(IDistributedCache cache, IDataProtectionPro
     }
     private async Task<bool> Revoked(string key)
     {
-        if (!await journal.Value) return false;
+        if (!await JournalActive()) return false;
         await using var db = await (factory ?? throw new InvalidOperationException("Passkey session journal requires the database factory.")).CreateDbContextAsync();
         var id = DrivePasskeyCeremonies.Hash(Prefix + key);
         return await db.TicketRevocations.AsNoTracking().AnyAsync(x => x.Id == id);
@@ -157,7 +166,7 @@ public sealed class DriveTicketStore(IDistributedCache cache, IDataProtectionPro
     }
     public async Task RemoveAsync(string key)
     {
-        if (await journal.Value)
+        if (await JournalActive())
         {
             await using var db = await (factory ?? throw new InvalidOperationException("Passkey session journal requires the database factory.")).CreateDbContextAsync();
             var id = DrivePasskeyCeremonies.Hash(Prefix + key);

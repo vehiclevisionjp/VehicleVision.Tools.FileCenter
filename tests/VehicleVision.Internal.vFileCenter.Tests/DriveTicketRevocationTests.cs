@@ -69,6 +69,23 @@ public sealed class DriveTicketRevocationTests
         var disabledUnavailable = new DriveTicketStore(cache, protection, new UnavailableFactory(), new() { Enabled = false });
         await Assert.ThrowsAsync<InvalidOperationException>(() => disabledUnavailable.RetrieveAsync(key));
     }
+    [Fact]
+    public async Task LegacyStoreObservesSchemaInstalledByAnotherInstanceAndNeverForgetsKnownJournal()
+    {
+        await using var f = new DriveTestFixture();
+        await f.Db.Database.ExecuteSqlRawAsync("DROP TABLE TicketRevocations");
+        var cache = new ControlledCache(); var protection = DataProtectionProvider.Create(new DirectoryInfo(Path.Combine(f.Root, "ticket-keys"))); var factory = new TestDbFactory(f.Options);
+        var legacy = new DriveTicketStore(cache, protection, factory, new() { Enabled = false });
+        var key = await legacy.StoreAsync(new(new ClaimsPrincipal(new ClaimsIdentity([], "test")), new AuthenticationProperties { ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(1) }, "test"));
+        var payload = await cache.GetAsync("AuthenticationTicket:" + key); Assert.NotNull(await legacy.RetrieveAsync(key));
+        // Apply only synthetic schema; case-insensitive SQLite identifiers remain supported.
+        await f.Db.Database.ExecuteSqlRawAsync("CREATE TABLE ticketrevocations (Id TEXT NOT NULL PRIMARY KEY, RevokedUtc TEXT NOT NULL)");
+        var other = new DriveTicketStore(cache, protection, factory, new() { Enabled = true }); await other.RemoveAsync(key);
+        await cache.SetAsync("AuthenticationTicket:" + key, payload!, new() { AbsoluteExpiration = DateTimeOffset.UtcNow.AddMinutes(1) });
+        Assert.Null(await legacy.RetrieveAsync(key));
+        await f.Db.Database.ExecuteSqlRawAsync("DROP TABLE ticketrevocations");
+        await Assert.ThrowsAsync<Microsoft.Data.Sqlite.SqliteException>(() => legacy.RetrieveAsync(key));
+    }
     private sealed class UnavailableFactory : IDbContextFactory<DriveDbContext> { public DriveDbContext CreateDbContext() => throw new InvalidOperationException("Synthetic database outage."); }
     private sealed class ControlledCache(IDistributedCache? backing = null) : IDistributedCache
     {
