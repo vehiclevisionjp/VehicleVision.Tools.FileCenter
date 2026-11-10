@@ -1,0 +1,252 @@
+/* global document, innerWidth */
+// Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+// SPDX-License-Identifier: Apache-2.0
+// Disposable localhost HTTPS application + Chromium virtual authenticator. Never targets production.
+import { chromium } from '@playwright/test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+const publish = path.resolve(process.env.PASSKEY_QA_PUBLISH ?? '');
+const cert = path.resolve(process.env.PASSKEY_QA_CERT ?? '');
+assert.ok(publish.includes('TestResults') && cert.includes('TestResults'));
+const output = path.join(publish, '..', 'passkey-browser');
+const dataRoot = path.join(output, 'synthetic-runtime');
+const config = path.join(
+  dataRoot,
+  'Local/App_VehicleVision.Internal.FileCenter/Config',
+);
+await mkdir(path.join(config, 'Identity'), { recursive: true });
+await mkdir(path.join(config, 'AppSettings'), { recursive: true });
+await mkdir(path.join(config, 'FileCenter'), { recursive: true });
+const origin = 'https://localhost:5443';
+const password = 'Synthetic-local-only!123';
+const json = async (file, value) =>
+  writeFile(path.join(config, file), JSON.stringify(value));
+await json('Identity/Passkeys.json', {
+  Enabled: true,
+  Origin: origin,
+  RpId: 'localhost',
+});
+await json('Identity/InitialAdministrator.json', {
+  UserName: 'admin',
+  Password: password,
+  Email: 'admin@example.invalid',
+});
+await json('Identity/Authentication.json', {
+  SamlEnabled: true,
+  SamlEntityId: 'urn:example:synthetic',
+  SamlPublicBaseUrl: origin,
+  SamlSsoUrl: 'https://idp.example.invalid/saml',
+  SamlIdpIssuer: 'urn:example:synthetic-idp',
+});
+await json('AppSettings/WebServer.json', {
+  Root: {
+    HttpPorts: '',
+    HttpsPorts: '',
+    LocalHostOnly: true,
+    IsDevelopmentMode: false,
+  },
+});
+await json('FileCenter/Settings.json', {
+  PIN: '',
+  WebSiteTitle: 'vFileCenter synthetic passkey QA',
+  SmtpHostname: '',
+});
+const processApp = spawn(
+  'dotnet',
+  [
+    path.join(publish, 'VehicleVision.Internal.vFileCenter.dll'),
+    '--web',
+    '--urls',
+    origin,
+  ],
+  {
+    cwd: publish,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: {
+      ...process.env,
+      FILECENTER_DATA_ROOT: dataRoot,
+      CORES_LOCAL_DIRECTORY: path.join(dataRoot, 'Local'),
+      FILECENTER_LOCAL_PASSWORD_ALLOWED_CIDRS: '127.0.0.1/32,::1/128',
+      FILECENTER_TRUSTED_PROXY_IPS: '',
+      FILECENTER_DATABASE_PROVIDER: 'SQLite',
+      FILECENTER_DATABASE_CONNECTION_STRING: `Data Source=${path.join(dataRoot, 'Local/App_VehicleVision.Internal.FileCenter/Drive.db')};Pooling=False`,
+      FILECENTER_SESSION_PROVIDER: 'Inproc',
+      FILECENTER_FILE_STORAGE_PROVIDER: 'Local',
+      WEBSITE_SITE_NAME: '',
+      WEBSITE_INSTANCE_ID: '',
+      ASPNETCORE_Kestrel__Certificates__Default__Path: cert,
+      ASPNETCORE_Kestrel__Certificates__Default__Password:
+        'Synthetic-cert-only!123',
+    },
+  },
+);
+let diagnostic = '';
+for (const stream of [processApp.stdout, processApp.stderr])
+  stream.on('data', (chunk) => {
+    diagnostic = (diagnostic + chunk).slice(-5000);
+  });
+const browser = await chromium.launch({ headless: true });
+try {
+  // Trust exception is limited to this disposable generated localhost certificate, never real URLs.
+  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  let ready = false;
+  for (let i = 0; i < 90; i++) {
+    try {
+      ready = (await context.request.get(origin + '/healthz')).ok();
+    } catch {
+      /* app startup */
+    }
+    if (ready) break;
+    if (processApp.exitCode !== null) break;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  assert.ok(ready, `Synthetic server did not start: ${diagnostic}`);
+  const page = await context.newPage();
+  const client = await context.newCDPSession(page);
+  await client.send('WebAuthn.enable');
+  const { authenticatorId } = await client.send(
+    'WebAuthn.addVirtualAuthenticator',
+    {
+      options: {
+        protocol: 'ctap2',
+        transport: 'internal',
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+      },
+    },
+  );
+  await page.goto(origin + '/Account/Login');
+  assert.equal(await page.getByRole('tab').count(), 3);
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((value) => {
+      document.documentElement.dataset.theme = value;
+    }, theme);
+    for (const width of [1440, 320]) {
+      await page.setViewportSize({ width, height: 1100 });
+      await page.getByRole('tab', { name: 'パスキー', exact: true }).click();
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        `${theme}/${width}: horizontal overflow`,
+      );
+      await page.screenshot({
+        path: path.join(output, `login-${theme}-${width}.png`),
+        fullPage: true,
+      });
+    }
+  }
+  const tab = page.getByRole('tab', { name: 'パスキー', exact: true });
+  await tab.focus();
+  await page.keyboard.press('Home');
+  assert.equal(
+    await page
+      .getByRole('tab', { name: 'SSO', exact: true })
+      .getAttribute('aria-selected'),
+    'true',
+  );
+  await page.keyboard.press('End');
+  assert.equal(await tab.getAttribute('aria-selected'), 'true');
+  const nojs = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    javaScriptEnabled: false,
+  });
+  const plain = await nojs.newPage();
+  await plain.goto(origin + '/Account/Login');
+  assert.equal(await plain.locator('[data-vv-login-panel]:visible').count(), 3);
+  assert.equal(await plain.getByRole('tab').count(), 0);
+  await nojs.close();
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await page.getByRole('tab', { name: 'ID・パスワード', exact: true }).click();
+  const local = page.locator('[data-vv-login-panel="local"]');
+  await local.getByLabel('ユーザーID', { exact: true }).fill('admin');
+  await local.getByLabel('パスワード', { exact: true }).fill(password);
+  await local.getByRole('button', { name: 'ログイン', exact: true }).click();
+  await page.waitForURL('**/Explorer*');
+  await page.goto(origin + '/Passkey');
+  await page.screenshot({
+    path: path.join(output, 'manage-empty.png'),
+    fullPage: true,
+  });
+  await page.getByLabel('登録名・新しい名前').fill('Synthetic test key');
+  await page.getByLabel('現在のパスワード', { exact: false }).fill(password);
+  await page
+    .getByRole('button', { name: 'パスワードで本人確認して続ける' })
+    .click();
+  await page.waitForURL('**/Account/Login');
+  assert.equal(
+    (await client.send('WebAuthn.getCredentials', { authenticatorId }))
+      .credentials.length,
+    1,
+  );
+  const login = async () => {
+    await page.getByRole('tab', { name: 'パスキー', exact: true }).click();
+    await page
+      .locator('[data-vv-login-panel="passkey"]')
+      .getByLabel('ユーザーID', { exact: true })
+      .fill('admin');
+    await page
+      .getByRole('button', { name: 'パスキーでログイン', exact: true })
+      .click();
+    await page.waitForURL('**/Explorer*');
+  };
+  await login();
+  for (const operation of ['rename', 'remove']) {
+    await page.goto(origin + '/Passkey');
+    await page.getByLabel('操作', { exact: true }).selectOption(operation);
+    await page.getByLabel('変更・削除の対象').selectOption({ index: 1 });
+    await page.getByLabel('登録名・新しい名前').fill('Renamed synthetic key');
+    await page
+      .getByRole('button', { name: '登録済みパスキーで本人確認して続ける' })
+      .click();
+    await page.waitForURL('**/Account/Login');
+    if (operation === 'rename') await login();
+  }
+  await page.getByRole('tab', { name: 'パスキー', exact: true }).click();
+  await page
+    .locator('[data-vv-login-panel="passkey"]')
+    .getByLabel('ユーザーID', { exact: true })
+    .fill('admin');
+  await page
+    .getByRole('button', { name: 'パスキーでログイン', exact: true })
+    .click();
+  await page
+    .locator('[data-passkey-status]')
+    .filter({ hasText: '認証できませんでした' })
+    .waitFor();
+  assert.ok(page.url().endsWith('/Account/Login'));
+  await writeFile(
+    path.join(output, 'result.json'),
+    JSON.stringify(
+      {
+        syntheticOnly: true,
+        realDevice: false,
+        production: false,
+        checks: [
+          '3tabs',
+          'light-dark-1440-320-no-overflow',
+          'keyboard',
+          'noJS',
+          'passwordFresh',
+          'nativeVirtualAuthenticatorRegistration',
+          'passkeyLogin',
+          'passkeyFreshRename',
+          'passkeyFreshDelete',
+          'deletedCredentialRejected',
+        ],
+      },
+      null,
+      2,
+    ),
+  );
+  console.log(
+    'PASS disposable HTTPS browser/native virtual-authenticator flows and responsive UI',
+  );
+} finally {
+  await browser.close();
+  processApp.kill('SIGTERM');
+}

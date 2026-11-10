@@ -145,6 +145,7 @@ public class DriveLocalPasswordAccessTests
 
     [Theory]
     [InlineData(AuthenticationMethod.LocalPassword, "anonymous")]
+    [InlineData(AuthenticationMethod.Passkey, "anonymous")]
     [InlineData(AuthenticationMethod.Saml, AuthenticationMethod.Saml)]
     [InlineData(null, "anonymous")]
     public async Task ExistingLocalSessionsCannotBeUsedOutsideButSamlAndAnonymousGuestRoutesRemain(string? method, string expected)
@@ -189,9 +190,11 @@ public class DriveLocalPasswordAccessTests
     [Theory]
     [InlineData(AuthenticationMethod.Saml, AuthenticationMethod.Saml + ":mfa")]
     [InlineData(AuthenticationMethod.LocalPassword, "anonymous")]
+    [InlineData(AuthenticationMethod.Passkey, AuthenticationMethod.Passkey + ":mfa")]
     public async Task SecurityStampRefreshRetainsOnlyVerifiedMethodAndMfaAndStillEnforcesOfficeAccess(string method, string outsideExpected)
     {
         await using var f = new DriveTestFixture(); Prepare(f);
+        if (method == AuthenticationMethod.Passkey) File.WriteAllText(Path.Combine(f.Paths.IdentityDirectory, "Passkeys.json"), JsonSerializer.Serialize(new DrivePasskeySettings { Enabled = true, Origin = "https://filecenter.example.invalid", RpId = "filecenter.example.invalid" }));
         var clock = new RefreshClock();
         var builder = WebApplication.CreateBuilder(); builder.WebHost.UseTestServer();
         builder.Services.AddLogging(); builder.Services.AddRouting(); builder.Services.AddAuthorization(); builder.Services.AddDriveServices(f.Paths);
@@ -251,3 +254,5 @@ public class DriveLocalPasswordAccessTests
         File.WriteAllText(Path.Combine(f.Paths.IdentityDirectory, "LocalPasswordAccess.json"), JsonSerializer.Serialize(new DriveLocalPasswordSettings { AllowedNetworks = ["192.0.2.0/24"] }));
     }
 }
+
+

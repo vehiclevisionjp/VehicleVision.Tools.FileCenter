@@ -97,7 +97,17 @@ public sealed class DrivePasskeyFoundationTests
         var passkey = fixture.Db.Model.FindEntityType(typeof(IdentityUserPasskey<string>)); Assert.NotNull(passkey);
         Assert.Equal(false, passkey!.FindPrimaryKey()!.FindAnnotation("SqlServer:Clustered")!.Value);
     }
-    private sealed class LegacyIdentity(DbContextOptions<LegacyIdentity> options) : IdentityDbContext<DriveUser>(options)
+    [Fact]
+    public void LogicalAuthenticationSessionRotatesOnNewLoginButRefreshPreservesOnlyValidatedNonce()
+    {
+        var current = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([], "test"));
+        DrivePasskeySessions.New(current); var first = DrivePasskeySessions.Get(current); Assert.NotNull(first);
+        var refreshed = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([], "test"));
+        DrivePasskeySessions.Refresh(current, refreshed); Assert.Equal(first, DrivePasskeySessions.Get(refreshed));
+        DrivePasskeySessions.New(current); Assert.NotEqual(first, DrivePasskeySessions.Get(current));
+        var forged = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([new System.Security.Claims.Claim(DrivePasskeySessions.ClaimType, first!, System.Security.Claims.ClaimValueTypes.String, "external-idp")], "test"));
+        Assert.Null(DrivePasskeySessions.Get(forged)); DrivePasskeySessions.Refresh(forged, refreshed); Assert.Null(DrivePasskeySessions.Get(refreshed));
+    }    private sealed class LegacyIdentity(DbContextOptions<LegacyIdentity> options) : IdentityDbContext<DriveUser>(options)
     {
         protected override Version SchemaVersion => IdentitySchemaVersions.Version1;
         protected override void OnModelCreating(ModelBuilder model) { base.OnModelCreating(model); model.Ignore<IdentityUserPasskey<string>>(); model.Entity<DriveUser>().Property(x => x.Id).HasMaxLength(128); model.Entity<DriveUser>().Property(x => x.SamlSubject).HasMaxLength(1024); }
@@ -105,4 +115,5 @@ public sealed class DrivePasskeyFoundationTests
     private sealed class CeremonyClock : TimeProvider { private DateTimeOffset now = DateTimeOffset.UtcNow; public override DateTimeOffset GetUtcNow() => now; public void Advance(TimeSpan value) => now += value; }
     private static DrivePasskeyCeremonies Ceremonies(DriveTestFixture fixture, TimeProvider clock) => new(new TestDbFactory(fixture.Options), DataProtectionProvider.Create(new DirectoryInfo(Path.Combine(fixture.Root, "passkey-keys"))), clock);
 }
+
 

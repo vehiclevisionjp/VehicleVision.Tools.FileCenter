@@ -21,6 +21,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.0",
     "@types/prismjs": "1.26.6",
     "@types/uikit": "3.23.4",
     "esbuild": "0.28.2",
