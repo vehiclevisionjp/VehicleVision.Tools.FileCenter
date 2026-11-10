@@ -1,23 +1,52 @@
-# パスキー（実装中・既定無効）
+# パスキー（source実装・既定無効）
 
-このsourceは.NET10 Identityの標準PasskeyHandlerによる検証と、本人の既存アカウントに追加する方式を準備する。Azure配備・実DB変更・実端末登録は行っていない。登録/管理/ログインのflowとUIは実装中で、完成・利用可能とは扱わない。
+.NET 10.0.14 Identity の標準 `PasskeyHandler` で WebAuthn を検証し、本人の既存アカウントへパスキーを追加する。既定は無効。本番 Azure 配備・実 DB 変更・実端末登録は実施していない。検証結果は PR15/16 の CI と最終記録を参照し、合成認証器の成功を実端末受入と混同しない。
 
-## 確定する境界
+## 利用方法と制約
 
-- `Identity/Passkeys.json`の既定はEnabled=false。固定HTTPS Originとそのexact DNS RPを明示し、RequestHostからRPを選ばない。登録/assertionともUV required。
-- 標準UserStoreのglobal upsertを無条件に使わず、serializable transactionでcredential所有者と存在を確認する。登録はcreate-only、assertion更新はexisting-onlyとし、他人のcredential上書き・削除後の復活を拒否する。
-- 標準SignInManagerのpasskey状態Cookieは既存TOTPと同領域なので、このアプリは署名検証を標準IPasskeyHandlerへ委譲し、専用cookie・DP保護state・DB原子consumeを使う。登録/login/fresh再認証・ユーザー・session・SecurityStamp・期限を混同しない。
-- パスキーを自動的にMFA達成と認めない。既存の必須TOTP continuationを維持する。
-- 追加/改名/削除は5分以内の本人fresh再認証と一回のpurpose別grantを要求する。cookie更新やsilent SAML callbackはfreshの証拠にしない。SAML-onlyかつ既存key/passwordがない場合は初回登録を迂回できず、現時点は利用可能なfresh経路がない制約として扱う。管理者代理登録や一時password付与は追加しない。
-- 既存ユーザー/roles、cookie名、RuntimeApplicationId、Data Protection鍵、SAML、拠点CIDR限定ID/PASSを保持する。UIは最新vHubに基づくSSO/IDPASS/Passkey3タブの共通部品を採用する。
+有効化された環境ではログイン画面に SSO / ID・パスワード / パスキーの共通タブを表示する。利用できない方式は表示しない。パスキーはユーザーIDを入力し、登録済み端末の本人確認でログインする。ユーザー名省略の discoverable login はこの版の対象外。ゲスト・PIN・SAML・ID/PASS の経路を保持する。ID/PASS は引き続き承認済み拠点 CIDR のみ利用できる。
 
-## DB導入
+既存の必須 TOTP をパスキーで省略しない。TOTP が有効なら署名確認後に専用画面で認証アプリまたはリカバリーコードを入力する。未設定なのに TOTP が必須のアカウントはパスキーではログインできない。従来の SSO / 許可された ID/PASS 経路から二要素認証を設定する。入力失敗・期限切れではパスキーからやり直す。パスキーの完了先は固定の共有エクスプローラーで、外部 ReturnUrl は使わない。
 
-既存アプリはEnsureCreatedのみでschemaの自動更新はない。既存Identity列の型/長さを保持し、passkeyとceremony用の追加schemaを明示する。sourceテストは合成DBだけを使い、本番へmigrationを自動適用しない。必要schemaの詳細・導入手順はflow完成前にここへ追加する。
+アカウントメニューの「パスキー」で本人の一覧・登録・名前変更・削除を行う。登録名は100文字、登録数は20個まで。操作ごとに現在のパスワード（拠点内のみ）または既存パスキーによる fresh 再認証と、必要なら新しい TOTP / リカバリーコードを要求する。5分の一回限りの権限は操作と対象に固定し、別操作への流用、logout / 同じ本人の再 login 後の流用は拒否する。Cookie の sliding 更新や silent SAML は fresh の根拠にしない。
+
+登録・名前変更・削除は SecurityStamp を更新し、全既存セッションと保留中のパスキー操作を失効する。操作した本人も logout するため再度ログインする。削除する端末以外の SSO / 許可された ID/PASS / 他の登録済みパスキーによる復旧手段を確認しておく。
+
+**SAML 専用で、既存パスキーもパスワードもないアカウントには初回登録の fresh 経路がない。** SAML の再ログインだけを本人確認とみなさず、管理者代理登録・一時パスワード発行も追加していない。パスワードがある場合も初回登録は承認済み拠点で行う。パスキー API は JavaScript と対応ブラウザーの HTTPS 接続を必要とする。非 JS は通常の方式別見出しと既存ログイン、パスワード再認証後の名前変更・削除を維持する。
+
+## セキュリティ境界
+
+- RP と Origin は設定固定の exact HTTPS origin / exact DNS host。親ドメイン wildcard や RequestHost からの RP 決定を許さない。UV は required。native の署名検証を置き換えない。同期鍵を hardware-bound / 自動 MFA 達成とは呼ばない。
+- POST は MVC antiforgery と exact Origin を要求する。フォーム / assertion サイズを制限する。CSP の緩和や inline script は追加しない。
+- native state は DP 保護して DB に保持し、client へは opaque ticket だけを渡す。HttpOnly / Secure / SameSite Strict の専用 browser cookie、ユーザー、実 login session の nonce、purpose、期限、発行時 SecurityStamp に結合する。ログイン開始時のユーザー解決は server で行い、完了時の client username は採用しない。
+- options 発行後の stamp 更新、無効化、lockout、credential 削除を検査する。ユーザー解決後の新しい stamp で古い assertion を有効化しない。署名 / TOTP 検証時点の snapshot で Cookie を作り、以後のアプリ policy も現 stamp を照合する。
+- challenge は DB の条件付き DELETE で原子的に一回 consume する。署名失敗を後続 transaction の rollback で元に戻さない。2分の ceremony / 5分の fresh grant は期限を延長しない。同一 browser の保留 state は20件、全体5000件に制限する。期限切れは発行時と既存 cleanup で削除する。
+- CredentialId はアプリ全体で一意。標準 store の無条件 global upsert を補強し、Serializable transaction 内で登録は create-only、assertion は existing-only、変更 / 削除は本人所有を要求する。他人への上書き・削除後の credential 復活を拒否する。
+- Cookie 名、既存 users / roles、RuntimeApplicationId `VehicleVision.Internal.FileCenter`、DP keys、SAML SP は保持する。機能無効時にパスキー方式 Cookie を利用できない。
+
+## DB と設定の導入・切り戻し（運用者が別途実施）
+
+既存アプリは `EnsureCreated` のみで自動 migration はない。v3 を有効にしても既存 Identity 列を短縮しない。新規 DB は追加テーブルを含むが、既存 DB は以下の operator-reviewed additive SQL が必要。アプリ起動時の有効化 preflight は読み取りだけで、schema 不足や global primary key 不備なら停止する。
+
+1. 対象 Azure App Service、DB、鍵保存、RP/公開 Origin、TLS / 信頼プロキシ、復旧担当を決める。実資源や本番有効化の承認は source PR と分ける。App Service Plan / SQL Server・Azure SQL 方針は既存 Azure 文書に従う。
+2. DB と DP keys をバックアップし復元を確認する。合成コピーで適用 / 既存 users・roles・long login keys・SAML・ID/PASS・TOTP・既存 Cookie 互換を検証する。
+3. SQLite は [`deploy/sql/passkeys-sqlite.sql`](../deploy/sql/passkeys-sqlite.sql)、SQL Server / Azure SQL は [`deploy/sql/passkeys-sqlserver.sql`](../deploy/sql/passkeys-sqlserver.sql) を実 DB の既存 Id 型 / schema と照合して適用する。`AspNetUserPasskeys` と `PasskeyCeremonies` と index の追加のみで、users / keys の作り直しや既存列の ALTER はしない。SQL Server の CredentialId PK は NONCLUSTERED（1024 byte）。
+4. Git 外の既存 Identity ディレクトリへ `Passkeys.json` を置く。例は有効化しない状態：
+
+   ```json
+   { "Enabled": false, "Origin": "https://filecenter.example.invalid", "RpId": "filecenter.example.invalid" }
+   ```
+
+   実公開 HTTPS origin と exact DNS RP へ置換する。Origin に末尾 `/`、path、query は付けない。機能有効化は設定変更と再起動が必要。DB schema 検査、実 browser / 端末の登録・削除・必須 TOTP・本番 RP / proxy / Cookie 失効を受け入れてから利用可能とする。
+5. 切り戻しは `Enabled=false` と旧ログイン方式での復旧を基本とする。追加テーブル / credential を即削除せず保存する。source を戻す場合も user / Cookie / keys と既存列の形を維持する。パスキーだけのユーザーを作らないため既存 SSO / IDPASS の復旧経路を先に確認する。
+
+## 検証
+
+CI の Linux native tests は合成 P-256 署名の attestation / assertion を標準ハンドラーへ渡し、UV / RP / Origin / challenge / signature / replay、発行後失効、cross browser、本人操作 / session / purpose、必須 TOTP を検査する。SQLite と disposable SQL Server の追加 migration は既存ハッシュ / stamp / 長い既存列を保持する。実 MVC HTTP は antiforgery / Origin / 実 Cookie / logout 再 login / 拠点外パスワード拒否を検査する。実端末・本番 RP・実 GWS・Azure 本番 DB は未確認。
 
 ## 根拠
 
-- [vCommon Passkey契約](https://github.com/vehiclevisionjp/VehicleVision.Internal.vCommon/blob/main/docs/passkeys.md)
-- [Microsoft公式.NET10案内](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/passkeys/?view=aspnetcore-10.0)
-- [対象版SignInManager](https://github.com/dotnet/aspnetcore/blob/v10.0.14/src/Identity/Core/src/SignInManager.cs)
-- [対象版EF store](https://github.com/dotnet/aspnetcore/blob/v10.0.14/src/Identity/EntityFrameworkCore/src/UserStore.cs)
+- [vCommon Passkey 契約](https://github.com/vehiclevisionjp/VehicleVision.Internal.vCommon/blob/5e1e90afef6c96d5104383bc37f0d7b1fa59cdeb/docs/passkeys.md)
+- [Microsoft 公式 .NET 10 案内](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/passkeys/?view=aspnetcore-10.0)
+- [対象版 SignInManager](https://github.com/dotnet/aspnetcore/blob/v10.0.14/src/Identity/Core/src/SignInManager.cs)
+- [対象版 EF store](https://github.com/dotnet/aspnetcore/blob/v10.0.14/src/Identity/EntityFrameworkCore/src/UserStore.cs)

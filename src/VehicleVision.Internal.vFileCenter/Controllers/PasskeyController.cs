@@ -45,7 +45,7 @@ public sealed class PasskeyController(DrivePasskeys passkeys, UserManager<DriveU
     {
         var ticket = Request.Cookies[PendingCookie];
         Response.Cookies.Delete(PendingCookie, new CookieOptions { Secure = true, HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/" });
-        if (ModelState.IsValid && ticket is not null && model.Code.Length <= 128 && await passkeys.CompleteTotp(HttpContext, ticket, model.Code, model.RecoveryCode)) return RedirectToAction("Index", "Explorer");
+        if (ticket is not null && await passkeys.CompleteTotp(HttpContext, ticket, model.Code ?? "", model.RecoveryCode)) return RedirectToAction("Index", "Explorer");
         // Every attempt consumes the proof, including invalid/replayed TOTP. Restart the passkey ceremony.
         return View("Failed");
     }
@@ -104,4 +104,5 @@ public sealed class PasskeyController(DrivePasskeys passkeys, UserManager<DriveU
         return new() { Items = (await users.GetPasskeysAsync(user)).Select(x => new DrivePasskeyItem(WebEncoders.Base64UrlEncode(x.CredentialId), x.Name ?? "パスキー", x.CreatedAt)).ToArray(), LocalPasswordAllowed = localPassword.Allows(HttpContext), RequiresTotp = user.TwoFactorEnabled || user.RequireTotp || HttpContext.RequestServices.GetRequiredService<DriveAuthSettingsStore>().Current.RequireTotp };
     }
 }
+
 

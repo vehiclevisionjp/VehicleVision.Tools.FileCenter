@@ -8,6 +8,7 @@
 | [共通基盤・改名の互換性](common-platform.md) | vCommonの共通要件、DesignReference、現状の適合差分、旧データ識別子の保持。 |
 | [操作ガイド](user-guide.md) | 送受信、共有エクスプローラー、ZIP、共同管理、TOTP。 |
 | [CSVインポート仕様](account-import.md) | 列名、空欄・更新・グループ追加の意味、GWSのCSV、プレビューと適用。 |
+| [パスキー（既定無効）](passkeys.md) | 本人登録・名前変更・削除、必須TOTP、fresh再認証、追加DB schemaと未受入範囲。 |
 | [拠点IP限定ID/PASS](local-password-access.md) | 許可CIDR、信頼するプロキシ、認証POST/TOTP/旧Cookieの拒否とSAMLの分離。 |
 | [ローカルLinux QA](container-qa.md) | Dockerを使う隔離ビルド/HTTP/画面確認。本番配備先はAzure PaaS。 |
 | [構成と運用](deployment.md) | 初期管理者、設定パス、SQLite / SQL Server、Inproc / Redis、SAML/GWS、publish。 |
@@ -32,3 +33,4 @@ Azure実環境・実Google Workspaceテナントとの接続と本番展開は�
 自動テストの成功を、本番環境の設定・受入確認済みという意味では扱いません。
 
 `upstream/` の資料は取り込み元の歴史資料です。現行手順はこの一覧の資料を参照してください。
+

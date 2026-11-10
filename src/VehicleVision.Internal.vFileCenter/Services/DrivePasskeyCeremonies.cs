@@ -33,6 +33,7 @@ public sealed class DrivePasskeyCeremonies(IDbContextFactory<DriveDbContext> fac
         var now = clock.GetUtcNow().UtcDateTime;
         var token = NewToken();
         var payload = new DrivePasskeyState(purpose, binding.UserId, binding.SessionHash, binding.BrowserHash, binding.StampHash, credentialHash, now, now.Add(lifetime), state);
+        var protectedState = protector.Protect(JsonSerializer.Serialize(payload)); // Key-ring persistence must not run inside our database write transaction.
         await using var db = await factory.CreateDbContextAsync();
         await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
         await db.PasskeyCeremonies.Where(x => x.ExpiresUtc <= now).ExecuteDeleteAsync();
@@ -40,7 +41,7 @@ public sealed class DrivePasskeyCeremonies(IDbContextFactory<DriveDbContext> fac
         db.PasskeyCeremonies.Add(new DrivePasskeyCeremony
         {
             Id = Hash(token), Purpose = purpose, UserId = binding.UserId, SessionHash = binding.SessionHash, BrowserHash = binding.BrowserHash, StampHash = binding.StampHash,
-            CredentialHash = credentialHash, CreatedUtc = payload.CreatedUtc, ExpiresUtc = payload.ExpiresUtc, ProtectedState = protector.Protect(JsonSerializer.Serialize(payload))
+            CredentialHash = credentialHash, CreatedUtc = payload.CreatedUtc, ExpiresUtc = payload.ExpiresUtc, ProtectedState = protectedState
         });
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
@@ -70,6 +71,7 @@ public sealed class DrivePasskeyCeremonies(IDbContextFactory<DriveDbContext> fac
         await db.PasskeyCeremonies.Where(x => x.UserId == userId).ExecuteDeleteAsync();
     }
 }
+
 
 
 

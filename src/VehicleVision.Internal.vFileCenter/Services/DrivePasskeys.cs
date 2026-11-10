@@ -150,12 +150,13 @@ public sealed class DrivePasskeys(DriveDbContext db, UserManager<DriveUser> user
     {
         // Caller must enforce local CIDR BEFORE this method: also enforce here to prevent a future bypass.
         if (!Available(context) || !Operation(operation) || !context.RequestServices.GetRequiredService<DriveLocalPasswordAccess>().Allows(context)) return null;
+        var browser = Browser(context, true)!; // DP may initialize its database key ring: do this before acquiring the Identity write transaction.
         db.ChangeTracker.Clear();
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var user = await Authenticated(context);
         if (user is null || !(await signIn.CheckPasswordSignInAsync(user, password, true)).Succeeded) { await transaction.CommitAsync(); return null; }
         if (!await Totp(user, code, recovery)) { await transaction.CommitAsync(); return null; }
-        var binding = Binding(context, user, Browser(context, true)!, true);
+        var binding = Binding(context, user, browser, true);
         await transaction.CommitAsync();
         return await Issue("fresh-" + operation, binding, "", DrivePasskeySettings.FreshLifetime, TargetHash(operation, target));
     }
@@ -222,4 +223,5 @@ public sealed class DrivePasskeys(DriveDbContext db, UserManager<DriveUser> user
         await ceremonies.RevokeAsync(user.Id); await signIn.SignOutAsync(); return true;
     }
 }
+
 
