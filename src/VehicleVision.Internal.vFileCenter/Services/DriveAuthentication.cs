@@ -90,6 +90,12 @@ public static class DriveAuthentication
         infrastructure.ValidateForHosting(!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("WEBSITE_SITE_NAME")));
         if (!string.IsNullOrWhiteSpace(infrastructure.FileStoragePath)) paths = paths with { SharedObjectDirectory = infrastructure.FileStoragePath };
         services.AddSingleton(paths);
+        var passkeys = DrivePasskeySettings.Load(paths);
+        services.AddSingleton(passkeys);
+        services.AddSingleton(TimeProvider.System);
+        services.Configure<IdentityPasskeyOptions>(passkeys.Configure);
+        services.AddScoped<DrivePasskeyWriteScope>();
+        services.AddSingleton<DrivePasskeyCeremonies>();
         services.AddSingleton(new DriveLocalPasswordAccess(DriveLocalPasswordSettings.Load(paths)));
         // Auto-enabled IIS/App Service forwarding must not run with a broader trust policy before our gate.
         // Our explicit middleware supplies its own options after the sender IP has been checked.
@@ -109,11 +115,13 @@ public static class DriveAuthentication
         services.AddSession(options => { options.IdleTimeout = TimeSpan.FromHours(8); options.Cookie.Name = "VehicleVision.FileCenter.Session"; options.Cookie.HttpOnly = true; options.Cookie.IsEssential = true; });
         services.AddIdentity<DriveUser, IdentityRole>(options =>
         {
+            options.Stores.SchemaVersion = IdentitySchemaVersions.Version3;
             options.Password.RequiredLength = 12;
             options.Lockout.MaxFailedAccessAttempts = 5;
             options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
             options.User.RequireUniqueEmail = true;
         }).AddEntityFrameworkStores<DriveDbContext>().AddDefaultTokenProviders();
+        services.AddScoped<IUserStore<DriveUser>, DrivePasskeyUserStore>();
         services.ConfigureApplicationCookie(options =>
         {
             options.LoginPath = "/Account/Login";

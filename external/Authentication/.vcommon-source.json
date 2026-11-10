@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "repository": "vehiclevisionjp/VehicleVision.Internal.vCommon",
   "module": "authentication",
-  "commit": "a1d1b3116b952e5a029776e21eaf82567448230c",
+  "commit": "3ab0d7b827f4cedff301c38dc0eb3e4409803d5d",
   "files": [
     {
       "path": "AuthenticationPolicy.cs",
@@ -12,12 +12,12 @@
     {
       "path": "LocalPasswordAccessPolicy.cs",
       "text": true,
-      "sha256": "c92ef9f59e6391ec9ce65fa90547087c182335bbfa2b2d1cb9455e9b1bb4cd7f"
+      "sha256": "4c420a437ffcbdaf95d6a6e9aa6707c8a7feb40022d26114904876faacdb5d63"
     },
     {
       "path": "LocalPasswordSignInGuard.cs",
       "text": true,
-      "sha256": "e9d74005330d547a20fe6b70d6963abc7121183fc69d5eb70ed231abb69f7b00"
+      "sha256": "4329d09df3989c93b0eba7793fdd010b40508003dabf751ec91c092552318445"
     },
     {
       "path": "packages.lock.json",
@@ -27,7 +27,7 @@
     {
       "path": "source-manifest.json",
       "text": true,
-      "sha256": "1354c09c9efbf87c0dc1c4d7422d1d2b51ff86fb61344efe0cd26099604a3301"
+      "sha256": "17a68b5245f73281fdf8ff98082630b0576503d5633fe32385bf265672f89a7a"
     },
     {
       "path": "VehicleVision.Internal.Authentication.csproj",

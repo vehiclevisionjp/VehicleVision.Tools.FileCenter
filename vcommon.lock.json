@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repository": "vehiclevisionjp/VehicleVision.Internal.vCommon",
-  "commit": "a1d1b3116b952e5a029776e21eaf82567448230c",
+  "commit": "3ab0d7b827f4cedff301c38dc0eb3e4409803d5d",
   "designRepository": "vehiclevisionjp/VehicleVision.DesignReference",
   "designCommit": "159858dcdb8089334e4ede295537ab5c441cd212",
   "uikitVersion": "3.25.29",
