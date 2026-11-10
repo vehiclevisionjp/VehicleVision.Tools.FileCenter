@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
 using VehicleVision.Internal.Authentication;
 using VehicleVision.Internal.vFileCenter.Data;
 using VehicleVision.Internal.vFileCenter.Services;
@@ -58,24 +59,82 @@ public sealed class DrivePasskeyNativeTests
         Assert.False((await f.Login(disabled, key.Assert(disabled.Options, userId))).Succeeded);
     }
 
+    [Fact]
+    public async Task ManagementRequiresFreshPurposeAndActualLoginSessionAndChangesRevokeOldProofs()
+    {
+        await using var f = await NativeFixture.Create(); using var key = new SyntheticPasskey();
+        await f.Authenticate();
+        var grant = await f.PasswordFresh("add"); Assert.NotNull(grant);
+        await f.Authenticate(); // logout/relogin: same browser/user/stamp, different logical login session
+        Assert.Null(await f.RegistrationOptions(grant!));
+        grant = await f.PasswordFresh("add");
+        var options = await f.RegistrationOptions(grant!); Assert.NotNull(options);
+        Assert.Null(await f.RegistrationOptions(grant!));
+        await f.Authenticate(); Assert.False(await f.Register(options!, key.Create(options!.Options), "test key"));
+        grant = await f.PasswordFresh("add"); options = await f.RegistrationOptions(grant!);
+        Assert.True(await f.Register(options!, key.Create(options!.Options), "test key"));
+        Assert.False(await f.Register(options!, key.Create(options!.Options), "duplicate"));
+        await f.Authenticate();
+        var target = Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(key.Id);
+        var wrongPurpose = await f.PasswordFresh("rename", target);
+        Assert.False(await f.Change(wrongPurpose!, "remove", target, ""));
+        var pending = await f.LoginOptions();
+        Assert.True(await f.Change(wrongPurpose!, "rename", target, "renamed key"));
+        Assert.False((await f.Login(pending, key.Assert(pending.Options, await f.UserId()))).Succeeded);
+        await f.Authenticate();
+        var remove = await f.PasswordFresh("remove", target);
+        Assert.True(await f.Change(remove!, "remove", target, ""));
+        var login = await f.LoginOptions(); Assert.False((await f.Login(login, key.Assert(login.Options, await f.UserId()))).Succeeded);
+        await f.Authenticate(); Assert.False(await f.Change(remove!, "remove", target, ""));
+    }
+
+    [Fact]
+    public async Task PasskeyCannotBypassRequiredTotpAndPendingProofExpiresOnStampChangeOrReplay()
+    {
+        await using var f = await NativeFixture.Create(); using var key = new SyntheticPasskey(); await f.Enroll(key);
+        await f.WithUsers(async (users, user) => { user.RequireTotp = true; DriveAuthentication.Ensure(await users.UpdateAsync(user)); });
+        var options = await f.LoginOptions(); Assert.False((await f.Login(options, key.Assert(options.Options, await f.UserId()))).Succeeded); // setup required, no silent MFA grant
+        string secret = "";
+        await f.WithUsers(async (users, user) => { DriveAuthentication.Ensure(await users.ResetAuthenticatorKeyAsync(user)); secret = (await users.GetAuthenticatorKeyAsync(user))!; DriveAuthentication.Ensure(await users.SetTwoFactorEnabledAsync(user, true)); });
+        options = await f.LoginOptions(); var pending = await f.Login(options, key.Assert(options.Options, await f.UserId()));
+        Assert.True(pending.Succeeded); Assert.True(pending.RequiresTotp); Assert.False(await f.Totp(pending.Ticket!, "not-valid")); Assert.False(await f.Totp(pending.Ticket!, Totp(secret)));
+        options = await f.LoginOptions(); pending = await f.Login(options, key.Assert(options.Options, await f.UserId()));
+        await f.WithUsers(async (users, user) => DriveAuthentication.Ensure(await users.UpdateSecurityStampAsync(user)));
+        Assert.False(await f.Totp(pending.Ticket!, Totp(secret)));
+        options = await f.LoginOptions(); pending = await f.Login(options, key.Assert(options.Options, await f.UserId()));
+        Assert.True(await f.Totp(pending.Ticket!, Totp(secret))); Assert.False(await f.Totp(pending.Ticket!, Totp(secret)));
+    }
+    private static string Totp(string secret)
+    {
+        const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+        var bytes = new List<byte>(); var buffer = 0; var bits = 0;
+        foreach(var c in secret.ToUpperInvariant()) { buffer = (buffer << 5) | alphabet.IndexOf(c); bits += 5; if (bits >= 8) { bits -= 8; bytes.Add((byte)(buffer >> bits)); } }
+        var time = new byte[8]; System.Buffers.Binary.BinaryPrimitives.WriteInt64BigEndian(time, DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30);
+        var hash = System.Security.Cryptography.HMACSHA1.HashData(bytes.ToArray(), time); var offset = hash[^1] & 15;
+        var value = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(hash.AsSpan(offset)) & 0x7fffffff;
+        return (value % 1000000).ToString("D6", System.Globalization.CultureInfo.InvariantCulture);
+    }
     private sealed class NativeFixture : IAsyncDisposable
     {
         public ServiceProvider Provider { get; private set; } = null!;
         private readonly string root = Path.Combine(Path.GetTempPath(), "FileCenterPasskey_" + Guid.NewGuid().ToString("N"));
         private string browser = "";
+        private ClaimsPrincipal? authenticated;
         public static async Task<NativeFixture> Create()
         {
             var f = new NativeFixture(); var paths = new DrivePaths(f.root); Directory.CreateDirectory(paths.IdentityDirectory);
             File.WriteAllText(Path.Combine(paths.IdentityDirectory, "Infrastructure.json"), JsonSerializer.Serialize(new DriveInfrastructureSettings { DatabaseConnectionString = new SqliteConnectionStringBuilder { DataSource = paths.DatabaseFile, Pooling = false, ForeignKeys = true }.ToString() }));
             File.WriteAllText(Path.Combine(paths.IdentityDirectory, "Passkeys.json"), JsonSerializer.Serialize(new DrivePasskeySettings { Enabled = true, Origin = "https://filecenter.example.invalid", RpId = "filecenter.example.invalid" }));
             File.WriteAllText(Path.Combine(paths.IdentityDirectory, "LocalPasswordAccess.json"), JsonSerializer.Serialize(new DriveLocalPasswordSettings { AllowedNetworks = ["192.0.2.0/24"] }));
+            File.WriteAllText(Path.Combine(paths.IdentityDirectory, "InitialAdministrator.json"), JsonSerializer.Serialize(new DriveAuthentication.InitialAdministrator("admin", "Test-onlyPassword!123", "admin@example.invalid")));
             var services = new ServiceCollection(); services.AddLogging(); services.AddRouting(); services.AddAuthorization(); services.AddDriveServices(paths);
             f.Provider = services.BuildServiceProvider(); await f.Provider.InitializeDriveAsync(); return f;
         }
-        public HttpContext Context(IServiceProvider services, string? browserOverride = null)
+        public HttpContext Context(IServiceProvider services, string? browserOverride = null, bool auth = false)
         {
             var context = new DefaultHttpContext { RequestServices = services }; context.Request.Scheme = "https"; context.Request.Host = new("filecenter.example.invalid"); context.Request.Method = "POST"; context.Request.Headers.Origin = "https://filecenter.example.invalid"; context.Connection.RemoteIpAddress = IPAddress.Parse("192.0.2.25");
             if ((browserOverride ?? browser).Length != 0) context.Request.Headers.Cookie = "__Host-vFileCenter.PasskeyBrowser=" + (browserOverride ?? browser);
+            if (auth && authenticated is not null) context.User = authenticated;
             services.GetRequiredService<IHttpContextAccessor>().HttpContext = context; return context;
         }
         public async Task<string> UserId() { using var scope = Provider.CreateScope(); return (await scope.ServiceProvider.GetRequiredService<UserManager<DriveUser>>().FindByNameAsync("admin"))!.Id; }
@@ -95,6 +154,14 @@ public sealed class DrivePasskeyNativeTests
         }
         public async Task<DrivePasskeyOutcome> Login(DrivePasskeyOptions options, string credential, string? browser = null)
         { using var scope = Provider.CreateScope(); return await scope.ServiceProvider.GetRequiredService<DrivePasskeys>().Login(Context(scope.ServiceProvider, browser), options.Ticket, credential); }
-        public async ValueTask DisposeAsync() { await Provider.DisposeAsync(); if (!Path.GetFullPath(root).StartsWith(Path.Combine(Path.GetTempPath(), "FileCenterPasskey_"), StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException(); Directory.Delete(root, true); }
+        private void Capture(HttpContext context) { if (context.Response.Headers.SetCookie.Any(x => x!.StartsWith("__Host-vFileCenter.PasskeyBrowser="))) browser = context.Response.Headers.SetCookie.First(x => x!.StartsWith("__Host-vFileCenter.PasskeyBrowser="))!.Split(';')[0].Split('=', 2)[1]; }
+        public async Task Authenticate() { using var scope = Provider.CreateScope(); var context = Context(scope.ServiceProvider); var users = scope.ServiceProvider.GetRequiredService<UserManager<DriveUser>>(); authenticated = await scope.ServiceProvider.GetRequiredService<SignInManager<DriveUser>>().CreateUserPrincipalAsync((await users.FindByNameAsync("admin"))!); DrivePasskeySessions.New(authenticated); }
+        public async Task<string?> PasswordFresh(string operation, string target = "") { using var scope = Provider.CreateScope(); var context = Context(scope.ServiceProvider, auth: true); var result = await scope.ServiceProvider.GetRequiredService<DrivePasskeys>().PasswordFresh(context, "Test-onlyPassword!123", "", false, operation, target); Capture(context); return result; }
+        public async Task<DrivePasskeyOptions?> RegistrationOptions(string grant) { using var scope = Provider.CreateScope(); return await scope.ServiceProvider.GetRequiredService<DrivePasskeys>().RegistrationOptions(Context(scope.ServiceProvider, auth: true), grant); }
+        public async Task<bool> Register(DrivePasskeyOptions options, string json, string name) { using var scope = Provider.CreateScope(); return await scope.ServiceProvider.GetRequiredService<DrivePasskeys>().Register(Context(scope.ServiceProvider, auth: true), options.Ticket, json, name); }
+        public async Task<bool> Change(string grant, string operation, string target, string name) { using var scope = Provider.CreateScope(); return await scope.ServiceProvider.GetRequiredService<DrivePasskeys>().Change(Context(scope.ServiceProvider, auth: true), grant, operation, target, name); }
+        public async Task<bool> Totp(string ticket, string code) { using var scope = Provider.CreateScope(); return await scope.ServiceProvider.GetRequiredService<DrivePasskeys>().CompleteTotp(Context(scope.ServiceProvider), ticket, code, false); }        public async ValueTask DisposeAsync() { await Provider.DisposeAsync(); if (!Path.GetFullPath(root).StartsWith(Path.Combine(Path.GetTempPath(), "FileCenterPasskey_"), StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException(); Directory.Delete(root, true); }
     }
 }
+
+

@@ -34,12 +34,16 @@ public sealed class DrivePasskeyCeremonies(IDbContextFactory<DriveDbContext> fac
         var token = NewToken();
         var payload = new DrivePasskeyState(purpose, binding.UserId, binding.SessionHash, binding.BrowserHash, binding.StampHash, credentialHash, now, now.Add(lifetime), state);
         await using var db = await factory.CreateDbContextAsync();
+        await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        await db.PasskeyCeremonies.Where(x => x.ExpiresUtc <= now).ExecuteDeleteAsync();
+        if (await db.PasskeyCeremonies.CountAsync() >= 5000 || await db.PasskeyCeremonies.CountAsync(x => x.BrowserHash == binding.BrowserHash) >= 20) throw new InvalidOperationException("Too many pending passkey operations.");
         db.PasskeyCeremonies.Add(new DrivePasskeyCeremony
         {
             Id = Hash(token), Purpose = purpose, UserId = binding.UserId, SessionHash = binding.SessionHash, BrowserHash = binding.BrowserHash, StampHash = binding.StampHash,
             CredentialHash = credentialHash, CreatedUtc = payload.CreatedUtc, ExpiresUtc = payload.ExpiresUtc, ProtectedState = protector.Protect(JsonSerializer.Serialize(payload))
         });
         await db.SaveChangesAsync();
+        await transaction.CommitAsync();
         return token;
     }
     public async Task<DrivePasskeyState?> ConsumeAsync(string? token, string purpose, DrivePasskeyBinding binding, string? credentialHash = null)
@@ -66,3 +70,6 @@ public sealed class DrivePasskeyCeremonies(IDbContextFactory<DriveDbContext> fac
         await db.PasskeyCeremonies.Where(x => x.UserId == userId).ExecuteDeleteAsync();
     }
 }
+
+
+
