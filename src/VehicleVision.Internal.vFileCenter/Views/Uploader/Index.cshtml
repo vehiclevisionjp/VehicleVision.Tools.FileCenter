@@ -1,0 +1,205 @@
+@*
+Modifications Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+Modified for VehicleVision.Internal.vFileCenter. See NOTICE for attribution.
+SPDX-License-Identifier: Apache-2.0
+*@
+@model UploadFormCookies
+@{
+    Model._MarkNotNull();
+    Page.Title = "";
+
+    var dbSnapshot = Server.DbSnapshot;
+
+}
+
+<h1>@Page.FullTitle</h1>
+
+<form data-submit-once asp-controller="Uploader" asp-action="Upload" enctype="multipart/form-data" method="post">
+    <div class="uk-card uk-card-default app-card vv-card">
+        <div class="app-content">
+
+            <p>
+                <b>1 個または複数のファイルを組織外のユーザーと共有するため、アップロードできます。完了すると、乱数で生成された URL 等が表示されます。その URL 等をファイルを送りたい相手にメール等にコピー &amp; ペーストして送信してください。</b>
+                <br>この画面は、本システムの組織内ユーザーが外部にファイルを送信するためのものです。外部のユーザーにファイルをアップロードしてもらうためには、<a href="/u/"><b>ゲストアップロード領域の作成</b></a> を利用します。
+            </p>
+
+            <partial name="_UploadFiles" />
+
+            @if (Server.DbSnapshot.ShowRecipientNameTextBox)
+            {
+                <div class="uk-margin-medium" aria-hidden="true"></div>
+
+                <div class="form-field">
+                    <label class="uk-form-label" for="recipient">このファイルを受け取る相手の名前 (できるだけ入力してください):</label>
+                    <div class="form-control with-leading-icon">
+                        <input class="uk-input" type="text" placeholder="このファイルの受け取り手を特定できる組織名および宛名 (名字だけでも可) を入力することをお勧めします。" name="recipient" value="" id="recipient">
+                        <span class="field-icon">
+                            <span class="material-symbols-rounded app-icon" aria-hidden="true">person</span>
+                        </span>
+                    </div>
+                    <p class="app-help">
+                        このファイルへのアクセス時のユーザー認証を有効化し、ID とパスワードをここで入力した相手先でしか利用できないように明示することができます。<br>
+                        これにより、ID とパスワードを記載したメールを送信する際に万一誤送信が発生しても、誤って受信した第三者は不正アクセス禁止法に違反することなくファイルにアクセスできなくなり、メールの誤送信時における誤送信者の法的責任を緩和できます。
+                    </p>
+                </div>
+            }
+
+            <div class="uk-margin-medium" aria-hidden="true"></div>
+
+            <div class="form-field">
+                <label class="uk-form-label" for="urlhint">生成する URL に使用する文字列 (オプション):</label>
+                <div class="form-control with-leading-icon">
+                    <input class="uk-input" type="text" placeholder="このアップローダで生成される URL の一部として使用される文字列を指定します。(英数字のみ、32 文字以内)" name="urlhint" value="" id="urlhint">
+                    <span class="field-icon">
+                        <span class="material-symbols-rounded app-icon" aria-hidden="true">folder</span>
+                    </span>
+                </div>
+                <p class="app-help">
+                    本システムではランダムで推測されにくい URL を自動生成しますが、ここで文字列を指定すると、その文字列を一部にできるだけ含んだ URL を生成するようになります。16 文字以内を推奨します。
+                </p>
+            </div>
+
+            <div class="uk-margin-medium" aria-hidden="true"></div>
+
+            <div class="form-field">
+                <label class="uk-form-label">セキュリティ オプション:</label>
+            </div>
+
+            <div class="form-field form-row">
+                <div class="form-label-column">
+                    <label class="uk-form-label">ユーザー認証の有効化:</label>
+                </div>
+                <div class="form-field-body">
+                    <div class="form-field">
+                        <div class="form-control">
+                            <label class="">
+                                <input class="uk-checkbox" type="checkbox" name="auth" value="true" @Model.Auth._BoolToChecked()>
+                                <span class="material-symbols-rounded app-icon" aria-hidden="true">lock</span> ユーザー認証を有効にする (すべてのファイルがアップロード時に XTS-AES256 で強力に暗号化されサーバー上に格納されます。複雑なパスワードが乱数で自動生成されます。パスワードが暗号化の鍵としても使われます。パスワードを知らない限り、サーバー管理者やクラウド事業者であってもファイルの内容を解読することはできません)<br>※ ユーザー認証を無効にしている場合は、URL を知っている人は誰でもファイルにアクセスできます。
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-field form-row">
+                <div class="form-label-column">
+                    <label class="uk-form-label">暗号化 ZIP ファイルに変換:</label>
+                </div>
+                <div class="form-field-body">
+                    <div class="form-field">
+                        <div class="form-control">
+                            <label class="">
+                                <input class="uk-checkbox" type="checkbox" name="zip" value="true" @Model.Zip._BoolToChecked()>
+                                <span class="material-symbols-rounded app-icon" aria-hidden="true">description</span> すべてのファイルを 1 つの暗号化 ZIP ファイルに変換して格納する (ZIP のパスワードは乱数で自動生成されます)
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="uk-margin-medium" aria-hidden="true"></div>
+
+            <div class="form-field">
+                <div class="form-control">
+                    <button class="uk-button uk-button-primary uk-text-bold" type="submit" data-submit-button>
+                        <span class="material-symbols-rounded app-icon" aria-hidden="true">upload</span>&nbsp;ファイルをアップロード
+                    </button>
+                </div>
+                <p class="app-help">
+                    このアップロードボタンは、1 回だけクリックしてください。何度もクリックしないでください。送信には、回線速度とファイルのサイズにより、かなりの時間がかかる場合があります。Web ブラウザのプログレスバーが止まったように見えることがありますが、ブラウザを操作せずに、そのままお待ちください。目安として、1 分の時間で、ADSL 回線の場合 10 Mbytes、光ファイバー回線の場合 100 Mbytes 程度のアップロードができます。モバイル回線などでは ADSL の 10 ～ 100 倍の時間がかかります。
+                </p>
+            </div>
+
+            <hr>
+
+            <div class="form-field">
+                <label class="uk-form-label">その他のオプション:</label>
+            </div>
+
+            <p>以下は、特に必要がある場合のみ変更してください。</p>
+
+            <div class="form-field form-row">
+                <div class="form-label-column">
+                    <label class="uk-form-label">1 回のみダウンロード可能:</label>
+                </div>
+                <div class="form-field-body">
+                    <div class="form-field">
+                        <div class="form-control">
+                            <label class="">
+                                <input class="uk-checkbox" type="checkbox" name="once" value="true">
+                                <span class="material-symbols-rounded app-icon" aria-hidden="true">shield</span> 生成された URL に最初にアクセスしたコンピュータのみがファイルをダウンロードできるようにする<br>　　(最初にアクセスした IP アドレスから 60 分間のみダウンロード可能)
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-field form-row">
+                <div class="form-label-column">
+                    <label class="uk-form-label">できる限り短い URL を生成:</label>
+                </div>
+                <div class="form-field-body">
+                    <div class="form-field">
+                        <div class="form-control">
+                            <label class="">
+                                <input class="uk-checkbox" type="checkbox" name="veryshort" value="true" @Model.VeryShort._BoolToChecked()>
+                                <span class="material-symbols-rounded app-icon" aria-hidden="true">edit</span> できる限り短い URL を生成します。電話や目視などで URL を伝えたり入力したりする際に便利です。
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-field form-row">
+                <div class="form-label-column">
+                    <label class="uk-form-label">有効期限の設定:</label>
+                </div>
+                <div class="form-field-body">
+                    <div class="form-field form-addons">
+                        <p class="form-control with-leading-icon">
+                            <input class="uk-input" name="days" placeholder="日数を 1 以上で指定" >
+                            <span class="field-icon">
+                                <span class="material-symbols-rounded app-icon" aria-hidden="true">calendar_month</span>
+                            </span>
+                        </p>
+                        <p class="form-control">
+                            <a class="uk-button form-addon">
+                                日間のみ有効
+                            </a>
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-field form-row">
+                <div class="form-label-column">
+                    <label class="uk-form-label">アクセスログ確認機能の有効化:</label>
+                </div>
+                <div class="form-field-body">
+                    <div class="form-field">
+                        <div class="form-control">
+                            <label class="">
+                                <input class="uk-checkbox" type="checkbox" name="log" value="true" @Model.Log._BoolToChecked()>
+                                <span class="material-symbols-rounded app-icon" aria-hidden="true">search</span> 生成された URL へのアクセス試行やファイルのダウンロードのアクセスログの確認機能を有効にする
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+
+            <div class="uk-margin-medium" aria-hidden="true"></div>
+            <hr>
+
+            <div class="form-field">
+                <label class="uk-form-label">コンピュータ技術者向け情報:</label>
+            </div>
+
+            <p>UNIX の curl コマンドを以下のように用いると、1 つまたは複数のファイルをコマンドラインからアップロードし、結果の JSON を受け取ることができ便利です。</p>
+            <button class="uk-button uk-button-default uk-text-bold" type="button" data-copy-target="textbody"><span class="material-symbols-rounded app-icon" aria-hidden="true">content_copy</span>&nbsp;以下のコマンドラインをクリップボードにコピーする</button>
+            <div class="form-control">
+                <textarea class="uk-textarea copy-text" id="textbody" readonly aria-label="共有用の本文またはコマンド">@ViewBag.curl</textarea>
+            </div>
+        </div>
+    </div>
+</form>

@@ -2,7 +2,7 @@
   <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
     <WarningsAsErrors>$(WarningsAsErrors);CS0612;CS0618;SYSLIB0014;SYSLIB0039;SYSLIB0040;SYSLIB0050;SYSLIB0057;SYSLIB0058;ASPDEPR003;ASPDEPR004;ASPDEPR005;ASPDEPR008</WarningsAsErrors>
   </PropertyGroup>
-  <ItemGroup Condition="'$(MSBuildProjectName)' == 'VehicleVision.Internal.FileCenter'">
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'VehicleVision.Internal.vFileCenter'">
     <Content Include="$(MSBuildThisFileDirectory)LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="$(MSBuildThisFileDirectory)NOTICE" Link="NOTICE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="$(MSBuildThisFileDirectory)src/VehicleVision.Internal.Cores/LICENSE" Link="licenses/IPA-DN-Cores-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

@@ -1,0 +1,45 @@
+@*
+Modifications Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+Modified for VehicleVision.Internal.vFileCenter. See NOTICE for attribution.
+SPDX-License-Identifier: Apache-2.0
+*@
+@model UploadResult
+
+@{
+    Model._MarkNotNull();
+    Page.Title = $"ご協力ありがとうございました。{Model.NumFiles} 個のファイルのアップロードが完了しました。";
+
+    var dbSnapshot = Server.DbSnapshot;
+
+    string bodyTxt = Model.ToString();
+}
+
+<h1>@Page.FullTitle</h1>
+
+<div class="uk-card uk-card-default app-card vv-card">
+    <div class="app-content">
+        @if (Model.EmailSentForInbox._IsEmpty())
+        {
+            <p class="uk-text-lead uk-text-bold">1. 以下の本文をメール等に貼り付けてアップロード依頼者に送信してください</p>
+            <p>大変お手数ですが、あなたがファイルをアップロード完了したことを通知するため、アップロード依頼者に対してメール等で以下のメッセージの送信をお願いします。</p>
+            <button class="uk-button uk-button-default uk-text-bold" type="button" data-copy-target="textbody"><span class="material-symbols-rounded app-icon" aria-hidden="true">content_copy</span>&nbsp;以下の本文をクリップボードにコピーする</button>
+            <div class="form-control">
+                <textarea class="uk-textarea copy-text is-receipt" id="textbody" readonly aria-label="共有用の本文またはコマンド">@bodyTxt</textarea>
+            </div>
+        }
+        else
+        {
+            <p class="uk-text-lead uk-text-bold">1. アップロードありがとうございました。アップロードが完了した旨の連絡を、アップロード依頼者に通知しました。</p>
+            <p>あなたがファイルをアップロード完了した旨の連絡は、<br>ただいまアップロード依頼者の電子メールアドレス <strong>@Model.EmailSentForInbox</strong> 宛に通知されました。<br>(メールアドレスの一部は、伏せ字となっております。)</p>
+        }
+        <p><strong>アップロードされたファイル数: @Model.NumFiles 個、合計サイズ: @Model.TotalFileSize._GetFileSizeStr()</strong></p>
+        <p><strong>ありがとうございました。この Web ブラウザを閉じていただいて差し支えありません。</strong></p>
+        <div class="uk-margin-medium" aria-hidden="true"></div>
+        <div class="uk-margin-medium" aria-hidden="true"></div>
+        <p class="uk-text-lead uk-text-bold">2. 技術者向け情報</p>
+        <p>以下は、このアップロード結果をコンピュータ処理プログラムによって自動使用したいと考える高度な技術者向けの情報です。(このような高度な技術者以外の方は、無視していただいて差し支えありません)</p>
+        <div class="form-control">
+            <pre><code class="language-json">@Model._ObjectToJson()</code></pre>
+        </div>
+    </div>
+</div>

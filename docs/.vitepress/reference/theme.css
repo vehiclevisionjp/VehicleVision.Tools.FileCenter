@@ -1,0 +1,94 @@
+/* 自動生成: tokens/colors.json を編集して `node scripts/build-tokens.mjs` を実行してください。
+   VitePress 用のテーマ(VehicleVision デザインリファレンス)。ライトが基本で、ダークは VitePress の切り替え(html.dark)に従います。
+   ダークでも主要色(鉄紺)は変えず、背景側のトーンを上げて対応しています。
+   使い方: このファイルを .vitepress/theme/vv-theme.css などにコピーし、.vitepress/theme/index.ts で読み込みます。
+     import DefaultTheme from "vitepress/theme"
+     import "./vv-theme.css"
+     export default DefaultTheme
+   VitePress の config は appearance を既定のまま(true)にします。OS の設定に追従し、右上のスイッチで切り替えられます。
+   書体は端末にインストールして使います(DesignReference の「書体の配布方法」を参照)。 */
+:root {
+  --vp-font-family-base: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
+  --vp-font-family-mono: "Myrica M", "MyricaM M", "Cascadia Mono", Consolas, "MS Gothic", monospace;
+  --vp-c-brand-1: #17184b;
+  --vp-c-brand-2: #0e0f33;
+  --vp-c-brand-3: #17184b;
+  --vp-c-brand-soft: rgba(23, 24, 75, 0.14);
+  --vp-c-bg: #fffffc;
+  --vp-c-bg-alt: #f3f3f2;
+  --vp-c-bg-elv: #fffffc;
+  --vp-c-bg-soft: #f3f3f2;
+  --vp-c-text-1: #0b1013;
+  --vp-c-text-2: #595857;
+  --vp-c-text-3: #595857;
+  --vp-c-divider: #bdc0ba;
+  --vp-c-border: #bdc0ba;
+  --vp-c-gutter: #bdc0ba;
+  --vp-c-tip-1: #00836a;
+  --vp-c-tip-2: #00836a;
+  --vp-c-tip-3: #00836a;
+  --vp-c-tip-soft: rgba(0, 131, 106, 0.16);
+  --vp-c-success-1: #007b43;
+  --vp-c-success-2: #007b43;
+  --vp-c-success-3: #007b43;
+  --vp-c-success-soft: rgba(0, 123, 67, 0.16);
+  --vp-c-warning-1: #bf783a;
+  --vp-c-warning-2: #bf783a;
+  --vp-c-warning-3: #bf783a;
+  --vp-c-warning-soft: rgba(191, 120, 58, 0.16);
+  --vp-c-danger-1: #b7282e;
+  --vp-c-danger-2: #b7282e;
+  --vp-c-danger-3: #b7282e;
+  --vp-c-danger-soft: rgba(183, 40, 46, 0.16);
+  --vp-button-brand-bg: #17184b;
+  --vp-button-brand-text: #ffffff;
+  --vp-button-brand-border: transparent;
+  --vp-button-brand-hover-bg: #0e0f33;
+  --vp-button-brand-hover-text: #ffffff;
+  --vp-button-brand-hover-border: transparent;
+  --vp-button-brand-active-bg: #0e0f33;
+  --vp-button-brand-active-text: #ffffff;
+  --vp-button-brand-active-border: transparent;
+}
+
+.dark {
+  --vp-c-brand-1: #d0d3ff;
+  --vp-c-brand-2: #f4f4f8;
+  --vp-c-brand-3: #17184b;
+  --vp-c-brand-soft: rgba(208, 211, 255, 0.14);
+  --vp-c-bg: #3b3f66;
+  --vp-c-bg-alt: #30334f;
+  --vp-c-bg-elv: #3b3f66;
+  --vp-c-bg-soft: #30334f;
+  --vp-c-text-1: #f4f4f8;
+  --vp-c-text-2: #c4c6dc;
+  --vp-c-text-3: #c4c6dc;
+  --vp-c-divider: #60668f;
+  --vp-c-border: #60668f;
+  --vp-c-gutter: #60668f;
+  --vp-c-tip-1: #73bbad;
+  --vp-c-tip-2: #73bbad;
+  --vp-c-tip-3: #00836a;
+  --vp-c-tip-soft: rgba(0, 131, 106, 0.16);
+  --vp-c-success-1: #73b698;
+  --vp-c-success-2: #73b698;
+  --vp-c-success-3: #007b43;
+  --vp-c-success-soft: rgba(0, 123, 67, 0.16);
+  --vp-c-warning-1: #dcb593;
+  --vp-c-warning-2: #dcb593;
+  --vp-c-warning-3: #bf783a;
+  --vp-c-warning-soft: rgba(191, 120, 58, 0.16);
+  --vp-c-danger-1: #d7898c;
+  --vp-c-danger-2: #d7898c;
+  --vp-c-danger-3: #b7282e;
+  --vp-c-danger-soft: rgba(183, 40, 46, 0.16);
+  --vp-button-brand-bg: #17184b;
+  --vp-button-brand-text: #ffffff;
+  --vp-button-brand-border: #60668f;
+  --vp-button-brand-hover-bg: #0e0f33;
+  --vp-button-brand-hover-text: #ffffff;
+  --vp-button-brand-hover-border: #60668f;
+  --vp-button-brand-active-bg: #0e0f33;
+  --vp-button-brand-active-text: #ffffff;
+  --vp-button-brand-active-border: #60668f;
+}

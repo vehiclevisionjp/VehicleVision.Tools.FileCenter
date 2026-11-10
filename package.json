@@ -1,0 +1,21 @@
+{
+  "name": "vehiclevision-internal-vfilecenter-docs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "docs:prepare": "node scripts/pages-prepare.mjs",
+    "docs:check": "node scripts/pages-check.mjs",
+    "docs:dev": "npm run docs:prepare && vitepress dev docs",
+    "docs:build": "npm run docs:check && npm run docs:prepare && vitepress build docs",
+    "docs:preview": "vitepress preview docs"
+  },
+  "devDependencies": {
+    "vitepress": "1.6.4"
+  },
+  "overrides": {
+    "vite": "^6.4.5",
+    "dompurify": "3.4.17"
+  }
+}

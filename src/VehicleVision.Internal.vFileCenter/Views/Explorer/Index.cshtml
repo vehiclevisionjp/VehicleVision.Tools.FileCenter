@@ -1,0 +1,37 @@
+@*
+Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+SPDX-License-Identifier: Apache-2.0
+*@
+@model DriveSiteListModel
+@{ Page.Title = "共有エクスプローラー"; }
+<div class="drive-shell">
+    <aside class="drive-sidebar" aria-label="エクスプローラーナビゲーション">
+        <button class="uk-button uk-button-primary drive-new-button" type="button" data-uk-toggle="target: #create-site"><span class="material-symbols-rounded app-icon" aria-hidden="true">add</span> 新しいサイト</button>
+        <a class="is-current" aria-current="page" asp-action="Index"><span class="material-symbols-rounded app-icon" aria-hidden="true">folder</span> サイト一覧</a>
+        <a href="/u/"><span class="material-symbols-rounded app-icon" aria-hidden="true">upload</span> ゲスト領域を作成</a>
+        <a asp-controller="Account" asp-action="Authenticator"><span class="material-symbols-rounded app-icon" aria-hidden="true">lock</span> 二要素認証</a>
+        @if (User.IsInRole(DriveAccess.Administrator)) { <a asp-controller="Administration" asp-action="Index"><span class="material-symbols-rounded app-icon" aria-hidden="true">group</span> ユーザー・グループ管理</a> }
+    </aside>
+    <section class="drive-content">
+        <div class="drive-heading vv-page-head"><div><p class="drive-eyebrow">VehicleVision vFileCenter</p><h1>共有エクスプローラー</h1></div><span class="uk-text-meta">@Model.Sites.Count サイト</span></div>
+        <partial name="_DriveNotice" />
+        @if (Model.Sites.Count == 0)
+        {
+            <div class="drive-empty vv-state"><span class="material-symbols-rounded app-icon app-icon-large" aria-hidden="true">folder</span><h2>サイトを作成して共有を始めましょう</h2><p>ファイルとフォルダをまとめて、ユーザーやグループと共有できます。</p></div>
+        }
+        else
+        {
+            <div class="drive-site-grid">@foreach (var site in Model.Sites) {
+                <a class="drive-site-card" asp-action="Site" asp-route-id="@site.Id"><span class="material-symbols-rounded app-icon app-icon-large" aria-hidden="true">folder</span><strong>@site.Name</strong><span class="uk-text-meta">@(site.OwnerId == User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ? "自分のサイト" : "共有されたサイト") · @(site.AllowFolderCreation ? "フォルダ作成可" : "フォルダ作成不可")</span></a>
+            }</div>
+        }
+    </section>
+</div>
+<div id="create-site" data-uk-modal><div class="uk-modal-dialog uk-modal-body">
+    <button class="uk-modal-close-default" type="button" data-uk-close aria-label="閉じる"></button><h2>新しいサイト</h2>
+    <form asp-action="CreateSite" method="post" data-submit-once>
+        <div class="uk-margin"><label class="uk-form-label" for="site-name">サイト名</label><input class="uk-input" id="site-name" name="name" maxlength="200" required /></div>
+        <div class="uk-margin"><label><input class="uk-checkbox" type="checkbox" name="allowFolderCreation" value="true" checked /> フォルダの作成を許可する</label></div>
+        <button class="uk-button uk-button-primary" type="submit" data-submit-button>作成する</button>
+    </form>
+</div></div>

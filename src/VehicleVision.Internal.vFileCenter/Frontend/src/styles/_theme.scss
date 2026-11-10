@@ -1,0 +1,7 @@
+// UIkit's Sass entry points currently require @import. Keep legacy imports here.
+// The pinned DesignReference explicit theme is loaded after this framework CSS.
+// Do not define a second application palette or font stack here.
+
+@import 'uikit/src/scss/variables-theme';
+@import 'uikit/src/scss/mixins-theme';
+@import 'uikit/src/scss/uikit-theme';

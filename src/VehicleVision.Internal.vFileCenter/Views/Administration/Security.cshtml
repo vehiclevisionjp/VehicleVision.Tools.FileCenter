@@ -1,0 +1,18 @@
+@*
+Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+SPDX-License-Identifier: Apache-2.0
+*@
+@model DriveAuthSettings
+@{ Page.Title = "認証設定"; }
+<div class="drive-heading vv-page-head"><h1>認証設定</h1><a class="uk-button uk-button-default" asp-action="Index">ユーザー管理</a></div><partial name="_DriveNotice" />
+<form asp-action="Security" method="post" class="uk-card uk-card-default app-card vv-card" data-submit-once>
+    <h2>二要素認証ポリシー</h2><label><input class="uk-checkbox" type="checkbox" name="requireTotp" value="true" checked="@Model.RequireTotp" /> 全ユーザーにTOTPを必須にする</label><p class="uk-text-meta">個別ユーザーの必須設定と併用できます。未登録のユーザーは登録画面へ案内されます。SAMLログインにもこのポリシーを適用します。</p>
+    <hr /><h2>SAML 2.0</h2><label><input class="uk-checkbox" type="checkbox" name="samlEnabled" value="true" checked="@Model.SamlEnabled" /> SAMLログインを有効にする</label>
+    <div class="uk-margin"><label asp-for="SamlEntityId" class="uk-form-label">SP Entity ID</label><input asp-for="SamlEntityId" class="uk-input" name="samlEntityId" /></div>
+    <div class="uk-margin"><label asp-for="SamlPublicBaseUrl" class="uk-form-label">FileCenterの公開ベースURL（HTTPS）</label><input asp-for="SamlPublicBaseUrl" class="uk-input" name="samlPublicBaseUrl" placeholder="https://files.example.com" /></div>
+    <div class="uk-margin"><label asp-for="SamlIdpIssuer" class="uk-form-label">IdP Issuer / Entity ID</label><input asp-for="SamlIdpIssuer" class="uk-input" name="samlIdpIssuer" /></div>
+    <div class="uk-margin"><label asp-for="SamlSsoUrl" class="uk-form-label">IdP SSO URL（HTTPS）</label><input asp-for="SamlSsoUrl" class="uk-input" name="samlSsoUrl" /></div>
+    <div class="uk-margin"><label asp-for="SamlCertificatePem" class="uk-form-label">IdP署名検証用の公開証明書（PEM）</label><textarea asp-for="SamlCertificatePem" class="uk-textarea copy-text" name="samlCertificatePem"></textarea></div>
+    <p class="uk-text-meta">ACSは公開ベースURLの /Saml/Acs、メタデータは /Saml/Metadata です。ユーザー管理でIdPのNameIDを事前に紐付けます。</p>
+    <button class="uk-button uk-button-primary" type="submit" data-submit-button>認証設定を保存</button>
+</form>

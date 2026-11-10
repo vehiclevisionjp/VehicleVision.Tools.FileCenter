@@ -1,0 +1,25 @@
+{
+  "product": "Internal.vFileCenter",
+  "repository": "vehiclevisionjp/VehicleVision.DesignReference",
+  "commit": "9ad346286f11151d0114560e95d2a2c365c41a31",
+  "files": [
+    {
+      "source": "assets/icons/products/Internal.vFileCenter/favicon.ico",
+      "target": "favicon.ico",
+      "sha256": "e0685d35fc0cf400060a5ded439319e3032eed1205db7428881b480a187fdf13",
+      "text": false
+    },
+    {
+      "source": "assets/icons/products/Internal.vFileCenter/favicon.svg",
+      "target": "images/vfilecenter/favicon.svg",
+      "sha256": "df8f7d05cee287236d63646f303e14360dd871717cf1ff240fe6e3d41017fceb",
+      "text": true
+    },
+    {
+      "source": "assets/icons/products/Internal.vFileCenter/biikurun-icon-180.png",
+      "target": "images/vfilecenter/icon-180.png",
+      "sha256": "f2504c1640747d7ccfb10de65707b74ccb6fdbab42b083102cfb84f305e7b996",
+      "text": false
+    }
+  ]
+}

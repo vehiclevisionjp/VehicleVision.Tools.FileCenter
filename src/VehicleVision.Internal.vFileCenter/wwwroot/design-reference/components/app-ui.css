@@ -1,0 +1,142 @@
+/* VehicleVision DesignReference: Web UI(アプリ・管理画面)の部品。トークン(var(--…))だけで書く。色コードは書かない。
+   先に css/colors-explicit.css(または colors.css)と css/app-base.css を読み込む。ライト・ダークは data-theme で切り替わる。
+   クラス名は vv- 付き(Bootstrap などと衝突しない)。使い方・見本・チェックリストは、サイトの「Web UI(アプリ・管理画面)」。 */
+
+/* ---------- ボタン ---------- */
+.vv-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-h); padding: 0 var(--space-4); font: inherit; font-family: var(--font-heading); font-size: var(--fs-sm); font-weight: 700; line-height: 1.2; border: 1px solid transparent; border-radius: var(--radius-md); cursor: pointer; text-decoration: none; white-space: nowrap; transition: background-color .15s, border-color .15s, filter .15s; }
+.vv-btn-primary { background: var(--color-primary); color: var(--color-on-fill); border-color: var(--color-primary-edge); }   /* 主要: 1 画面に 1 つが目安 */
+.vv-btn-primary:hover { background: var(--color-primary-hover); }
+.vv-btn-secondary { background: var(--color-surface); color: var(--color-primary-text); border-color: var(--color-primary-text); }   /* 副次 */
+.vv-btn-secondary:hover { background: var(--color-primary-subtle); }
+.vv-btn-accent { background: var(--color-accent); color: var(--color-on-accent); border-color: var(--color-accent); }   /* 強調(蜜柑): 最も押してほしい操作だけ */
+.vv-btn-accent:hover { filter: brightness(.95); }
+.vv-btn-danger { background: var(--color-danger); color: var(--color-on-fill); border-color: var(--color-danger); }   /* 危険(削除など) */
+.vv-btn-danger:hover { filter: brightness(.9); }
+.vv-btn-sm { min-height: 32px; padding: 0 var(--space-3); font-size: var(--fs-xs); }
+.vv-btn:disabled, .vv-btn[aria-disabled="true"] { background: var(--color-bg); color: var(--color-text-muted); border-color: var(--color-border); cursor: not-allowed; filter: none; }   /* 無効: 色を落とし、枠だけにする(透過にしない) */
+.vv-icon-btn { display: inline-grid; place-items: center; width: var(--control-h); height: var(--control-h); padding: 0; font: inherit; font-size: var(--fs-md); line-height: 1; color: var(--color-text); background: transparent; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); cursor: pointer; }   /* アイコンだけのボタン: 名前は .visually-hidden か aria-label で必ず付ける */
+.vv-icon-btn:hover { background: var(--color-primary-subtle); }
+.vv-icon-btn > [class^="material-symbols-"] { font-size: 20px; }   /* アイコンフォント(app-icons.css)を使うとき。色は文字色(currentColor)を引き継ぐ */
+
+/* ---------- フォーム ---------- */
+.vv-field { display: grid; gap: var(--space-1); margin: 0 0 var(--space-4); }
+.vv-label { font-size: var(--fs-sm); font-weight: 700; color: var(--color-text); }
+.vv-required { margin-left: var(--space-2); font-size: var(--fs-xs); font-weight: 700; color: var(--color-danger-text); }   /* 「必須」と文字で書く(色や * だけにしない) */
+.vv-help { margin: 0; font-size: var(--fs-xs); color: var(--color-text-muted); }
+.vv-error { display: flex; gap: var(--space-2); margin: 0; font-size: var(--fs-sm); color: var(--color-danger-text); }   /* 記号 + 文言。色だけで伝えない */
+.vv-error::before { content: "×"; flex: none; width: 1.3em; height: 1.3em; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-xs); font-weight: 700; line-height: 1; color: var(--color-surface); background: var(--color-danger-text); }
+.vv-input, .vv-select, .vv-textarea { width: 100%; min-height: var(--control-h); padding: var(--space-2) var(--space-3); font: inherit; font-size: var(--fs-sm); color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); }
+.vv-textarea { min-height: 96px; resize: vertical; }
+.vv-input::placeholder, .vv-textarea::placeholder { color: var(--color-text-muted); opacity: 1; }
+.vv-input:hover, .vv-select:hover, .vv-textarea:hover { border-color: var(--color-text-muted); }
+.vv-input:focus-visible, .vv-select:focus-visible, .vv-textarea:focus-visible { border-color: var(--color-primary-text); }
+.vv-input[aria-invalid="true"], .vv-select[aria-invalid="true"], .vv-textarea[aria-invalid="true"] { border-color: var(--color-danger-text); box-shadow: 0 0 0 1px var(--color-danger-text); }
+.vv-input:disabled, .vv-select:disabled, .vv-textarea:disabled { background: var(--color-bg); color: var(--color-text-muted); border-color: var(--color-border); cursor: not-allowed; }
+.vv-check { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--fs-sm); cursor: pointer; }
+.vv-check input { appearance: none; flex: none; position: relative; width: 20px; height: 20px; margin: 2px 0 0; background: var(--color-surface); border: 2px solid var(--color-border-strong); border-radius: var(--radius-sm); cursor: pointer; }
+.vv-check input[type="radio"] { border-radius: 50%; }
+.vv-check input:checked { background: var(--color-primary-text); border-color: var(--color-primary-text); }
+.vv-check input[type="checkbox"]:checked::after { content: ""; position: absolute; left: 5px; top: 1px; width: 5px; height: 10px; border: solid var(--color-surface); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.vv-check input[type="radio"]:checked { box-shadow: inset 0 0 0 3px var(--color-surface); }
+.vv-check input:disabled { border-color: var(--color-border); cursor: not-allowed; }
+.vv-check input:disabled + span { color: var(--color-text-muted); }
+.vv-fieldset { margin: 0 0 var(--space-4); padding: 0; border: 0; display: grid; gap: var(--space-2); }
+.vv-fieldset legend { padding: 0; margin-bottom: var(--space-1); font-size: var(--fs-sm); font-weight: 700; }
+
+/* ---------- 表 ---------- */
+.vv-table-wrap { overflow-x: auto; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.vv-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); color: var(--color-text); }
+.vv-table caption { padding: var(--space-3); text-align: left; font-weight: 700; }
+.vv-table th { padding: var(--space-3); text-align: left; font-family: var(--font-heading); font-weight: 700; }
+.vv-table thead th { white-space: nowrap; background: var(--color-primary); color: var(--color-on-fill); border-bottom: 1px solid var(--color-primary-edge); }   /* 列見出しだけを鉄紺・白文字にする */
+.vv-table tbody th { color: var(--color-text); background: inherit; border-bottom: 1px solid var(--color-border); }   /* scope=rowは本文の面。hover/選択行の背景も保持 */
+.vv-table td { padding: var(--space-3); border-bottom: 1px solid var(--color-border); }
+.vv-table tbody tr:last-child td, .vv-table tbody tr:last-child th { border-bottom: 0; }
+.vv-table tbody tr:hover { background: var(--color-bg); }
+.vv-table tbody tr[aria-selected="true"] { background: var(--color-primary-subtle); }
+.vv-table tbody tr[aria-selected="true"] > :first-child { box-shadow: inset 4px 0 0 var(--color-primary-text); }   /* td/thのどちらでも、色の違いに加えて左の帯で示す */
+.vv-table .vv-num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.vv-empty { padding: var(--space-8) var(--space-4); text-align: center; color: var(--color-text-muted); }
+.vv-empty b { display: block; margin-bottom: var(--space-1); font-size: var(--fs-md); color: var(--color-text); }
+
+/* ---------- ダイアログ(<dialog> + showModal() を使う。背面は inert になり、フォーカスは中に閉じ込められ、Esc で閉じる) ---------- */
+.vv-dialog { width: min(32rem, calc(100vw - var(--space-8))); padding: 0; color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
+.vv-dialog::backdrop { background: var(--overlay-bg); }
+.vv-dialog-head { padding: var(--space-4) var(--space-6); border-bottom: 1px solid var(--color-border); }
+.vv-dialog-head h2 { margin: 0; font-size: var(--fs-lg); }
+.vv-dialog-body { padding: var(--space-4) var(--space-6); }
+.vv-dialog-body > :last-child { margin-bottom: 0; }
+.vv-dialog-foot { display: flex; justify-content: flex-end; gap: var(--space-3); padding: var(--space-4) var(--space-6); border-top: 1px solid var(--color-border); }
+.vv-dialog-danger { border-top: 6px solid var(--color-danger-text); }   /* 危険な操作は上の帯 + 見出しの記号でも示す */
+.vv-dialog-danger .vv-dialog-head h2 { color: var(--color-danger-text); }
+.vv-dialog-danger .vv-dialog-head h2::before { content: "!"; display: inline-grid; place-items: center; width: 1.2em; height: 1.2em; margin-right: .4em; font-size: .8em; line-height: 1; vertical-align: .08em; color: var(--color-surface); background: var(--color-danger-text); border-radius: 50%; }
+
+/* ---------- ナビ ---------- */
+.vv-header { display: flex; align-items: center; gap: var(--space-4); min-height: 56px; padding: 0 var(--space-4); color: var(--color-on-fill); background: var(--color-primary); border-bottom: 1px solid var(--color-primary-edge); }   /* ヘッダーは鉄紺(ライト・ダークとも。theme-color もこの色) */
+.vv-header a, .vv-header .vv-icon-btn { color: var(--color-on-fill); }
+.vv-header .vv-icon-btn { border-color: var(--color-primary-edge); }
+.vv-header .vv-icon-btn:hover { background: var(--color-primary-hover); }
+.vv-header :focus-visible { outline-color: var(--color-on-fill); }   /* 鉄紺の上は白いリング */
+.vv-brand { font-family: var(--font-heading); font-weight: 700; text-decoration: none; }
+.vv-spacer { flex: 1; }
+.vv-shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: calc(100vh - 56px); }
+.vv-sidebar { padding: var(--space-4) var(--space-3); background: var(--color-surface); border-right: 1px solid var(--color-border); }
+.vv-nav { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.vv-nav a { display: block; padding: var(--space-2) var(--space-3); font-size: var(--fs-sm); color: var(--color-text); text-decoration: none; border-radius: var(--radius-sm); }
+.vv-nav a:hover { background: var(--color-bg); }
+.vv-nav a[aria-current="page"] { font-weight: 700; color: var(--color-primary-text); background: var(--color-primary-subtle); box-shadow: inset 4px 0 0 var(--color-primary-text); }
+.vv-main { min-width: 0; padding: var(--space-6); }
+.vv-tabs { display: flex; gap: var(--space-1); margin: 0 0 var(--space-4); border-bottom: 1px solid var(--color-border); }
+.vv-tab { padding: var(--space-2) var(--space-4); font: inherit; font-size: var(--fs-sm); color: var(--color-text-muted); background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; cursor: pointer; }
+.vv-tab:hover { color: var(--color-text); }
+.vv-tab[aria-selected="true"] { font-weight: 700; color: var(--color-primary-text); border-bottom-color: var(--color-primary-text); }
+.vv-breadcrumb ol { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-3); padding: 0; list-style: none; font-size: var(--fs-sm); color: var(--color-text-muted); }
+.vv-breadcrumb li + li::before { content: "/"; margin-right: var(--space-2); }
+.vv-breadcrumb [aria-current="page"] { color: var(--color-text); font-weight: 700; }
+.vv-pagination { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.vv-pagination a, .vv-pagination span { display: grid; place-items: center; min-width: var(--control-h); min-height: var(--control-h); padding: 0 var(--space-2); font-size: var(--fs-sm); color: var(--color-primary-text); text-decoration: none; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); }
+.vv-pagination a:hover:not([aria-current]) { background: var(--color-primary-subtle); }
+.vv-pagination [aria-current="page"] { font-weight: 700; color: var(--color-on-fill); background: var(--color-primary); border-color: var(--color-primary-edge); }
+.vv-pagination [aria-disabled="true"] { color: var(--color-text-muted); background: var(--color-bg); border-color: var(--color-border); }
+@media (max-width: 800px) { .vv-shell { grid-template-columns: 1fr; } .vv-sidebar { border-right: 0; border-bottom: 1px solid var(--color-border); } }
+
+/* ---------- アラート・バナー・トースト ---------- */
+.vv-alert { --vv-c: var(--color-primary-text); --vv-bg: var(--color-primary-subtle); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-3); align-items: start; padding: var(--space-3) var(--space-4); color: var(--color-text); background: var(--vv-bg); border: 1px solid var(--vv-c); border-left-width: 6px; border-radius: var(--radius-md); }
+.vv-alert-success { --vv-c: var(--color-success-text); --vv-bg: var(--color-success-subtle); }
+.vv-alert-warning { --vv-c: var(--color-warning-text); --vv-bg: var(--color-warning-subtle); }
+.vv-alert-danger { --vv-c: var(--color-danger-text); --vv-bg: var(--color-danger-subtle); }
+.vv-alert::before { content: "i"; width: 1.5em; height: 1.5em; margin-top: 1px; display: grid; place-items: center; font-size: var(--fs-sm); font-weight: 700; line-height: 1; color: var(--color-surface); background: var(--vv-c); border-radius: 50%; }   /* 記号で種類を示す(色だけにしない) */
+.vv-alert-success::before { content: "✓"; }
+.vv-alert-warning::before { content: "!"; }
+.vv-alert-danger::before { content: "×"; }
+.vv-alert-title { display: block; font-weight: 700; color: var(--vv-c); }   /* 「成功」「警告」「エラー」「情報」を文字でも書く */
+.vv-alert p { margin: 0; font-size: var(--fs-sm); }
+.vv-alert .vv-icon-btn { width: 32px; height: 32px; border-color: transparent; }
+.vv-banner { border-radius: 0; border-width: 0 0 1px; border-left-width: 6px; border-left-style: solid; }   /* 画面の上端に全幅で出すとき */
+.vv-toast-region { position: fixed; right: var(--space-4); bottom: var(--space-4); z-index: 50; display: grid; gap: var(--space-2); width: min(24rem, calc(100vw - var(--space-8))); }
+.vv-toast { box-shadow: var(--shadow-md); animation: vv-toast-in .2s ease-out; }
+@keyframes vv-toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* ---------- バッジ ---------- */
+.vv-badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); font-size: var(--fs-xs); font-weight: 700; line-height: 1.7; white-space: nowrap; color: var(--color-on-fill); border: 1px solid transparent; border-radius: 999px; }   /* 記号 + 文言を入れる(例: ✓ 完了) */
+.vv-badge-info { background: var(--color-primary); border-color: var(--color-primary-edge); }
+.vv-badge-success { background: var(--color-success); }
+.vv-badge-warning { background: var(--color-warning); color: var(--color-on-warning); }
+.vv-badge-danger { background: var(--color-danger); }
+.vv-badge-neutral { color: var(--color-text); background: var(--color-bg); border-color: var(--color-border-strong); }
+
+/* ---------- その他 ---------- */
+.vv-card { padding: var(--space-6); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
+.vv-spinner { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -.2em; border: 3px solid var(--color-border-strong); border-top-color: var(--color-primary-text); border-radius: 50%; animation: vv-spin .8s linear infinite; }   /* 動きを減らす設定では止まる。隣に「読み込み中…」と文字を添える */
+@keyframes vv-spin { to { transform: rotate(360deg); } }
+@media (forced-colors: active) {   /* Windows のハイコントラスト: 枠で形を保つ */
+  .vv-btn, .vv-input, .vv-select, .vv-textarea, .vv-alert, .vv-badge { border-color: CanvasText; }
+}
+
+/* ---------- 切り替え(3 択のボタン。表示テーマなど。選択中は aria-pressed="true") ---------- */
+.vv-segmented { display: inline-flex; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); overflow: hidden; }
+.vv-segmented button { min-height: 36px; padding: 0 var(--space-3); font: inherit; font-size: var(--fs-sm); color: var(--color-text); background: var(--color-surface); border: 0; border-right: 1px solid var(--color-border-strong); cursor: pointer; }
+.vv-segmented button:last-child { border-right: 0; }
+.vv-segmented button:hover { background: var(--color-primary-subtle); }
+.vv-segmented button[aria-pressed="true"] { font-weight: 700; color: var(--color-on-fill); background: var(--color-primary); box-shadow: inset 0 0 0 1px var(--color-primary-edge); }
+.vv-segmented button:focus-visible { outline-offset: -3px; }

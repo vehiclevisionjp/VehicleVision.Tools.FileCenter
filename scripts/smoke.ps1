@@ -1,23 +1,25 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Debug',
     [int]$Port = 0,
     [switch]$Serve,
     [switch]$ManagedHost,
     [string]$PublishPath,
-    [switch]$BlobStorage
+    [switch]$BlobStorage,
+    [switch]$ListenOnAllInterfaces,
+    [string]$SyntheticSiteCidrs = '127.0.0.1/32,::1/128'
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$project = Join-Path $repoRoot 'src/VehicleVision.Internal.FileCenter'
+$project = Join-Path $repoRoot 'src/VehicleVision.Internal.vFileCenter'
 $testRoot = Join-Path $repoRoot ('TestResults/smoke-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $testRoot -Force | Out-Null
 if ($PublishPath) {
     $resolvedPublish = (Resolve-Path -LiteralPath $PublishPath).Path
-    if (-not (Test-Path (Join-Path $resolvedPublish 'VehicleVision.Internal.FileCenter.dll'))) { throw 'Published application is missing.' }
+    if (-not (Test-Path (Join-Path $resolvedPublish 'VehicleVision.Internal.vFileCenter.dll'))) { throw 'Published application is missing.' }
     Copy-Item -Path (Join-Path $resolvedPublish '*') -Destination $testRoot -Recurse -Force
 } else {
-    if (-not (Test-Path (Join-Path $project "bin/$Configuration/net10.0/VehicleVision.Internal.FileCenter.dll"))) { throw 'Build the application before running smoke.ps1.' }
+    if (-not (Test-Path (Join-Path $project "bin/$Configuration/net10.0/VehicleVision.Internal.vFileCenter.dll"))) { throw 'Build the application before running smoke.ps1.' }
     Copy-Item -Path (Join-Path $project "bin/$Configuration/net10.0/*") -Destination $testRoot -Recurse -Force
     Copy-Item -LiteralPath (Join-Path $project 'wwwroot') -Destination (Join-Path $testRoot 'wwwroot') -Recurse -Force
 }
@@ -30,17 +32,20 @@ if ($Port -eq 0) {
     $listener.Stop()
 }
 $baseUrl = "http://localhost:$Port"
+if ($ListenOnAllInterfaces -and -not $ManagedHost) { throw 'The container listen option requires ManagedHost.' }
 $configRoot = Join-Path $runtimeRoot 'Local/App_VehicleVision.Internal.FileCenter/Config'
 New-Item -ItemType Directory -Path (Join-Path $configRoot 'AppSettings'), (Join-Path $configRoot 'FileCenter') -Force | Out-Null
 @{ Root = @{ HttpPorts = "$Port"; HttpsPorts = ''; LocalHostOnly = $true; IsDevelopmentMode = $true } } | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $configRoot 'AppSettings/WebServer.json') -Encoding UTF8
-@{ PIN = ''; WebSiteTitle = 'VehicleVision FileCenter'; SmtpHostname = ''; ShowRecipientNameTextBox = $true } | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $configRoot 'FileCenter/Settings.json') -Encoding UTF8
+@{ PIN = ''; WebSiteTitle = 'VehicleVision vFileCenter'; SmtpHostname = ''; ShowRecipientNameTextBox = $true } | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $configRoot 'FileCenter/Settings.json') -Encoding UTF8
 
 $start = [Diagnostics.ProcessStartInfo]::new()
 $localDotnet = Join-Path $repoRoot '.dotnet/dotnet.exe'
 $start.FileName = if (Test-Path $localDotnet) { $localDotnet } else { (Get-Command dotnet).Source }
-$start.Arguments = 'exec "' + (Join-Path $testRoot 'VehicleVision.Internal.FileCenter.dll') + '" /notelnet Daemon Test'
-if ($ManagedHost) { $start.Arguments = 'exec "' + (Join-Path $testRoot 'VehicleVision.Internal.FileCenter.dll') + '" --web --urls ' + $baseUrl }
+$start.Arguments = 'exec "' + (Join-Path $testRoot 'VehicleVision.Internal.vFileCenter.dll') + '" /notelnet Daemon Test'
+if ($ManagedHost) { $start.Arguments = 'exec "' + (Join-Path $testRoot 'VehicleVision.Internal.vFileCenter.dll') + '" --web --urls ' + $(if ($ListenOnAllInterfaces) { "http://0.0.0.0:$Port" } else { $baseUrl }) }
 $start.EnvironmentVariables['FILECENTER_DATA_ROOT'] = $runtimeRoot
+$start.EnvironmentVariables['FILECENTER_LOCAL_PASSWORD_ALLOWED_CIDRS'] = $SyntheticSiteCidrs
+$start.EnvironmentVariables['FILECENTER_TRUSTED_PROXY_IPS'] = ''
 $start.EnvironmentVariables['CORES_LOCAL_DIRECTORY'] = Join-Path $runtimeRoot 'Local'
 $start.EnvironmentVariables['FILECENTER_DATABASE_PROVIDER'] = 'SQLite'
 $start.EnvironmentVariables['FILECENTER_DATABASE_CONNECTION_STRING'] = 'Data Source=' + (Join-Path $runtimeRoot 'Local/App_VehicleVision.Internal.FileCenter/Drive.db') + ';Pooling=False'
@@ -105,10 +110,16 @@ try {
         Assert-True ((Get-Html '/healthz').Contains('"ready"')) 'Managed host exposes readiness without stdin control'
         Assert-True (-not (Test-Path (Join-Path $testRoot 'Local'))) 'Managed host writes outside the deployed application directory'
     }
-    Assert-True (Test-Path (Join-Path $runtimeRoot 'Local/App_VehicleVision.Internal.FileCenter/Config/AppSettings/WebServer.json')) 'New application identity is used'
+    Assert-True (Test-Path (Join-Path $runtimeRoot 'Local/App_VehicleVision.Internal.FileCenter/Config/AppSettings/WebServer.json')) 'Existing runtime application identity is preserved'
     Assert-True (-not (Test-Path (Join-Path $testRoot 'Local/App_IPA.DN.FileCenter'))) 'Legacy identity is not created'
     Assert-True ($homeHtml.Contains('data-upload-input') -and $homeHtml.Contains('data-upload-row hidden="hidden"')) 'Razor upload rows and hidden state rendered'
     Assert-True ($homeHtml.Contains('/dist/css/site.css?v=') -and $homeHtml.Contains('/dist/js/site.js?v=')) 'Versioned local assets referenced'
+    Assert-True ($homeHtml.Contains('vv-header vv-app-header') -and $homeHtml.Contains('vv-brand-icon') -and $homeHtml.Contains('width="32"')) 'Published layout uses the common product header'
+    $header = [regex]::Match($homeHtml, '<header[\s\S]*?</header>').Value
+    Assert-True ($header.Contains('data-theme-set="light"') -and $header.Contains('data-theme-set="dark"') -and $header.Contains('data-theme-set="auto"')) 'Theme controls are available in the common header'
+    foreach ($asset in @('/design-reference/css/colors-explicit.css', '/design-reference/css/app-base.css', '/design-reference/css/app-fonts.css', '/design-reference/css/app-icons.css', '/design-reference/tokens/export/uikit-theme-explicit.css', '/design-reference/components/app-ui.css', '/design-reference/components/app-layout.css', '/design-reference/components/app-theme-init.js', '/images/vfilecenter/favicon.svg')) {
+        Assert-True ((Get-Html $asset).Length -gt 0) "Published shared asset $asset is available"
+    }
     Assert-True ($homeHtml -notmatch '<script[^>]+src="https?://|jquery|onchange=|onclick=') 'No CDN scripts, jQuery or inline handlers'
     foreach ($route in @('/u/', '/delete/', '/AppSettings/')) {
         $html = Get-Html $route
