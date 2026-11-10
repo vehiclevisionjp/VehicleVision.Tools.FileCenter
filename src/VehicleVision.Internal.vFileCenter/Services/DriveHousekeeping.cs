@@ -12,7 +12,7 @@ using VehicleVision.Internal.vFileCenter.Data;
 
 namespace VehicleVision.Internal.vFileCenter.Services;
 
-public sealed class DriveHousekeeping(IDbContextFactory<DriveDbContext> factory, ILogger<DriveHousekeeping> logger) : BackgroundService
+public sealed class DriveHousekeeping(IDbContextFactory<DriveDbContext> factory, ILogger<DriveHousekeeping> logger, DrivePasskeySettings passkeys) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -28,6 +28,7 @@ public sealed class DriveHousekeeping(IDbContextFactory<DriveDbContext> factory,
                     await db.ImportJobs.Where(x => x.ExpiresUtc <= now || x.AppliedUtc != null).ExecuteDeleteAsync(stoppingToken);
                     await db.SamlRequests.Where(x => x.ExpiresUtc <= now).ExecuteDeleteAsync(stoppingToken);
                     await db.SamlReplays.Where(x => x.ExpiresUtc <= now).ExecuteDeleteAsync(stoppingToken);
+                    if (passkeys.Enabled) await db.PasskeyCeremonies.Where(x => x.ExpiresUtc <= now).ExecuteDeleteAsync(stoppingToken);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException) { logger.LogWarning("Expired authentication data cleanup failed ({ErrorType}).", ex.GetType().Name); }
             }
@@ -35,3 +36,4 @@ public sealed class DriveHousekeeping(IDbContextFactory<DriveDbContext> factory,
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
     }
 }
+

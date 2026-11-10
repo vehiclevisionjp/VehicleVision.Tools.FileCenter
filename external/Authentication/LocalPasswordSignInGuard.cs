@@ -14,7 +14,7 @@ public sealed class LocalPasswordSignInGuard(LocalPasswordAccessPolicy policy)
 
     public bool AllowsSession(ClaimsPrincipal principal, IPAddress? remoteIpAddress) =>
         principal.Identities.Any(identity => identity.IsAuthenticated) &&
-        (AuthenticationMethod.Get(principal) == AuthenticationMethod.Saml || AllowsAddress(remoteIpAddress));
+        (AuthenticationMethod.Get(principal) is AuthenticationMethod.Saml or AuthenticationMethod.Passkey || AllowsAddress(remoteIpAddress));
 
     /// <summary>Call after trusted forwarding resolution, before any credential verification.</summary>
     public bool Enforce(HttpContext context)

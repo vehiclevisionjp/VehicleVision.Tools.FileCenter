@@ -57,6 +57,7 @@ SPDX-License-Identifier: Apache-2.0
                     {
                         <button class="uk-button uk-button-text" type="button" aria-label="アカウントメニュー">@User.Identity?.Name <span class="material-symbols-rounded app-icon" aria-hidden="true">expand_more</span></button>
                         <div class="app-account-menu" data-uk-dropdown="mode: click; pos: bottom-right">
+                            @if (Context.RequestServices.GetRequiredService<DrivePasskeySettings>().Enabled) { <a asp-controller="Passkey" asp-action="Index">パスキー</a> }
                             <a asp-controller="Account" asp-action="Authenticator">二要素認証</a><a asp-controller="Account" asp-action="Password">パスワード変更</a>
                             @if (admin) { <a asp-controller="Administration" asp-action="Index">ユーザー・グループ管理</a><a asp-controller="Administration" asp-action="Security">認証設定</a><a id="config_button" asp-controller="AppSettings" asp-action="Index">システム設定</a> }
                             <form asp-controller="Account" asp-action="Logout" method="post"><button class="uk-button uk-button-text" id="logout_button" type="submit">ログアウト</button></form>
@@ -74,3 +75,4 @@ SPDX-License-Identifier: Apache-2.0
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
+

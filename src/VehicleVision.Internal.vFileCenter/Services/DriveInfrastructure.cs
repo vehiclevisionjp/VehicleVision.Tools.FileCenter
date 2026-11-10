@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.DependencyInjection;
+using VehicleVision.Internal.vFileCenter.Data;
 
 namespace VehicleVision.Internal.vFileCenter.Services;
 
@@ -91,7 +92,7 @@ public sealed record DriveInfrastructureSettings
     }
 }
 
-public sealed class DriveTicketStore(IDistributedCache cache, IDataProtectionProvider protection) : ITicketStore
+public sealed class DriveTicketStore(IDistributedCache cache, IDataProtectionProvider protection, IDbContextFactory<DriveDbContext>? factory = null, DrivePasskeySettings? passkeys = null) : ITicketStore
 {
     private IDataProtector Protector => protection.CreateProtector("DriveAuthenticationTicket.v1");
     private const string Prefix = "AuthenticationTicket:";
@@ -101,12 +102,60 @@ public sealed class DriveTicketStore(IDistributedCache cache, IDataProtectionPro
         await RenewAsync(key, ticket);
         return key;
     }
-    public Task RenewAsync(string key, AuthenticationTicket ticket)
-        => cache.SetAsync(Prefix + key, Protector.Protect(TicketSerializer.Default.Serialize(ticket)), new DistributedCacheEntryOptions { AbsoluteExpiration = ticket.Properties.ExpiresUtc ?? DateTimeOffset.UtcNow.AddHours(8) });
+    // The cache is not authoritative for revocation. A delayed sliding renewal may race logout,
+    // including on another instance. Permanent DB tombstones make those bytes unusable.
+    // Once installed, the journal remains authoritative even when the passkey UI is disabled.
+    // Legacy databases without the additive table retain their old cache path until reviewed migration.
+    private int journalPresent;
+    private async Task<bool> JournalActive()
+    {
+        if (passkeys?.Enabled == true || System.Threading.Volatile.Read(ref journalPresent) == 1) return true;
+        // Cache presence only. Absence/outages must not become a permanent legacy fallback
+        // when another instance installs the reviewed additive schema.
+        if (!await DetectJournal(factory, passkeys)) return false;
+        System.Threading.Volatile.Write(ref journalPresent, 1);
+        return true;
+    }
+    private static async Task<bool> DetectJournal(IDbContextFactory<DriveDbContext>? factory, DrivePasskeySettings? passkeys)
+    {
+        if (passkeys?.Enabled == true) return true;
+        if (factory is null) return false;
+        await using var db = await factory.CreateDbContextAsync();
+        var connection = db.Database.GetDbConnection(); await connection.OpenAsync();
+        try
+        {
+            await using var command = connection.CreateCommand();
+            if (db.Database.IsSqlite())
+            {
+                command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='TicketRevocations' COLLATE NOCASE";
+                return Convert.ToInt32(await command.ExecuteScalarAsync()) == 1;
+            }
+            if (!db.Database.IsSqlServer()) throw new InvalidOperationException("Unsupported authentication journal provider.");
+            // Metadata visibility can make OBJECT_ID return NULL on denied access. Probe directly:
+            // only a genuine invalid-object error is legacy; permission/outage errors propagate.
+            command.CommandText = "SELECT TOP(0) Id, RevokedUtc FROM TicketRevocations";
+            try { await using var reader = await command.ExecuteReaderAsync(); return true; }
+            catch (Microsoft.Data.SqlClient.SqlException error) when (error.Number == 208) { return false; }
+        }
+        finally { await connection.CloseAsync(); }
+    }
+    private async Task<bool> Revoked(string key)
+    {
+        if (!await JournalActive()) return false;
+        await using var db = await (factory ?? throw new InvalidOperationException("Passkey session journal requires the database factory.")).CreateDbContextAsync();
+        var id = DrivePasskeyCeremonies.Hash(Prefix + key);
+        return await db.TicketRevocations.AsNoTracking().AnyAsync(x => x.Id == id);
+    }
+    public async Task RenewAsync(string key, AuthenticationTicket ticket)
+    {
+        if (await Revoked(key)) { await cache.RemoveAsync(Prefix + key); return; }
+        await cache.SetAsync(Prefix + key, Protector.Protect(TicketSerializer.Default.Serialize(ticket)), new DistributedCacheEntryOptions { AbsoluteExpiration = ticket.Properties.ExpiresUtc ?? DateTimeOffset.UtcNow.AddHours(8) });
+        if (await Revoked(key)) await cache.RemoveAsync(Prefix + key);
+    }
     public async Task<AuthenticationTicket?> RetrieveAsync(string key)
     {
         var bytes = await cache.GetAsync(Prefix + key);
-        if (bytes == null) return null;
+        if (bytes == null || await Revoked(key)) return null;
         try
         {
             var ticket = TicketSerializer.Default.Deserialize(Protector.Unprotect(bytes));
@@ -115,5 +164,17 @@ public sealed class DriveTicketStore(IDistributedCache cache, IDataProtectionPro
         }
         catch (System.Security.Cryptography.CryptographicException) { await RemoveAsync(key); return null; }
     }
-    public Task RemoveAsync(string key) => cache.RemoveAsync(Prefix + key);
+    public async Task RemoveAsync(string key)
+    {
+        if (await JournalActive())
+        {
+            await using var db = await (factory ?? throw new InvalidOperationException("Passkey session journal requires the database factory.")).CreateDbContextAsync();
+            var id = DrivePasskeyCeremonies.Hash(Prefix + key);
+            db.TicketRevocations.Add(new DriveTicketRevocation { Id = id, RevokedUtc = DateTime.UtcNow });
+            try { await db.SaveChangesAsync(); }
+            catch (DbUpdateException) { if (!await db.TicketRevocations.AsNoTracking().AnyAsync(x => x.Id == id)) throw; }
+        }
+        // Commit the tombstone BEFORE removing the payload. A later Renew cannot restore authorization.
+        await cache.RemoveAsync(Prefix + key);
+    }
 }

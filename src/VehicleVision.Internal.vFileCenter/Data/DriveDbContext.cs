@@ -99,6 +99,9 @@ public sealed class DriveImportJob
 public sealed class DriveDbContext(DbContextOptions<DriveDbContext> options)
     : IdentityDbContext<DriveUser>(options), IDataProtectionKeyContext
 {
+    protected override Version SchemaVersion => IdentitySchemaVersions.Version3;
+    public DbSet<DriveTicketRevocation> TicketRevocations => Set<DriveTicketRevocation>();
+    public DbSet<DrivePasskeyCeremony> PasskeyCeremonies => Set<DrivePasskeyCeremony>();
     public DbSet<DriveSite> Sites => Set<DriveSite>();
     public DbSet<DriveNode> Nodes => Set<DriveNode>();
     public DbSet<DriveGroup> Groups => Set<DriveGroup>();
@@ -113,6 +116,28 @@ public sealed class DriveDbContext(DbContextOptions<DriveDbContext> options)
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<DriveTicketRevocation>(entity => { entity.HasKey(x => x.Id); entity.Property(x => x.Id).HasMaxLength(64); });
+        // Keep the existing v1 Identity column shapes. v3 adds passkeys, but must not
+        // narrow existing phone numbers or login/token key columns during adoption.
+        builder.Entity<DriveUser>().Property(x => x.PhoneNumber).Metadata.SetMaxLength(null);
+        builder.Entity<IdentityUserLogin<string>>().Property(x => x.LoginProvider).Metadata.SetMaxLength(null);
+        builder.Entity<IdentityUserLogin<string>>().Property(x => x.ProviderKey).Metadata.SetMaxLength(null);
+        builder.Entity<IdentityUserToken<string>>().Property(x => x.LoginProvider).Metadata.SetMaxLength(null);
+        builder.Entity<IdentityUserToken<string>>().Property(x => x.Name).Metadata.SetMaxLength(null);
+        // SQL Server's clustered key limit is smaller than a WebAuthn credential ID.
+        builder.Entity<IdentityUserPasskey<string>>(entity => { entity.ToTable("AspNetUserPasskeys"); entity.HasKey(x => x.CredentialId).IsClustered(false); entity.Property(x => x.CredentialId).HasMaxLength(1024); entity.OwnsOne(x => x.Data).ToJson(); entity.HasOne<DriveUser>().WithMany().HasForeignKey(x => x.UserId).IsRequired(); });
+        builder.Entity<DrivePasskeyCeremony>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.Purpose).HasMaxLength(32);
+            entity.Property(x => x.UserId).HasMaxLength(128);
+            entity.Property(x => x.SessionHash).HasMaxLength(64);
+            entity.Property(x => x.BrowserHash).HasMaxLength(64);
+            entity.Property(x => x.StampHash).HasMaxLength(64);
+            entity.Property(x => x.CredentialHash).HasMaxLength(64);
+            entity.HasIndex(x => x.ExpiresUtc);
+        });
         builder.Entity<DriveUser>().Property(x => x.Id).HasMaxLength(128);
         builder.Entity<DriveUser>().Property(x => x.SamlSubject).HasMaxLength(1024);
         builder.Entity<DriveConfiguration>().Property(x => x.Id).HasMaxLength(64);

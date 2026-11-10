@@ -11,7 +11,11 @@
     {
       "source": "src/VehicleVision.Internal.Authentication/LocalPasswordAccessPolicy.cs",
       "target": "src/Authentication/LocalPasswordAccessPolicy.cs",
-      "sha256": "c92ef9f59e6391ec9ce65fa90547087c182335bbfa2b2d1cb9455e9b1bb4cd7f"
+      "sha256": "c92ef9f59e6391ec9ce65fa90547087c182335bbfa2b2d1cb9455e9b1bb4cd7f",
+      "derived": {
+        "sha256": "4c420a437ffcbdaf95d6a6e9aa6707c8a7feb40022d26114904876faacdb5d63",
+        "reason": "vCommon passkey-method-v1: explicit server-issued passkey marker; original CIDR parser and legacy local/SAML semantics retained"
+      }
     },
     {
       "source": "src/VehicleVision.Internal.Authentication/VehicleVision.Internal.Authentication.csproj",

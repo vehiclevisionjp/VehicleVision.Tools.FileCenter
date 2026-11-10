@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repository": "vehiclevisionjp/VehicleVision.DesignReference",
-  "commit": "159858dcdb8089334e4ede295537ab5c441cd212",
+  "commit": "b877eb25d17262f52d7bbabba7f26a05c7200602",
   "designReferenceVersion": "2.6",
   "framework": {
     "name": "uikit",
@@ -48,12 +48,12 @@
     {
       "source": "components/app-login-tabs.css",
       "destination": "components/app-login-tabs.css",
-      "sha256": "118bc4c1d9f9de2f9b7567b70e1fa1f4d72ef8e5551a9053faeda12354a78421"
+      "sha256": "bea0d2976a5487f5fc293460019ead87e86061f57446158a30a96dd848fef624"
     },
     {
       "source": "components/app-login-tabs.js",
       "destination": "components/app-login-tabs.js",
-      "sha256": "5599ea5b08bd9d22b53f1651483fe7a296444d17628defa0bed14b30f117e2f5"
+      "sha256": "4ea38df34656f5ba0e780945e96e3893a262b025955648b1f4d2c95412675d8a"
     }
   ],
   "fontContract": {

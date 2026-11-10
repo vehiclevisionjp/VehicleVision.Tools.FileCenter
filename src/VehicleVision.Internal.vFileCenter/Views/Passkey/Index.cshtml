@@ -1,0 +1,59 @@
+@* Copyright (c) 2026 PMC Co., Ltd. IT Solution Div. SPDX-License-Identifier: Apache-2.0 *@
+@model DrivePasskeyManageModel
+@{ Page.Title = "パスキー"; }
+<div class="drive-auth-card uk-card uk-card-default app-card vv-card">
+    <h1>パスキーを管理</h1>
+    <p>このアカウントに登録したパスキーだけを管理できます。端末の本人確認と、設定済みの場合は二要素認証を行います。</p>
+    <p class="uk-text-meta">追加・名前変更・削除後は全セッションを失効し、この端末もログアウトします。再度ログインしてください。</p>
+    @if (!Model.HasPassword && Model.Items.Length == 0)
+    { <p role="status">このアカウントはパスワードと既存パスキーがなく、現在は初回登録を利用できません。SAML の再ログインだけを本人再認証として使うことはできません。管理者の代理登録や一時パスワードの発行も行いません。</p> }
+    else if (!Model.LocalPasswordAllowed && Model.Items.Length == 0)
+    { <p role="status">初回登録には承認済み拠点からのパスワード再認証が必要です。SAML の再ログインだけでは登録できません。</p> }
+    <noscript><p>パスキーの登録・端末による再認証には JavaScript と対応ブラウザーが必要です。パスワードによる再認証・登録済みパスキーの名前変更・削除は JavaScript なしでも利用できます。</p></noscript>
+    <div class="uk-overflow-auto"><table class="uk-table vv-table"><caption>登録済みパスキー</caption><thead><tr><th>名前</th><th>登録日時（UTC）</th></tr></thead><tbody>
+    @foreach (var item in Model.Items) { <tr><td>@item.Name</td><td>@item.CreatedAt.UtcDateTime.ToString("yyyy-MM-dd HH:mm")</td></tr> }
+    @if (Model.Items.Length == 0) { <tr><td colspan="2">登録済みのパスキーはありません。</td></tr> }
+    </tbody></table></div>
+    @if (DrivePasskeySessions.Get(User) is null)
+    {
+        <p role="status">機能の有効化前からのログイン状態です。パスキーの管理には一度ログアウトして再ログインしてください。その他の既存操作は引き続き利用できます。</p>
+        <form asp-controller="Account" asp-action="Logout" method="post"><button class="uk-button uk-button-primary" type="submit">ログアウトする</button></form>
+    }
+    else if (!Model.HasPassword && Model.Items.Length == 0)
+    {
+        <p>利用可能な本人再認証の経路がないため、登録操作を開始できません。</p>
+    }
+    else if (Model.Grant.Length == 0)
+    {
+        <h2 class="uk-h4">操作と本人確認</h2>
+        <form asp-action="PasswordFresh" method="post" data-passkey-manage data-fresh-options="@Url.Action("FreshOptions")" data-fresh-complete="@Url.Action("Fresh")" data-registration-options="@Url.Action("RegistrationOptions")" data-registration-complete="@Url.Action("Register")" data-change="@Url.Action("Change")">
+            <div class="uk-margin"><label for="passkey-operation" class="uk-form-label">操作</label><select id="passkey-operation" name="operation" class="uk-select"><option value="add">パスキーを追加</option>@if (Model.Items.Length > 0) { <option value="rename">名前を変更</option><option value="remove">削除</option> }</select></div>
+            <div class="uk-margin"><label for="passkey-target" class="uk-form-label">変更・削除の対象</label><select id="passkey-target" name="target" class="uk-select"><option value="">追加の場合は選択不要</option>@foreach(var item in Model.Items) { <option value="@item.Id">@item.Name</option> }</select></div>
+            <div class="uk-margin"><label for="passkey-name" class="uk-form-label">登録名・新しい名前</label><input id="passkey-name" name="name" class="uk-input" maxlength="100" autocomplete="off" /></div>
+            @if (Model.RequiresTotp)
+            {
+                <div class="uk-margin"><label for="passkey-code" class="uk-form-label">二要素認証コード</label><input id="passkey-code" name="code" class="uk-input" autocomplete="one-time-code" required maxlength="128" /></div>
+                <label><input class="uk-checkbox" type="checkbox" name="recovery" value="true" /> リカバリーコードを使用する</label>
+            }
+            @if (Model.LocalPasswordAllowed && Model.HasPassword)
+            { <div class="uk-margin"><label for="passkey-password" class="uk-form-label">現在のパスワード（パスワードで確認する場合）</label><input id="passkey-password" name="password" type="password" class="uk-input" autocomplete="current-password" maxlength="1024" /></div><button type="submit" class="uk-button uk-button-primary">パスワードで本人確認して続ける</button> }
+            @if (Model.Items.Length > 0) { <button type="button" class="uk-button uk-button-default" data-passkey-fresh hidden>登録済みパスキーで本人確認して続ける</button> }
+            <p data-passkey-status role="status" aria-live="polite"></p>
+        </form>
+    }
+    else
+    {
+        <p role="status">本人確認が完了しました。この操作に限り一度だけ利用できます。有効期間は5分です。</p>
+        @if (Model.Operation == "add")
+        {
+            <form data-passkey-register data-registration-options="@Url.Action("RegistrationOptions")" data-registration-complete="@Url.Action("Register")" method="post">
+                @Html.AntiForgeryToken()<input name="grant" type="hidden" value="@Model.Grant" /><label for="confirmed-name">登録名</label><input class="uk-input" id="confirmed-name" name="name" value="@Model.Name" maxlength="100" required /><button type="button" class="uk-button uk-button-primary" data-passkey-create hidden>パスキーを登録</button><p data-passkey-status role="status"></p>
+            </form>
+        }
+        else
+        {
+            <form asp-action="Change" method="post"><input type="hidden" name="grant" value="@Model.Grant" /><input type="hidden" name="operation" value="@Model.Operation" /><input type="hidden" name="target" value="@Model.Target" /><label for="confirmed-name">名前（削除時は変更しません）</label><input id="confirmed-name" class="uk-input" name="name" value="@Model.Name" maxlength="100" /><button type="submit" class="uk-button uk-button-primary">@(Model.Operation == "remove" ? "パスキーを削除する" : "名前を変更する")</button></form>
+        }
+    }
+    <a asp-controller="Explorer" asp-action="Index">共有エクスプローラーに戻る</a>
+</div>

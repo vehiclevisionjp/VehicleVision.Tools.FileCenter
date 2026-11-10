@@ -16,12 +16,23 @@ public static class AuthenticationMethod
     public const string ClaimType="urn:vehiclevision:authentication:method";
     public const string LocalPassword="local-password";
     public const string Saml="saml";
+    public const string Passkey="passkey";
+    // Distinguishes the server-stamped marker from an inherited provider claim.
+    // This label is not proof of WebAuthn; callers must validate the ceremony first.
+    public const string PasskeyClaimIssuer="urn:vehiclevision:authentication:server";
     public static string Get(ClaimsPrincipal principal)
     {
         var claims=principal.Identities.Where(i=>i.IsAuthenticated).SelectMany(i=>i.FindAll(ClaimType)).ToArray();
-        return claims.Length==1 && claims[0].Value==Saml ? Saml : LocalPassword;
+        if(claims.Length!=1)return LocalPassword;
+        if(claims[0].Value==Saml)return Saml;
+        return claims[0].Value==Passkey && claims[0].Issuer==PasskeyClaimIssuer && claims[0].OriginalIssuer==PasskeyClaimIssuer ? Passkey : LocalPassword;
     }
-    public static Claim Claim(string method)=>new(ClaimType,method is LocalPassword or Saml ? method : throw new ArgumentOutOfRangeException(nameof(method)));
+    public static Claim Claim(string method)=>method switch
+    {
+        Passkey=>new Claim(ClaimType,method,ClaimValueTypes.String,PasskeyClaimIssuer,PasskeyClaimIssuer),
+        LocalPassword or Saml=>new Claim(ClaimType,method),
+        _=>throw new ArgumentOutOfRangeException(nameof(method))
+    };
     public static void Stamp(ClaimsPrincipal principal,string method)
     {
         var claim=Claim(method);

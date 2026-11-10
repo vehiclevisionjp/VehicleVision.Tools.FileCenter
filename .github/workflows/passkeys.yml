@@ -1,0 +1,60 @@
+name: Passkey source verification
+on:
+  push:
+    branches: [feature/native-passkeys]
+  pull_request:
+    paths:
+      - 'src/VehicleVision.Internal.vFileCenter/**'
+      - 'external/Authentication/**'
+      - 'tests/VehicleVision.Internal.vFileCenter.Tests/**'
+      - '.github/workflows/passkeys.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: passkey-source-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native-identity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Fresh build and native Identity/schema regression
+        run: dotnet test tests/VehicleVision.Internal.vFileCenter.Tests -c Release -p:PublishReadyToRun=false --nologo --logger trx --results-directory TestResults
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: src/VehicleVision.Internal.vFileCenter/Frontend/package-lock.json
+      - name: Build isolated application for virtual-authenticator QA
+        run: |
+          dotnet publish src/VehicleVision.Internal.vFileCenter -c Release --no-restore -p:PublishReadyToRun=false -o TestResults/passkey-publish
+          dotnet dev-certs https --export-path TestResults/passkey-localhost.pfx --password 'Synthetic-cert-only!123'
+      - name: Chromium virtual authenticator and responsive native UI
+        working-directory: src/VehicleVision.Internal.vFileCenter/Frontend
+        env:
+          PASSKEY_QA_PUBLISH: ${{ github.workspace }}/TestResults/passkey-publish
+          PASSKEY_QA_CERT: ${{ github.workspace }}/TestResults/passkey-localhost.pfx
+        run: |
+          npm ci --no-fund --no-audit
+          npx playwright install --with-deps chromium
+          node qa/passkeys.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: passkey-synthetic-browser-results
+          path: |
+            TestResults/passkey-browser/*.png
+            TestResults/passkey-browser/result.json
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: passkey-source-results
+          path: TestResults/*.trx
+          retention-days: 7
+
