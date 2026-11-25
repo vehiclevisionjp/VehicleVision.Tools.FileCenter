@@ -128,7 +128,21 @@ try {
     }, theme);
     for (const width of [1440, 320]) {
       await page.setViewportSize({ width, height: 1100 });
-      await page.getByRole('tab', { name: 'Passkey', exact: true }).click();
+      const passkeyTab = page.getByRole('tab', {
+        name: 'Passkey',
+        exact: true,
+      });
+      await passkeyTab.click();
+      await page.evaluate(() => document.fonts.ready);
+      assert.equal(
+        await passkeyTab.evaluate((button) => {
+          const label = document.createRange();
+          label.selectNodeContents(button);
+          return label.getClientRects().length;
+        }),
+        1,
+        `${theme}/${width}: Passkey tab label wraps`,
+      );
       assert.ok(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
