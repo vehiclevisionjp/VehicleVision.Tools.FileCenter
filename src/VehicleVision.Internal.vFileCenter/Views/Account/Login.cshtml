@@ -39,6 +39,7 @@ SPDX-License-Identifier: Apache-2.0
                 <p>登録済みパスキーと端末の本人確認でログインします。必須の二要素認証は引き続き必要です。</p>
                 <form action="@Url.Action("Login", "Passkey")" data-passkey-login data-options="@Url.Action("LoginOptions", "Passkey")" data-complete="@Url.Action("Login", "Passkey")" method="post">
                     @Html.AntiForgeryToken()
+                    <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
                     <div class="uk-margin"><label for="passkey-username" class="uk-form-label">ユーザーID</label><input id="passkey-username" class="uk-input" name="userName" autocomplete="username webauthn" required maxlength="256" /></div>
                     <button class="uk-button uk-button-primary" type="button" data-vv-login-action data-passkey-login-button hidden>パスキーでログイン</button>
                     <p data-passkey-status role="status" aria-live="polite"></p>

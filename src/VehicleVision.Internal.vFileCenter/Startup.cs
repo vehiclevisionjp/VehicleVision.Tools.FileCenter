@@ -122,8 +122,18 @@ public class Startup
         // Static ファイルを追加
         app.UseStaticFiles();
 
+        app.UseWhen(context => DriveNavigation.IsBrowserGet(context.Request),
+            branch => branch.UseStatusCodePagesWithReExecute("/NavigationError/{0}"));
+
         // ルーティングを有効可 (認証を利用する場合は認証前に呼び出す必要がある)
         app.UseRouting();
+        app.Use((context, next) =>
+        {
+            if (context.GetEndpoint() is not null || !DriveNavigation.IsBrowserGet(context.Request))
+                return next(context);
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return Task.CompletedTask;
+        });
 
         // 認証・認可を実施
         app.UseSession();

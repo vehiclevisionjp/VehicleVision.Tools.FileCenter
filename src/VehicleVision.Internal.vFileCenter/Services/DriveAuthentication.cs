@@ -133,6 +133,23 @@ public static class DriveAuthentication
             options.Cookie.SameSite = SameSiteMode.Lax;
             options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
             options.ExpireTimeSpan = TimeSpan.FromHours(8);
+            options.Events.OnRedirectToLogin = context =>
+            {
+                var request = context.Request;
+                if (DriveNavigation.IsBrowserGet(request) && DriveNavigation.IsPage(request.Path))
+                    context.Response.Redirect(context.RedirectUri);
+                else
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return Task.CompletedTask;
+            };
+            options.Events.OnRedirectToAccessDenied = context =>
+            {
+                if (DriveNavigation.IsBrowserGet(context.Request) && DriveNavigation.IsPage(context.Request.Path))
+                    context.Response.Redirect(context.RedirectUri);
+                else
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return Task.CompletedTask;
+            };
             options.Events.OnSigningIn = async context =>
             {
                 if (passkeys.Enabled && context.Principal?.Identity?.IsAuthenticated == true)
@@ -255,7 +272,7 @@ public static class DriveAuthentication
                     foreach (var claim in System.Linq.Enumerable.ToArray(identity.FindAll(identity.RoleClaimType))) identity.RemoveClaim(claim);
                     foreach (string role in await users.GetRolesAsync(user)) identity.AddClaim(new Claim(identity.RoleClaimType, role));
                     var settings = context.RequestServices.GetRequiredService<DriveAuthSettingsStore>().Current;
-                    bool exempt = context.Request.Path.StartsWithSegments("/Account") || context.Request.Path.StartsWithSegments("/Saml");
+                    bool exempt = context.Request.Path.StartsWithSegments("/Account") || context.Request.Path.StartsWithSegments("/Saml") || context.Request.Path.StartsWithSegments("/NavigationError");
                     if ((settings.RequireTotp || user.RequireTotp || user.TwoFactorEnabled) && (!user.TwoFactorEnabled || !context.User.HasClaim("amr", "mfa")) && !exempt)
                     {
                         if (user.TwoFactorEnabled)
