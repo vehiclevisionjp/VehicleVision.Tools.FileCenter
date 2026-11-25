@@ -1,6 +1,6 @@
 # パスキー（source実装・既定無効）
 
-.NET 10.0.14 Identity の標準 `PasskeyHandler` で WebAuthn を検証し、本人の既存アカウントへパスキーを追加する。既定は無効。本番 Azure 配備・実 DB 変更・実端末登録は実施していない。検証結果は [Issue15](https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter/issues/15) / [PR16](https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter/pull/16) の CI と最終記録を参照し、合成認証器の成功を実端末受入と混同しない。
+.NET 10 Identity の標準 `PasskeyHandler` で WebAuthn を検証し、本人の既存アカウントへパスキーを追加する。既定は無効。本番 Azure 配備・実 DB 変更・実端末登録は実施していない。検証結果は [Issue15](https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter/issues/15) / [PR16](https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter/pull/16) の CI と最終記録を参照し、合成認証器の成功を実端末受入と混同しない。
 
 ## 利用方法と制約
 
@@ -41,10 +41,10 @@ tombstone は期限で自動削除しないため、logout / 無効 ticket に�
 4. Git 外の既存 Identity ディレクトリへ `Passkeys.json` を置く。例は有効化しない状態：
 
    ```json
-   { "Enabled": false, "Origin": "https://filecenter.example.invalid", "RpId": "filecenter.example.invalid" }
+   { "Enabled": false, "Origin": "https://vhub-fs.vehiclevision.jp", "RpId": "vhub-fs.vehiclevision.jp" }
    ```
 
-   実公開 HTTPS origin と exact DNS RP へ置換する。Origin に末尾 `/`、path、query は付けない。機能有効化は設定変更と再起動が必要。DB schema 検査、実 browser / 端末の登録・削除・必須 TOTP・本番 RP / proxy / Cookie 失効を受け入れてから利用可能とする。
+   開発・検証環境では、その環境専用の HTTPS origin と DNS ホストを指定する。Origin に末尾 `/`、path、query は付けない。機能有効化は設定変更と再起動が必要。DB schema 検査、実 browser / 端末の登録・削除・必須 TOTP・本番 RP / proxy / Cookie 失効を受け入れてから利用可能とする。
 5. 切り戻しは `Enabled=false` と旧ログイン方式での復旧を基本とする。追加テーブル / credential を即削除せず保存する。source を戻す場合も user / Cookie / keys と既存列の形を維持する。パスキーだけのユーザーを作らないため既存 SSO / IDPASS の復旧経路を先に確認する。
 
 ## 検証
@@ -55,5 +55,5 @@ CI の Linux native tests は合成 P-256 署名の attestation / assertion を�
 
 - [vCommon Passkey 契約](https://github.com/vehiclevisionjp/VehicleVision.Internal.vCommon/blob/5e1e90afef6c96d5104383bc37f0d7b1fa59cdeb/docs/passkeys.md)
 - [Microsoft 公式 .NET 10 案内](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/passkeys/?view=aspnetcore-10.0)
-- [対象版 SignInManager](https://github.com/dotnet/aspnetcore/blob/v10.0.14/src/Identity/Core/src/SignInManager.cs)
-- [対象版 EF store](https://github.com/dotnet/aspnetcore/blob/v10.0.14/src/Identity/EntityFrameworkCore/src/UserStore.cs)
+- [対象版 SignInManager](https://github.com/dotnet/aspnetcore/blob/v10.0.15/src/Identity/Core/src/SignInManager.cs)
+- [対象版 EF store](https://github.com/dotnet/aspnetcore/blob/v10.0.15/src/Identity/EntityFrameworkCore/src/UserStore.cs)

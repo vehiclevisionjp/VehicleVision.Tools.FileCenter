@@ -128,7 +128,7 @@ try {
     }, theme);
     for (const width of [1440, 320]) {
       await page.setViewportSize({ width, height: 1100 });
-      await page.getByRole('tab', { name: 'パスキー', exact: true }).click();
+      await page.getByRole('tab', { name: 'Passkey', exact: true }).click();
       assert.ok(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
@@ -141,7 +141,7 @@ try {
       });
     }
   }
-  const tab = page.getByRole('tab', { name: 'パスキー', exact: true });
+  const tab = page.getByRole('tab', { name: 'Passkey', exact: true });
   await tab.focus();
   await page.keyboard.press('Home');
   assert.equal(
@@ -162,7 +162,7 @@ try {
   assert.equal(await plain.getByRole('tab').count(), 0);
   await nojs.close();
   await page.setViewportSize({ width: 1440, height: 1100 });
-  await page.getByRole('tab', { name: 'ID・パスワード', exact: true }).click();
+  await page.getByRole('tab', { name: 'ID/PW', exact: true }).click();
   const local = page.locator('[data-vv-login-panel="local"]');
   await local.getByLabel('ユーザーID', { exact: true }).fill('admin');
   await local.getByLabel('パスワード', { exact: true }).fill(password);
@@ -185,7 +185,7 @@ try {
     1,
   );
   const login = async () => {
-    await page.getByRole('tab', { name: 'パスキー', exact: true }).click();
+    await page.getByRole('tab', { name: 'Passkey', exact: true }).click();
     await page
       .locator('[data-vv-login-panel="passkey"]')
       .getByLabel('ユーザーID', { exact: true })
@@ -207,7 +207,7 @@ try {
     await page.waitForURL('**/Account/Login');
     if (operation === 'rename') await login();
   }
-  await page.getByRole('tab', { name: 'パスキー', exact: true }).click();
+  await page.getByRole('tab', { name: 'Passkey', exact: true }).click();
   await page
     .locator('[data-vv-login-panel="passkey"]')
     .getByLabel('ユーザーID', { exact: true })

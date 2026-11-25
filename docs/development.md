@@ -4,7 +4,7 @@
 
 ## 環境とプロジェクト
 
-開発用の `scripts/dev.ps1` はWindows PowerShell 5.1 / PowerShell 7向けです。Git、Node.js 24以降とnpm、NuGet・npmへの接続が必要です。
+開発用の `scripts/dev.ps1` はWindows PowerShell 5.1 / PowerShell 7向けです。Git、Node.js 24.15以降の24系または26以降とnpm、NuGet・npmへの接続が必要です。
 SDKの指定は [global.json](https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter/blob/master/global.json)、.NET・npmの依存は各プロジェクトファイルと `package-lock.json` を正とします。
 
 ```text

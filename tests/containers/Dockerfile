@@ -1,6 +1,6 @@
 # Local Linux QA only. vFileCenter production targets Azure App Service/PaaS.
 # Build from the repository root: docker build -f tests/containers/Dockerfile .
-FROM mcr.microsoft.com/dotnet/sdk@sha256:de4fe90a98845d75910b9769662465c84de1a934665c431279d1382b2bddc02b AS build
+FROM mcr.microsoft.com/dotnet/sdk@sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d AS build
 WORKDIR /src
 COPY global.json Directory.Build.targets LICENSE NOTICE VehicleVision.Internal.vFileCenter.sln ./
 COPY src/ ./src/
@@ -13,7 +13,7 @@ FROM build AS verification
 RUN dotnet test VehicleVision.Internal.vFileCenter.sln --configuration Release \
     -p:PublishReadyToRun=false --nologo
 
-FROM mcr.microsoft.com/dotnet/aspnet@sha256:1a48394b6f29d3a32c79d9edecd4abda0ecbe8776d567dbfc4590ed6979c740c
+FROM mcr.microsoft.com/dotnet/aspnet@sha256:aac50ceef10391e78a899e3d2ccd00bbafa2dcb56ccf4586cbccf00edb84fc21
 WORKDIR /app
 COPY --from=build /out/ ./
 ENV ASPNETCORE_HTTP_PORTS=8080 \

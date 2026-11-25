@@ -355,7 +355,7 @@ public class SmtpBody
         {
             await client.AuthenticateAsync(smtp.Username, smtp.Password, cancel);
         }
-        await client.SendAsync(message, cancel);
+        await client.SendAsync(MimeKit.FormatOptions.Default, new MailKit.SendRequest(message), cancel);
         await client.DisconnectAsync(true, cancel);
     }
     public void Send(SmtpConfig smtp, CancellationToken cancel = default) => SendAsync(smtp, cancel)._GetResult();
