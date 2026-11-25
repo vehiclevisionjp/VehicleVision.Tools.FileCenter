@@ -248,7 +248,7 @@ public static class DriveAuthentication
     public static IApplicationBuilder UseDriveAccountPolicy(this IApplicationBuilder app)
         => app.Use(async (context, next) =>
         {
-            if (context.GetEndpoint() is not null && context.User.Identity?.IsAuthenticated == true)
+            if (context.User.Identity?.IsAuthenticated == true)
             {
                 var users = context.RequestServices.GetRequiredService<UserManager<DriveUser>>();
                 var user = await users.GetUserAsync(context.User);
