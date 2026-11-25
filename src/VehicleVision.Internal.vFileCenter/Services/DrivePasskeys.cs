@@ -21,7 +21,8 @@ namespace VehicleVision.Internal.vFileCenter.Services;
 public sealed record DrivePasskeyOptions(string Options, string Ticket);
 public sealed record DrivePasskeyTicket(string Token, string Purpose, DrivePasskeyBinding Binding, string? CredentialHash);
 public sealed record DrivePasskeyProof(string NativeState, string Operation = "", string Target = "");
-public sealed record DrivePasskeyOutcome(bool Succeeded, bool RequiresTotp = false, string? Ticket = null);
+public sealed record DrivePasskeyOutcome(bool Succeeded, bool RequiresTotp = false, string? Ticket = null, string? ReturnUrl = null);
+internal sealed record DrivePasskeyLoginProof(string State, string ReturnUrl);
 
 // Cryptographic validation is exclusively the .NET 10 Identity handler. Application policy,
 // one-time state, ownership and revocation are checked before issuing any cookie or fresh grant.
@@ -103,7 +104,15 @@ public sealed class DrivePasskeys(DriveDbContext db, UserManager<DriveUser> user
         if (Browser(context, false) is { } browser) await ceremonies.RevokeBrowserAsync(DrivePasskeyCeremonies.Hash(browser));
         context.Response.Cookies.Delete(BrowserCookie, new CookieOptions { Secure = true, HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/" });
         context.Response.Cookies.Delete("__Host-vFileCenter.PasskeyPending", new CookieOptions { Secure = true, HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/" });
-    }    public async Task<DrivePasskeyOptions> LoginOptions(HttpContext context, string userName)
+    }
+
+    private static DrivePasskeyLoginProof? ReadLoginProof(string state)
+    {
+        try { return JsonSerializer.Deserialize<DrivePasskeyLoginProof>(state); }
+        catch (JsonException) { return null; }
+    }
+
+    public async Task<DrivePasskeyOptions> LoginOptions(HttpContext context, string userName, string? returnUrl = null)
     {
         if (!Available(context) || context.User.Identity?.IsAuthenticated == true || userName.Length is < 1 or > 256) throw new InvalidOperationException("Passkey is unavailable.");
         var user = await users.FindByNameAsync(userName);
@@ -111,40 +120,46 @@ public sealed class DrivePasskeys(DriveDbContext db, UserManager<DriveUser> user
         // Username is resolved server-side at issuance. Completion cannot select a new subject.
         // Unrecognized names receive the same discoverable options; their state cannot authenticate.
         var options = await native.MakeRequestOptionsAsync(null, context);
-        return new(options.RequestOptionsJson, await Issue("login", binding, options.AssertionState, DrivePasskeySettings.CeremonyLifetime));
+        var proof = new DrivePasskeyLoginProof(options.AssertionState ?? throw new InvalidOperationException("Missing assertion state."),
+            DriveNavigation.ReturnUrl(returnUrl));
+        return new(options.RequestOptionsJson, await Issue("login", binding, JsonSerializer.Serialize(proof), DrivePasskeySettings.CeremonyLifetime));
     }
     public async Task<DrivePasskeyOutcome> Login(HttpContext context, string ticket, string credentialJson)
     {
         var state = await Consume(context, ticket, "login", false);
-        if (state is null) return new(false);
+        if (state is null || ReadLoginProof(state.State) is not { } proof) return new(false);
         db.ChangeTracker.Clear();
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var user = await Current(state);
         if (user is null) return new(false);
-        var assertion = await native.PerformAssertionAsync(new PasskeyAssertionContext { HttpContext = context, CredentialJson = credentialJson, AssertionState = state.State });
+        var assertion = await native.PerformAssertionAsync(new PasskeyAssertionContext { HttpContext = context, CredentialJson = credentialJson, AssertionState = proof.State });
         if (!assertion.Succeeded || assertion.User?.Id != user.Id || assertion.Passkey is not { IsUserVerified: true } passkey) return new(false);
         using (writes.Enter(DrivePasskeyWriteKind.Update)) DriveAuthentication.Ensure(await users.AddOrUpdatePasskeyAsync(user, passkey));
         if (NeedsTotp(user) && !user.TwoFactorEnabled) return new(false);
         await transaction.CommitAsync();
         if (NeedsTotp(user))
         {
-            var pending = await Issue("login-mfa", new(state.UserId, state.SessionHash, state.BrowserHash, state.StampHash), WebEncoders.Base64UrlEncode(passkey.CredentialId), DrivePasskeySettings.CeremonyLifetime);
+            var pendingProof = new DrivePasskeyLoginProof(WebEncoders.Base64UrlEncode(passkey.CredentialId), proof.ReturnUrl);
+            var pending = await Issue("login-mfa", new(state.UserId, state.SessionHash, state.BrowserHash, state.StampHash),
+                JsonSerializer.Serialize(pendingProof), DrivePasskeySettings.CeremonyLifetime);
             return new(true, true, pending);
         }
         await SignIn(user, false);
-        return new(true);
+        return new(true, ReturnUrl: DriveNavigation.ReturnUrl(proof.ReturnUrl));
     }
-    public async Task<bool> CompleteTotp(HttpContext context, string ticket, string code, bool recovery)
+    public async Task<string?> CompleteTotp(HttpContext context, string ticket, string code, bool recovery)
     {
         var state = await Consume(context, ticket, "login-mfa", false);
-        if (state is null) return false;
+        if (state is null || ReadLoginProof(state.State) is not { } proof) return null;
         db.ChangeTracker.Clear();
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        var user = await Current(state); var id = Credential(state.State);
-        if (user is null || id is null || await users.GetPasskeyAsync(user, id) is null || !NeedsTotp(user)) return false;
-        if (!await Totp(user, code, recovery)) { await transaction.CommitAsync(); return false; }
+        var user = await Current(state);
+        var id = Credential(proof.State);
+        if (user is null || id is null || await users.GetPasskeyAsync(user, id) is null || !NeedsTotp(user)) return null;
+        if (!await Totp(user, code, recovery)) { await transaction.CommitAsync(); return null; }
         await transaction.CommitAsync();
-        await SignIn(user, true); return true;
+        await SignIn(user, true);
+        return DriveNavigation.ReturnUrl(proof.ReturnUrl);
     }
     private async Task<DriveUser?> Authenticated(HttpContext context)
     {

@@ -133,6 +133,23 @@ public static class DriveAuthentication
             options.Cookie.SameSite = SameSiteMode.Lax;
             options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
             options.ExpireTimeSpan = TimeSpan.FromHours(8);
+            options.Events.OnRedirectToLogin = context =>
+            {
+                var request = context.Request;
+                if (DriveNavigation.IsBrowserGet(request) && DriveNavigation.IsPage(request.Path))
+                    context.Response.Redirect(context.RedirectUri);
+                else
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return Task.CompletedTask;
+            };
+            options.Events.OnRedirectToAccessDenied = context =>
+            {
+                if (DriveNavigation.IsBrowserGet(context.Request) && DriveNavigation.IsPage(context.Request.Path))
+                    context.Response.Redirect(context.RedirectUri);
+                else
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return Task.CompletedTask;
+            };
             options.Events.OnSigningIn = async context =>
             {
                 if (passkeys.Enabled && context.Principal?.Identity?.IsAuthenticated == true)

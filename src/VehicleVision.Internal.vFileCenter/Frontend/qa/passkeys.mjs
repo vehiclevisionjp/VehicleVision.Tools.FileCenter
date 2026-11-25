@@ -176,12 +176,35 @@ try {
   assert.equal(await plain.getByRole('tab').count(), 0);
   await nojs.close();
   await page.setViewportSize({ width: 1440, height: 1100 });
+  const missing = await page.goto(origin + '/unknown-vfilecenter-page');
+  assert.equal(missing.status(), 404);
+  await page.getByRole('heading', { name: 'ページが見つかりません' }).waitFor();
+  assert.equal(
+    await page.getByRole('link', { name: 'トップに戻る' }).getAttribute('href'),
+    '/',
+  );
+  const apiRequest = await context.request.get(origin + '/Explorer', {
+    headers: { Accept: 'application/json' },
+    maxRedirects: 0,
+  });
+  assert.equal(apiRequest.status(), 401);
+
+  const passwordDestination = '/Explorer?resume=password%20login';
+  await context.addCookies([
+    { name: 'VehicleVision.FileCenter', value: 'expired-ticket', url: origin },
+  ]);
+  await page.goto(origin + passwordDestination);
+  assert.equal(new URL(page.url()).pathname, '/Account/Login');
+  assert.equal(
+    new URL(page.url()).searchParams.get('ReturnUrl'),
+    passwordDestination,
+  );
   await page.getByRole('tab', { name: 'ID/PW', exact: true }).click();
   const local = page.locator('[data-vv-login-panel="local"]');
   await local.getByLabel('ユーザーID', { exact: true }).fill('admin');
   await local.getByLabel('パスワード', { exact: true }).fill(password);
   await local.getByRole('button', { name: 'ログイン', exact: true }).click();
-  await page.waitForURL('**/Explorer*');
+  await page.waitForURL(origin + passwordDestination);
   await page.goto(origin + '/Passkey');
   await page.screenshot({
     path: path.join(output, 'manage-empty.png'),
@@ -199,6 +222,12 @@ try {
     1,
   );
   const login = async () => {
+    const destination = '/Explorer?resume=passkey%20login';
+    await page.goto(origin + destination);
+    assert.equal(
+      new URL(page.url()).searchParams.get('ReturnUrl'),
+      destination,
+    );
     await page.getByRole('tab', { name: 'Passkey', exact: true }).click();
     await page
       .locator('[data-vv-login-panel="passkey"]')
@@ -207,7 +236,7 @@ try {
     await page
       .getByRole('button', { name: 'パスキーでログイン', exact: true })
       .click();
-    await page.waitForURL('**/Explorer*');
+    await page.waitForURL(origin + destination);
   };
   await login();
   for (const operation of ['rename', 'remove']) {
@@ -246,6 +275,9 @@ try {
           'light-dark-1440-320-no-overflow',
           'keyboard',
           'noJS',
+          'custom404',
+          'expiredPasswordSessionReturn',
+          'passkeyReturnUrl',
           'passwordFresh',
           'nativeVirtualAuthenticatorRegistration',
           'passkeyLogin',

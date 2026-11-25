@@ -23,6 +23,9 @@ using static VehicleVision.Internal.Cores.Globals.Web;
 
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Routing;
 using VehicleVision.Internal.vFileCenter.Context;
 using VehicleVision.Internal.vFileCenter.Services;
 
@@ -121,6 +124,16 @@ public class Startup
 
         // Static ファイルを追加
         app.UseStaticFiles();
+
+        app.UseStatusCodePages(async status =>
+        {
+            var context = status.HttpContext;
+            if (context.Response.StatusCode != StatusCodes.Status404NotFound ||
+                !DriveNavigation.IsBrowserGet(context.Request)) return;
+            context.Response.Headers.CacheControl = "no-store";
+            var result = new ViewResult { ViewName = "~/Views/Shared/NotFound.cshtml", StatusCode = StatusCodes.Status404NotFound };
+            await result.ExecuteResultAsync(new ActionContext(context, new RouteData(), new ActionDescriptor()));
+        });
 
         // ルーティングを有効可 (認証を利用する場合は認証前に呼び出す必要がある)
         app.UseRouting();
