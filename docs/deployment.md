@@ -40,7 +40,7 @@ Windows上のSQL Serverを統合認証で利用する例です。ホスト・DB�
 ```json
 {
   "DatabaseProvider": "SqlServer",
-  "DatabaseConnectionString": "Server=sql.example.internal;Database=vFileCenter;Integrated Security=true;Encrypt=true;TrustServerCertificate=false",
+  "DatabaseConnectionString": "Server=sql.example.internal;Database=vehiclevision-vfilecenter;Integrated Security=true;Encrypt=true;TrustServerCertificate=false",
   "SessionProvider": "Redis",
   "RedisConfiguration": "redis.example.internal:6379,ssl=true",
   "RedisInstanceName": "VehicleVision.FileCenter:",

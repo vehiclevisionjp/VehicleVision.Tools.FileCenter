@@ -1,7 +1,7 @@
 <!-- vFileCenterの本番配備先はAzure PaaS（App Service前提）。Dockerは必須ではない。 -->
 # Azure App ServiceとBlob Storage
 
-vFileCenter は東日本の vHub と同じ Azure リソースグループ、Windows App Service Plan、Azure SQL Elastic Pool に配置します。Web App と DB は vFileCenter 専用です。共有エクスプローラーとゲスト送受信のファイルは、vFileCenter 専用の Azure Storage アカウントに保存します。共有基盤の構成と収容確認は [vInfra の Azure 台帳](https://github.com/vehiclevisionjp/VehicleVision.Internal.vInfra/blob/main/docs/azure-applications.md) を参照してください。
+vFileCenter は東日本の vHub と同じ Azure リソースグループ、Windows App Service Plan、Azure SQL Elastic Pool に配置します。専用 Web App と DB の名前はどちらも vehiclevision-vfilecenter です。共有エクスプローラーとゲスト送受信のファイルは、vFileCenter 専用の Azure Storage アカウントに保存します。共有基盤の構成と収容確認は [vInfra の Azure 台帳](https://github.com/vehiclevisionjp/VehicleVision.Internal.vInfra/blob/main/docs/azure-applications.md) を参照してください。
 
 GWS SAMLと拠点IP限定ID/PASSは[共通基盤](common-platform.md)と[接続元制限](local-password-access.md)に従う。App Serviceの実入口で、信頼proxy・転送段数・HTTPS・解決後の接続元を確認する。`ASPNETCORE_FORWARDEDHEADERS_ENABLED`だけで任意の転送元を信用させない。
 
@@ -19,13 +19,14 @@ Windows x64、導入済みの.NET 10を使うframework-dependent構成を対象�
 | Windows App Service Plan | vehiclevision-pl-private（vHub と共有） |
 | Azure SQL 論理サーバー・Elastic Pool | vehiclevision-pl-private（vHub と共有） |
 | Azure Blob | vFileCenter 専用ストレージアカウントの非公開 filecenter コンテナー |
+| App Service Web App 名 | **vehiclevision-vfilecenter** |
 | App Service カスタムドメイン | **vhub-fs.vehiclevision.jp** |
 | 公開 Origin・SAML の SamlPublicBaseUrl | https://vhub-fs.vehiclevision.jp |
 | Google Workspace の SP Entity ID・SamlEntityId | https://vhub-fs.vehiclevision.jp/Saml |
 | Google Workspace の ACS URL | https://vhub-fs.vehiclevision.jp/Saml/Acs |
 | Google Workspace の開始 URL | https://vhub-fs.vehiclevision.jp/Saml/Login |
 | パスキー Origin・RP ID | https://vhub-fs.vehiclevision.jp ／ vhub-fs.vehiclevision.jp |
-| Azure SQL 専用DB名 | **vFileCenter** |
+| Azure SQL 専用DB名 | **vehiclevision-vfilecenter** |
 
 この表は新規本番構成の設定値です。App Service のカスタムドメイン、TLS、DNS、Google Workspace の SAML アプリは配備時に設定します。既存環境を引き継ぐ場合は切替前に DB と SAML 登録を照合してください。パスキーは登録先の RP ID に結び付くため、本番カスタムドメインでの受入後に登録します。
 
@@ -94,8 +95,8 @@ Blobを使っても設定、ログ、ZIP、従来機能の書き込みキャッ�
 
 ## App Serviceの設定順序
 
-1. vHub と同じ Windows App Service Plan に専用 Web App を用意します。64bit を選び、Kuduで `dotnet --list-runtimes` を実行し、.NET 10のASP.NET Core Runtimeが利用できることを確認します。[App Serviceの.NET構成](https://learn.microsoft.com/en-us/azure/app-service/configure-language-dotnetcore)を参照してください。
-2. 前章のBlob、SQL Server/Azure SQL、必要ならRedisへの到達・認証を設定します。vHub と同じ Azure SQL Elastic Pool に専用 DB vFileCenter を用意し、初回のテーブル作成権限を与えます。アプリの接続文字列は `FILECENTER_DATABASE_CONNECTION_STRING` に設定し、Azureポータルの接続文字列欄から自動取得する前提にはしません。
+1. vHub と同じ Windows App Service Plan に専用 Web App vehiclevision-vfilecenter を用意します。64bit を選び、Kuduで `dotnet --list-runtimes` を実行し、.NET 10のASP.NET Core Runtimeが利用できることを確認します。[App Serviceの.NET構成](https://learn.microsoft.com/en-us/azure/app-service/configure-language-dotnetcore)を参照してください。
+2. 前章のBlob、SQL Server/Azure SQL、必要ならRedisへの到達・認証を設定します。vHub と同じ Azure SQL Elastic Pool に専用 DB vehiclevision-vfilecenter を用意し、初回のテーブル作成権限を与えます。アプリの接続文字列は `FILECENTER_DATABASE_CONNECTION_STRING` に設定し、Azureポータルの接続文字列欄から自動取得する前提にはしません。
 3. 下表のアプリ設定とData Protection証明書を用意します。HTTPS Onlyを有効にし、公開URLとSAMLの設定を一致させます。
 4. publish成果物全体（`web.config`、配信資産、依存DLL、ライセンスを含む）を配置し、アプリ基準を固定する `approot` マーカーを置きます。Run From Package等で配置先が読み取り専用でも、データは前述の外部領域へ書きます。ポートを80/443へ固定する追加設定はしません。
 5. 最初は1インスタンスで起動し、`/healthz` の200と `{"status":"ready"}`、管理者ログイン、ファイルの送受信を確認します。ヘルスチェックのパスは `/healthz` です。この応答は起動完了を示し、リクエストごとにDB・Redis・Blobの疎通を再検査するものではありません。
@@ -106,7 +107,7 @@ Blobを使っても設定、ログ、ZIP、従来機能の書き込みキャッ�
 | `ASPNETCORE_ENVIRONMENT` | `Production`。 |
 | `FILECENTER_DATA_ROOT` | 省略で `HOME/data/FileCenter`。上書き時は永続領域の絶対パス。`%HOME%` という文字列の自動展開はしない。 |
 | `FILECENTER_DATABASE_PROVIDER` | `SqlServer`。SQLiteはローカル・単一プロセス検証向け。 |
-| `FILECENTER_DATABASE_CONNECTION_STRING` | Azure SQL の接続文字列。Database=vFileCenter を指定し、TLS を検証したうえで接続認証と DB 権限を構成。 |
+| `FILECENTER_DATABASE_CONNECTION_STRING` | Azure SQL の接続文字列。Database=vehiclevision-vfilecenter を指定し、TLS を検証したうえで接続認証と DB 権限を構成。 |
 | `FILECENTER_SESSION_PROVIDER` | 単一プロセスでは `Inproc`、ノードをまたぐ認証チケット共有には `Redis`。 |
 | `FILECENTER_REDIS_CONFIGURATION` | Redis利用時のTLS・認証込み接続設定。実値は保護して管理。 |
 | `FILECENTER_REDIS_INSTANCE_NAME` | 環境固有のプレフィックス。共有するノード間では同じ値。 |
