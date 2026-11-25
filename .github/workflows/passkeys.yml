@@ -19,13 +19,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.1.0
         with:
           global-json-file: global.json
       - name: Fresh build and native Identity/schema regression
         run: dotnet test tests/VehicleVision.Internal.vFileCenter.Tests -c Release -p:PublishReadyToRun=false --nologo --logger trx --results-directory TestResults
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.1.0
         with:
           node-version: '24'
           cache: npm
@@ -43,7 +43,7 @@ jobs:
           npm ci --no-fund --no-audit
           npx playwright install --with-deps chromium
           node qa/passkeys.mjs
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: passkey-synthetic-browser-results
@@ -51,7 +51,7 @@ jobs:
             TestResults/passkey-browser/*.png
             TestResults/passkey-browser/result.json
           retention-days: 7
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: passkey-source-results

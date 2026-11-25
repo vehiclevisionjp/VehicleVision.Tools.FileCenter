@@ -21,8 +21,8 @@ jobs:
       run:
         working-directory: src/VehicleVision.Internal.vFileCenter/Frontend
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
         with:
           node-version: '24'
           cache: npm
@@ -46,8 +46,8 @@ jobs:
       matrix:
         configuration: [Debug, Release]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
         with:
           node-version: '24'
           cache: npm
@@ -94,7 +94,7 @@ jobs:
           }
       - name: Save unit test results
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: test-results-${{ matrix.configuration }}
           path: TestResults/*.trx
@@ -108,8 +108,8 @@ jobs:
       FILECENTER_TEST_REDIS_CONFIGURATION: localhost:6379
       FILECENTER_TEST_BLOB_CONNECTION_STRING: UseDevelopmentStorage=true
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.1.0
         with:
           global-json-file: global.json
       - name: Start disposable SQL Server, Redis and Blob storage
@@ -138,7 +138,7 @@ jobs:
         run: ./scripts/smoke.ps1 -Configuration Release -ManagedHost -BlobStorage
       - name: Save integration test results
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: infrastructure-test-results
           path: TestResults/*.trx

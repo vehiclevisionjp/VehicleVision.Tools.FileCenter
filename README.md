@@ -33,7 +33,7 @@ IPA-DN-FileCenterを元にした、VehicleVision向けファイル共有シス�
 
 ## ローカルで起動する
 
-Windows PowerShell 5.1またはPowerShell 7、Git、Node.js 24以降、NuGet・npmへの接続が必要です。
+Windows PowerShell 5.1またはPowerShell 7、Git、Node.js 24.15以降の24系または26以降、NuGet・npmへの接続が必要です。
 Visual Studioは不要です。.NET SDKは `global.json` を参照し、`Setup` が必要に応じて導入します。
 
 ```powershell

@@ -200,6 +200,12 @@
   max-width: 480px;
   margin-inline: auto;
 
+  @media screen and (width <= 360px) {
+    &:has(> .vv-login-methods) {
+      padding-inline: var(--space-3);
+    }
+  }
+
   h1 {
     font-size: 1.5rem;
   }
