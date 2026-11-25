@@ -248,7 +248,7 @@ public static class DriveAuthentication
     public static IApplicationBuilder UseDriveAccountPolicy(this IApplicationBuilder app)
         => app.Use(async (context, next) =>
         {
-            if (context.User.Identity?.IsAuthenticated == true)
+            if (context.GetEndpoint() is not null && context.User.Identity?.IsAuthenticated == true)
             {
                 var users = context.RequestServices.GetRequiredService<UserManager<DriveUser>>();
                 var user = await users.GetUserAsync(context.User);
@@ -272,7 +272,7 @@ public static class DriveAuthentication
                     foreach (var claim in System.Linq.Enumerable.ToArray(identity.FindAll(identity.RoleClaimType))) identity.RemoveClaim(claim);
                     foreach (string role in await users.GetRolesAsync(user)) identity.AddClaim(new Claim(identity.RoleClaimType, role));
                     var settings = context.RequestServices.GetRequiredService<DriveAuthSettingsStore>().Current;
-                    bool exempt = context.Request.Path.StartsWithSegments("/Account") || context.Request.Path.StartsWithSegments("/Saml");
+                    bool exempt = context.Request.Path.StartsWithSegments("/Account") || context.Request.Path.StartsWithSegments("/Saml") || context.Request.Path.StartsWithSegments("/NavigationError");
                     if ((settings.RequireTotp || user.RequireTotp || user.TwoFactorEnabled) && (!user.TwoFactorEnabled || !context.User.HasClaim("amr", "mfa")) && !exempt)
                     {
                         if (user.TwoFactorEnabled)
