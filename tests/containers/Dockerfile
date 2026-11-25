@@ -10,6 +10,7 @@ RUN dotnet publish src/VehicleVision.Internal.vFileCenter/VehicleVision.Internal
     --configuration Release -p:PublishReadyToRun=false --output /out
 
 FROM build AS verification
+COPY deploy/sql/ ./deploy/sql/
 RUN dotnet test VehicleVision.Internal.vFileCenter.sln --configuration Release \
     -p:PublishReadyToRun=false --nologo
 
