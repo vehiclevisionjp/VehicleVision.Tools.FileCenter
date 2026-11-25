@@ -88,7 +88,7 @@ Google WorkspaceにはカスタムSAMLアプリとして接続します。OIDC�
 
 設定項目とGoogle側の登録方法は [Google Workspace公式手順](https://knowledge.workspace.google.com/admin/apps/set-up-your-own-custom-saml-app) も参照してください。
 
-1. vFileCenter を HTTPS で公開します。本番の Origin、SP Entity ID、ACS、開始 URL は [Azure 向け手順](azure-storage.md#本番のドメインとdb) の値を使います。
+1. vFileCenter を HTTPS で公開します。本番の Origin、SP Entity ID、ACS、開始 URL は [Azure 向け手順](azure-storage.md#本番の配置と命名) の値を使います。
 2. Google管理コンソールでカスタムSAMLアプリを作成し、GoogleのSSO URL・Entity ID・署名用公開証明書を取得します。
 3. FileCenterの「認証設定」に、SP Entity ID、公開ベースURL、GoogleのIdP Issuer / Entity ID、SSO URL、署名証明書PEMを設定します。
 4. Google側のACS URLを `https://公開ホスト/Saml/Acs`、Entity IDをFileCenterのSP Entity IDと一致させます。NameIDには対象ユーザーのプライマリメール等、安定した一意値を使います。

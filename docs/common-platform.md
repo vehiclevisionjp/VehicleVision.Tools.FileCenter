@@ -34,7 +34,7 @@ vFileCenterは、リポジトリ名のパターンだけで除外せず、Intern
 | 要件 | 現在の状態 |
 | --- | --- |
 | AzureはPaaS前提、Docker必須の対象外 | App Service用Webホスト、Blob、永続領域、証明書の構成手順がある。Azure実機の受入確認は別途必要。 |
-| 本番配備先 | Azure PaaS（App Service前提）。Docker必須制約の対象外。[コンテナ資材](container-qa.md)はローカルLinux QA専用。Azure実資源の対象・RBAC・費用・本番受入は未確定。 |
+| 本番配備先 | vHub と同じ Azure App Service Plan・SQL Elastic Pool に専用 Web App・DB を配置する方針。ファイルは専用ストレージアカウントの Azure Blob に保存する。[本番の配置](azure-storage.md) の構成で受入を行う。 |
 | GWS SAML | SAML SP・署名検証・GWS設定手順と合成応答テストがある。実テナントの設定・対話式試験は導入環境ごとに確認する。 |
 | ID/PASSは承認済み拠点IPのみ | vCommon固定版ガードを導入。[拠点IP制限](local-password-access.md)で認証POST・TOTP継続・旧Cookie・限定プロキシを検証。実公開入口の確認は導入時に実施。 |
 | DesignReferenceに従う | UIkit 3.25.29、DesignReference固定版の共通トークン・Zen系/Myrica・Google Icons・vF製品アイコンをローカル配信。明示型テーマと出典検査を実装。鉄紺ヘッダー・製品識別・テーマ上部導線と共通状態クラスを適用。最終実画面の受入は別途記録。 |
