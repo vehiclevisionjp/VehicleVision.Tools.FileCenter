@@ -252,19 +252,31 @@ try {
     name: 'ログアウト',
     exact: true,
   });
+  const account = header.getByRole('button', { name: 'アカウントメニュー' });
+  const themes = header.getByRole('group', { name: '表示テーマ' });
   for (const width of [1440, 320]) {
     await page.setViewportSize({ width, height: 900 });
     const narrow = width === 320;
     assert.equal(await menuToggle.isVisible(), narrow);
     assert.equal(await mainNav.isVisible(), !narrow);
-    assert.ok(await logout.isVisible());
+    const [accountBox, logoutBox, themeBox] = await Promise.all([
+      account.boundingBox(),
+      logout.boundingBox(),
+      themes.boundingBox(),
+    ]);
+    assert.ok(accountBox && logoutBox && themeBox);
+    assert.ok(accountBox.x + accountBox.width <= logoutBox.x);
+    assert.ok(
+      logoutBox.x + logoutBox.width <= themeBox.x ||
+        (narrow && logoutBox.y + logoutBox.height <= themeBox.y),
+    );
     if (narrow) {
       await menuToggle.click();
       await mainNav.waitFor({ state: 'visible' });
       await page.keyboard.press('Escape');
       await mainNav.waitFor({ state: 'hidden' });
     }
-    await header.getByRole('button', { name: 'アカウントメニュー' }).click();
+    await account.click();
     const accountLinks = header.locator('.app-account-menu');
     await accountLinks.getByRole('link', { name: '二要素認証' }).waitFor();
     assert.equal(
@@ -285,6 +297,14 @@ try {
     await page.keyboard.press('Escape');
     await accountLinks.waitFor({ state: 'hidden' });
   }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await themes.getByRole('button', { name: 'ダーク' }).click();
+  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => document.activeElement.blur());
+  await page.screenshot({
+    path: path.join(output, 'header-authenticated-dark.png'),
+    animations: 'disabled',
+  });
   await page.getByRole('button', { name: '新しいサイト', exact: true }).click();
   await page.getByLabel('サイト名', { exact: true }).fill('共有の確認');
   await page.getByRole('button', { name: '作成する', exact: true }).click();

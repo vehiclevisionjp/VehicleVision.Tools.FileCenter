@@ -51,11 +51,6 @@ SPDX-License-Identifier: Apache-2.0
                 </nav>
             }
             <div class="vv-header-tools app-header-tools">
-                <div class="vv-segmented" role="group" aria-label="表示テーマ">
-                    <button type="button" data-theme-set="light" aria-pressed="true">ライト</button>
-                    <button type="button" data-theme-set="dark" aria-pressed="false">ダーク</button>
-                    <button type="button" data-theme-set="auto" aria-pressed="false">システム</button>
-                </div>
                 @if (!accessScreen)
                 {
                     @if (authed)
@@ -90,6 +85,11 @@ SPDX-License-Identifier: Apache-2.0
                     }
                     else { <a asp-controller="Account" asp-action="Login">ログイン</a> }
                 }
+                <div class="vv-segmented" role="group" aria-label="表示テーマ">
+                    <button type="button" data-theme-set="light" aria-pressed="true">ライト</button>
+                    <button type="button" data-theme-set="dark" aria-pressed="false">ダーク</button>
+                    <button type="button" data-theme-set="auto" aria-pressed="false">システム</button>
+                </div>
             </div>
         </div>
     </header>
