@@ -251,43 +251,6 @@
   }
 }
 
-body:has(.app-login-card) .app-header {
-  .app-navbar {
-    max-width: none;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: var(--space-2) var(--space-4);
-    padding: var(--space-2) var(--space-4);
-  }
-
-  .app-menu-toggle {
-    display: none;
-  }
-
-  .app-menu:has(.app-theme-controls) {
-    display: flex;
-    flex: 0 0 auto;
-    margin-inline-start: auto;
-  }
-
-  .app-menu:not(:has(.app-theme-controls)) {
-    display: none;
-  }
-
-  .app-navbar > .app-theme-controls {
-    margin-inline-start: auto;
-  }
-
-  .app-theme-controls button {
-    border-radius: 0;
-    transition: none;
-
-    &[aria-pressed='true'] {
-      color: var(--color-primary);
-    }
-  }
-}
-
 .app-main:has(.app-login-card) {
   padding: var(--space-12) var(--space-4);
 
@@ -335,16 +298,6 @@ body:has(.app-login-card) .app-header {
 
 .drive-secret {
   overflow-wrap: anywhere;
-}
-
-.app-account-menu {
-  max-width: 260px;
-
-  a,
-  button {
-    display: block;
-    margin-block: 0.3rem;
-  }
 }
 
 @media screen and (width <= 900px) {

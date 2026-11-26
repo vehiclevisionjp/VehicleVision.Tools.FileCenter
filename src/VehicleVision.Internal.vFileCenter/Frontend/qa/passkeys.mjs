@@ -228,12 +228,63 @@ try {
     new URL(page.url()).searchParams.get('ReturnUrl'),
     passwordDestination,
   );
+  assert.equal(
+    await page
+      .getByText('ログイン後に「共有エクスプローラー」を開きます。')
+      .count(),
+    0,
+  );
   await page.getByRole('tab', { name: 'ID/PW', exact: true }).click();
   const local = page.locator('[data-vv-login-panel="local"]');
   await local.getByLabel('ユーザーID', { exact: true }).fill('admin');
   await local.getByLabel('パスワード', { exact: true }).fill(password);
   await local.getByRole('button', { name: 'ログイン', exact: true }).click();
   await page.waitForURL(origin + passwordDestination);
+  const header = page.getByRole('banner');
+  const menuToggle = header.getByRole('button', {
+    name: 'メニュー',
+    exact: true,
+  });
+  const mainNav = header.getByRole('navigation', {
+    name: 'メインナビゲーション',
+  });
+  const logout = header.getByRole('button', {
+    name: 'ログアウト',
+    exact: true,
+  });
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const narrow = width === 320;
+    assert.equal(await menuToggle.isVisible(), narrow);
+    assert.equal(await mainNav.isVisible(), !narrow);
+    assert.ok(await logout.isVisible());
+    if (narrow) {
+      await menuToggle.click();
+      await mainNav.waitFor({ state: 'visible' });
+      await page.keyboard.press('Escape');
+      await mainNav.waitFor({ state: 'hidden' });
+    }
+    await header.getByRole('button', { name: 'アカウントメニュー' }).click();
+    const accountLinks = header.locator('.app-account-menu');
+    await accountLinks.getByRole('link', { name: '二要素認証' }).waitFor();
+    assert.equal(
+      await accountLinks.getByRole('button', { name: 'ログアウト' }).count(),
+      0,
+    );
+    const menuBounds = await accountLinks.boundingBox();
+    assert.ok(
+      menuBounds &&
+        menuBounds.x >= 0 &&
+        menuBounds.x + menuBounds.width <= width,
+    );
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await page.keyboard.press('Escape');
+    await accountLinks.waitFor({ state: 'hidden' });
+  }
   await page.getByRole('button', { name: '新しいサイト', exact: true }).click();
   await page.getByLabel('サイト名', { exact: true }).fill('共有の確認');
   await page.getByRole('button', { name: '作成する', exact: true }).click();

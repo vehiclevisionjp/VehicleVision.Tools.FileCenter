@@ -10,7 +10,6 @@ SPDX-License-Identifier: Apache-2.0
     bool preferLocal = Model.LocalPasswordAllowed && Context.Request.Method == "POST" && !ViewData.ModelState.IsValid;
     string? afterLogin = Model.ReturnUrl?.Split('?', 2)[0].TrimEnd('/').ToLowerInvariant() switch
     {
-        "" or "/explorer" or "/explorer/index" => "共有エクスプローラー",
         "/uploader" or "/uploader/index" => "ファイルを送る",
         "/u" or "/inbox" or "/inbox/index" => "ファイルを受け取る",
         _ => null,

@@ -76,12 +76,13 @@ try {
         $html = [Net.WebUtility]::HtmlDecode((Read-Page $guest ($path + '?resume=transfer')))
         Check ($html.Contains('id="login-title">ログイン') -and !$html.Contains('vv-header-account')) "Path $path uses the normal, focused vFileCenter sign-in"
         $expectedNext = switch ($path) {
-            { $_ -in '/', '/Explorer' } { '共有エクスプローラー' }
             '/Uploader' { 'ファイルを送る' }
             '/u/' { 'ファイルを受け取る' }
         }
         if ($expectedNext) {
             Check ($html.Contains("ログイン後に「$expectedNext」を開きます。")) "Sign-in identifies the transfer page opened from $path"
+        } else {
+            Check (!$html.Contains('ログイン後に「共有エクスプローラー」を開きます。')) "Explorer sign-in from $path omits the redundant destination message"
         }
     }
     [void](Send-Page $guest '/u/Create' @{} '' -Status 401 -WithoutToken)
