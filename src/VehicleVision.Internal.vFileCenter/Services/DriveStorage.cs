@@ -38,7 +38,6 @@ public sealed class DriveStorage(DriveDbContext db, DriveAccess access, DrivePat
 
     public async Task<DriveNode> CreateFolderAsync(DriveSite site, Guid? parentId, string name, string userId, CancellationToken cancel)
     {
-        if (!site.AllowFolderCreation) throw new InvalidOperationException("このサイトではフォルダを作成できません。");
         await CheckParentAsync(site.Id, parentId, cancel);
         var folder = new DriveNode { SiteId = site.Id, ParentId = parentId, Name = DriveNames.Validate(name), IsFolder = true, UploaderId = userId };
         db.Nodes.Add(folder);

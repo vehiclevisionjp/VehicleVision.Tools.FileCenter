@@ -24,11 +24,25 @@ namespace VehicleVision.Internal.vFileCenter.Controllers;
 public sealed class AccountController(UserManager<DriveUser> users, SignInManager<DriveUser> signIn, DriveAuthSettingsStore settings, DriveLocalPasswordAccess localPassword) : Controller
 {
     [HttpGet, AllowAnonymous]
-    public IActionResult Login(string? returnUrl = null) => View(new DriveLoginModel { ReturnUrl = SafeReturn(returnUrl), SamlEnabled = settings.Current.SamlEnabled, LocalPasswordAllowed = localPassword.Allows(HttpContext), PasskeyEnabled = HttpContext.RequestServices.GetRequiredService<DrivePasskeySettings>().AllowsRequest(HttpContext) });
+    public IActionResult Login(string? returnUrl = null)
+    {
+        var destination = DriveNavigation.ReturnUrl(returnUrl);
+        if (User.Identity?.IsAuthenticated == true) return LocalRedirect(destination);
+
+        return View(new DriveLoginModel
+        {
+            ReturnUrl = destination,
+            SamlEnabled = settings.Current.SamlEnabled,
+            LocalPasswordAllowed = localPassword.Allows(HttpContext),
+            PasskeyEnabled = HttpContext.RequestServices.GetRequiredService<DrivePasskeySettings>().AllowsRequest(HttpContext),
+        });
+    }
 
     [HttpPost, AllowAnonymous]
     public async Task<IActionResult> Login(DriveLoginModel model)
     {
+        model.ReturnUrl = DriveNavigation.ReturnUrl(model.ReturnUrl);
+        ModelState.Remove(nameof(model.ReturnUrl));
         model.SamlEnabled = settings.Current.SamlEnabled;
         model.PasskeyEnabled = HttpContext.RequestServices.GetRequiredService<DrivePasskeySettings>().AllowsRequest(HttpContext);
         model.LocalPasswordAllowed = localPassword.Allows(HttpContext);
@@ -40,13 +54,13 @@ public sealed class AccountController(UserManager<DriveUser> users, SignInManage
                 : await signIn.PasswordSignInAsync(user, model.Password, isPersistent: false, lockoutOnFailure: true);
             if (result.RequiresTwoFactor)
             {
-                await DriveSignInMethods.StampPendingAsync(HttpContext, user!.Id, AuthenticationMethod.LocalPassword);
-                return RedirectToAction(nameof(Verify), new { returnUrl = SafeReturn(model.ReturnUrl) });
+                await DriveSignInMethods.StampPendingAsync(HttpContext, user!.Id, AuthenticationMethod.LocalPassword, returnUrl: model.ReturnUrl);
+                return RedirectToAction(nameof(Verify));
             }
             if (result.Succeeded)
             {
                 await signIn.SignInWithClaimsAsync(user!, false, new[] { AuthenticationMethod.Claim(AuthenticationMethod.LocalPassword) });
-                return LocalRedirect(SafeReturn(model.ReturnUrl));
+                return LocalRedirect(model.ReturnUrl);
             }
             ModelState.AddModelError("", "ログインできませんでした。入力内容をご確認ください。試行が続いた場合は時間をおいて再試行してください。");
         }
@@ -55,10 +69,10 @@ public sealed class AccountController(UserManager<DriveUser> users, SignInManage
     }
 
     [HttpGet, AllowAnonymous]
-    public async Task<IActionResult> Verify(string? returnUrl = null)
+    public async Task<IActionResult> Verify()
     {
         if (await DriveSignInMethods.PendingMethodAsync(HttpContext) != AuthenticationMethod.Saml && !localPassword.Enforce(HttpContext)) return StatusCode(403);
-        return await signIn.GetTwoFactorAuthenticationUserAsync() == null ? RedirectToAction(nameof(Login)) : View(new DriveVerifyModel { ReturnUrl = SafeReturn(returnUrl) });
+        return await signIn.GetTwoFactorAuthenticationUserAsync() == null ? RedirectToAction(nameof(Login)) : View(new DriveVerifyModel());
     }
 
     [HttpPost, AllowAnonymous]
@@ -70,13 +84,14 @@ public sealed class AccountController(UserManager<DriveUser> users, SignInManage
         if (user == null || user.IsDisabled) return RedirectToAction(nameof(Login));
         if (ModelState.IsValid)
         {
+            var returnUrl = await DriveSignInMethods.PendingReturnUrlAsync(HttpContext);
             var result = model.RecoveryCode
                 ? await signIn.TwoFactorRecoveryCodeSignInAsync(model.Code.Replace(" ", ""))
                 : await signIn.TwoFactorAuthenticatorSignInAsync(model.Code.Replace(" ", "").Replace("-", ""), false, false);
             if (result.Succeeded)
             {
                 await signIn.SignInWithClaimsAsync(user, false, new[] { new Claim("amr", "mfa"), AuthenticationMethod.Claim(method) });
-                return LocalRedirect(SafeReturn(model.ReturnUrl));
+                return LocalRedirect(returnUrl);
             }
             ModelState.AddModelError("", "認証コードを確認してください。連続して失敗した場合は時間をおいて再試行してください。");
         }
@@ -88,7 +103,7 @@ public sealed class AccountController(UserManager<DriveUser> users, SignInManage
     public async Task<IActionResult> Logout()
     {
         await signIn.SignOutAsync();
-        return RedirectToAction("Index", "Uploader");
+        return RedirectToAction(nameof(Login));
     }
 
     [HttpGet, Authorize]
@@ -159,7 +174,7 @@ public sealed class AccountController(UserManager<DriveUser> users, SignInManage
     [HttpGet, AllowAnonymous]
     public IActionResult Denied() { Response.StatusCode = 403; return View(); }
 
-    private string SafeReturn(string? value) => Url.IsLocalUrl(value) ? value! : "/Explorer";
+
     private async Task<DriveUser> RequiredUser() => await users.GetUserAsync(User) ?? throw new UnauthorizedAccessException();
     private static string NormalizeCode(string? code) => (code ?? "").Replace(" ", "").Replace("-", "");
 

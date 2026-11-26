@@ -1,4 +1,4 @@
-/* global document, innerWidth */
+/* global document, getComputedStyle, innerWidth */
 // Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
 // SPDX-License-Identifier: Apache-2.0
 // Disposable localhost HTTPS application + Chromium virtual authenticator. Never targets production.
@@ -122,12 +122,41 @@ try {
   );
   await page.goto(origin + '/Account/Login');
   assert.equal(await page.getByRole('tab').count(), 3);
+  const loginHeading = page.getByRole('heading', {
+    name: 'ログイン',
+    exact: true,
+  });
+  const loginThemes = page.getByRole('group', { name: '表示テーマ' });
+  const ssoTab = page.getByRole('tab', { name: 'SSO', exact: true });
   for (const theme of ['light', 'dark']) {
-    await page.evaluate((value) => {
-      document.documentElement.dataset.theme = value;
-    }, theme);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await ssoTab.click();
+    const themeButton = loginThemes.locator(`[data-theme-set="${theme}"]`);
+    await themeButton.click();
+    assert.equal(await themeButton.getAttribute('aria-pressed'), 'true');
+    assert.equal(
+      await themeButton.evaluate((button) => getComputedStyle(button).color),
+      'rgb(23, 24, 75)',
+    );
+    assert.deepEqual(
+      await loginHeading.evaluate((heading) => {
+        const style = getComputedStyle(heading);
+        return [style.fontSize, style.lineHeight];
+      }),
+      ['28px', '39.2px'],
+    );
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({
+      path: path.join(output, `login-sso-${theme}.png`),
+      animations: 'disabled',
+    });
     for (const width of [1440, 320]) {
       await page.setViewportSize({ width, height: 1100 });
+      assert.ok(
+        await loginThemes.isVisible(),
+        `${theme}/${width}: theme controls hidden`,
+      );
+      assert.equal(await page.locator('[data-nav-toggle]').isVisible(), false);
       const passkeyTab = page.getByRole('tab', {
         name: 'Passkey',
         exact: true,
@@ -176,12 +205,141 @@ try {
   assert.equal(await plain.getByRole('tab').count(), 0);
   await nojs.close();
   await page.setViewportSize({ width: 1440, height: 1100 });
+  const missing = await page.goto(origin + '/unknown-vfilecenter-page');
+  assert.equal(missing.status(), 404);
+  await page.getByRole('heading', { name: 'ページが見つかりません' }).waitFor();
+  assert.equal(
+    await page.getByRole('link', { name: 'トップに戻る' }).getAttribute('href'),
+    '/',
+  );
+  const apiRequest = await context.request.get(origin + '/Explorer', {
+    headers: { Accept: 'application/json' },
+    maxRedirects: 0,
+  });
+  assert.equal(apiRequest.status(), 401);
+
+  const passwordDestination = '/?resume=password%20login';
+  await context.addCookies([
+    { name: 'VehicleVision.FileCenter', value: 'expired-ticket', url: origin },
+  ]);
+  await page.goto(origin + passwordDestination);
+  assert.equal(new URL(page.url()).pathname, '/Account/Login');
+  assert.equal(
+    new URL(page.url()).searchParams.get('ReturnUrl'),
+    passwordDestination,
+  );
+  assert.equal(
+    await page
+      .getByText('ログイン後に「共有エクスプローラー」を開きます。')
+      .count(),
+    0,
+  );
   await page.getByRole('tab', { name: 'ID/PW', exact: true }).click();
   const local = page.locator('[data-vv-login-panel="local"]');
   await local.getByLabel('ユーザーID', { exact: true }).fill('admin');
   await local.getByLabel('パスワード', { exact: true }).fill(password);
   await local.getByRole('button', { name: 'ログイン', exact: true }).click();
-  await page.waitForURL('**/Explorer*');
+  await page.waitForURL(origin + passwordDestination);
+  const header = page.getByRole('banner');
+  const menuToggle = header.getByRole('button', {
+    name: 'メニュー',
+    exact: true,
+  });
+  const mainNav = header.getByRole('navigation', {
+    name: 'メインナビゲーション',
+  });
+  const logout = header.getByRole('button', {
+    name: 'ログアウト',
+    exact: true,
+  });
+  const account = header.getByRole('button', { name: 'アカウントメニュー' });
+  const themes = header.getByRole('group', { name: '表示テーマ' });
+  assert.deepEqual(
+    await account.evaluate((button) => {
+      const style = getComputedStyle(button);
+      return [style.borderTopWidth, style.fontSize, style.fontWeight];
+    }),
+    ['0px', '14px', '400'],
+  );
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const narrow = width === 320;
+    assert.equal(await menuToggle.isVisible(), narrow);
+    assert.equal(await mainNav.isVisible(), !narrow);
+    const [accountBox, logoutBox, themeBox] = await Promise.all([
+      account.boundingBox(),
+      logout.boundingBox(),
+      themes.boundingBox(),
+    ]);
+    assert.ok(accountBox && logoutBox && themeBox);
+    assert.ok(accountBox.x + accountBox.width <= logoutBox.x);
+    assert.ok(
+      logoutBox.x + logoutBox.width <= themeBox.x ||
+        (narrow && logoutBox.y + logoutBox.height <= themeBox.y),
+    );
+    if (narrow) {
+      await menuToggle.click();
+      await mainNav.waitFor({ state: 'visible' });
+      await page.keyboard.press('Escape');
+      await mainNav.waitFor({ state: 'hidden' });
+    }
+    if (narrow) await account.press('Enter');
+    else await account.click();
+    const accountLinks = header.locator('.app-account-menu');
+    await accountLinks.getByRole('link', { name: '二要素認証' }).waitFor();
+    assert.equal(
+      await accountLinks.getByRole('button', { name: 'ログアウト' }).count(),
+      0,
+    );
+    const menuBounds = await accountLinks.boundingBox();
+    assert.ok(
+      menuBounds &&
+        menuBounds.x >= 0 &&
+        menuBounds.x + menuBounds.width <= width,
+    );
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await page.keyboard.press('Escape');
+    await accountLinks.waitFor({ state: 'hidden' });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await themes.getByRole('button', { name: 'ダーク' }).click();
+  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => document.activeElement.blur());
+  await page.screenshot({
+    path: path.join(output, 'header-authenticated-dark.png'),
+    animations: 'disabled',
+  });
+  await page.getByRole('button', { name: '新しいサイト', exact: true }).click();
+  await page.getByLabel('サイト名', { exact: true }).fill('共有の確認');
+  await page.getByRole('button', { name: '作成する', exact: true }).click();
+  await page.waitForURL('**/Explorer/Site/*');
+  const siteUrl = page.url();
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const share = page.getByRole('link', { name: '共有', exact: true });
+    await share.click();
+    const sharingDialog = page.getByRole('dialog', {
+      name: '共有の確認 の共有',
+    });
+    await sharingDialog.waitFor({ state: 'visible' });
+    await sharingDialog
+      .getByRole('heading', { name: 'ゲストアップロード受付' })
+      .waitFor();
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await page.keyboard.press('Escape');
+    await sharingDialog.waitFor({ state: 'hidden' });
+    await page.waitForURL(siteUrl);
+    assert.ok(await share.evaluate((link) => document.activeElement === link));
+  }
+  await page.setViewportSize({ width: 1440, height: 1100 });
   await page.goto(origin + '/Passkey');
   await page.screenshot({
     path: path.join(output, 'manage-empty.png'),
@@ -199,6 +357,12 @@ try {
     1,
   );
   const login = async () => {
+    const destination = '/Explorer?resume=passkey%20login';
+    await page.goto(origin + destination);
+    assert.equal(
+      new URL(page.url()).searchParams.get('ReturnUrl'),
+      destination,
+    );
     await page.getByRole('tab', { name: 'Passkey', exact: true }).click();
     await page
       .locator('[data-vv-login-panel="passkey"]')
@@ -207,7 +371,7 @@ try {
     await page
       .getByRole('button', { name: 'パスキーでログイン', exact: true })
       .click();
-    await page.waitForURL('**/Explorer*');
+    await page.waitForURL(origin + destination);
   };
   await login();
   for (const operation of ['rename', 'remove']) {
@@ -246,6 +410,10 @@ try {
           'light-dark-1440-320-no-overflow',
           'keyboard',
           'noJS',
+          'custom404',
+          'expiredPasswordSessionReturn',
+          'sharingDialogAndFocusReturn',
+          'passkeyReturnUrl',
           'passwordFresh',
           'nativeVirtualAuthenticatorRegistration',
           'passkeyLogin',

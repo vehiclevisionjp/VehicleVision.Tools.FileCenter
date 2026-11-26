@@ -5,54 +5,69 @@ SPDX-License-Identifier: Apache-2.0
 @model DriveLoginModel
 @{
     Page.Title = "ログイン";
+    ViewData["AccessScreen"] = true;
+    ViewData["LoginBrand"] = true;
     bool preferLocal = Model.LocalPasswordAllowed && Context.Request.Method == "POST" && !ViewData.ModelState.IsValid;
+    string? afterLogin = Model.ReturnUrl?.Split('?', 2)[0].TrimEnd('/').ToLowerInvariant() switch
+    {
+        "/uploader" or "/uploader/index" => "ファイルを送る",
+        "/u" or "/inbox" or "/inbox/index" => "ファイルを受け取る",
+        _ => null,
+    };
 }
-<div class="drive-auth-card uk-card uk-card-default app-card vv-card">
-    <h1>共有エクスプローラーにログイン</h1>
+<section class="app-login-card vv-card" aria-labelledby="login-title">
+    <p class="app-login-brand vv-brand">
+        <img class="vv-brand-icon" src="~/images/vfilecenter/favicon.svg" asp-append-version="true" width="32" height="32" alt="" />
+        <span>vFileCenter</span>
+    </p>
+    <h1 id="login-title">ログイン</h1>
+    @if (afterLogin != null)
+    {
+        <p class="vv-help">ログイン後に「@afterLogin」を開きます。</p>
+    }
     <partial name="_DriveNotice" />
     <div class="vv-login-methods" data-vv-login-tabs data-vv-login-selected="@(Model.SamlEnabled && !preferLocal ? "sso" : Model.LocalPasswordAllowed ? "local" : "passkey")">
         @if (Model.SamlEnabled)
         {
             <section id="filecenter-login-sso" data-vv-login-panel="sso" data-vv-login-label="SSO">
-                <h2 class="uk-h4" data-vv-login-heading>Google Workspace</h2>
+                <h2 data-vv-login-heading>Google Workspace</h2>
                 <p>組織のGoogle Workspaceアカウントを利用します。</p>
-                <a class="uk-button uk-button-primary" data-vv-login-action asp-controller="Saml" asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl">組織のアカウントでログイン（SAML）</a>
+                <a class="vv-btn vv-btn-primary" data-vv-login-action asp-controller="Saml" asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl">Google Workspace でログイン</a>
             </section>
         }
         @if (Model.LocalPasswordAllowed)
         {
             <section id="filecenter-login-local" data-vv-login-panel="local" data-vv-login-label="ID/PW">
-                <h2 class="uk-h4" data-vv-login-heading>ID・パスワード</h2>
+                <h2 data-vv-login-heading>ID・パスワード</h2>
                 <p>登録されたユーザーIDとパスワードでログインしてください。</p>
                 <form asp-action="Login" method="post" data-submit-once>
                     <input asp-for="ReturnUrl" type="hidden" />
-                    <div class="uk-margin"><label asp-for="UserName" class="uk-form-label">ユーザーID</label><input asp-for="UserName" class="uk-input" autocomplete="username" required /></div>
-                    <div class="uk-margin"><label asp-for="Password" class="uk-form-label">パスワード</label><input asp-for="Password" class="uk-input" autocomplete="current-password" required /></div>
-                    <button class="uk-button uk-button-primary" type="submit" data-vv-login-action data-submit-button>ログイン</button>
+                    <div class="vv-field"><label asp-for="UserName" class="vv-label">ユーザーID</label><input asp-for="UserName" class="vv-input" autocomplete="username" required /></div>
+                    <div class="vv-field"><label asp-for="Password" class="vv-label">パスワード</label><input asp-for="Password" class="vv-input" autocomplete="current-password" required /></div>
+                    <button class="vv-btn vv-btn-primary" type="submit" data-vv-login-action data-submit-button>ログイン</button>
                 </form>
             </section>
         }
         @if (Model.PasskeyEnabled)
         {
             <section id="filecenter-login-passkey" data-vv-login-panel="passkey" data-vv-login-label="Passkey">
-                <h2 class="uk-h4" data-vv-login-heading>パスキー</h2>
+                <h2 data-vv-login-heading>パスキー</h2>
                 <p>登録済みパスキーと端末の本人確認でログインします。必須の二要素認証は引き続き必要です。</p>
                 <form action="@Url.Action("Login", "Passkey")" data-passkey-login data-options="@Url.Action("LoginOptions", "Passkey")" data-complete="@Url.Action("Login", "Passkey")" method="post">
                     @Html.AntiForgeryToken()
-                    <div class="uk-margin"><label for="passkey-username" class="uk-form-label">ユーザーID</label><input id="passkey-username" class="uk-input" name="userName" autocomplete="username webauthn" required maxlength="256" /></div>
-                    <button class="uk-button uk-button-primary" type="button" data-vv-login-action data-passkey-login-button hidden>パスキーでログイン</button>
+                    <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                    <div class="vv-field"><label for="passkey-username" class="vv-label">ユーザーID</label><input id="passkey-username" class="vv-input" name="userName" autocomplete="username webauthn" required maxlength="256" /></div>
+                    <button class="vv-btn vv-btn-primary" type="button" data-vv-login-action data-passkey-login-button hidden>パスキーでログイン</button>
                     <p data-passkey-status role="status" aria-live="polite"></p>
                     <noscript><p>パスキーには JavaScript と対応ブラウザーが必要です。SSO または許可された接続元からのID・パスワードでログインしてください。</p></noscript>
                 </form>
             </section>
         }
     </div>
-    @if (!Model.LocalPasswordAllowed)
+    @if (!Model.SamlEnabled && !Model.PasskeyEnabled && !Model.LocalPasswordAllowed)
     {
-        <p class="uk-text-meta">この接続元ではID・パスワードによるログインを利用できません。</p>
+        <p>この接続元で利用できるログイン方法がありません。システム管理者にお問い合わせください。</p>
     }
-    <p class="uk-text-meta uk-margin-top">アカウントが不明な場合はシステム管理者へお問い合わせください。</p>
-    <a href="/">ゲスト・PINアクセスを利用する</a>
-</div>
+</section>
 
 

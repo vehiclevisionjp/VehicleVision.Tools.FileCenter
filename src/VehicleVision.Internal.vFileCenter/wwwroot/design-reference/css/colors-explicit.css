@@ -41,6 +41,12 @@
   --color-chart-seq-3: #80819f; /* 連続3 */
   --color-chart-seq-4: #4c4c75; /* 連続4 */
   --color-chart-seq-5: #17184b; /* 連続5 */
+  --color-over-limit: #0b1013; /* 黒橡 超過 */
+  --color-on-over-limit: #ffffff; /* 超過面の文字 */
+  --color-capacity-caution: #f8b500; /* 山吹色 */
+  --color-capacity-caution-strong: #806000; /* 山吹色 濃 */
+  --color-capacity-warning-strong: #96560f; /* 琥珀 濃 */
+  --color-capacity-unknown-strong: #595857; /* 墨 容量未確定 */
 }
 [data-theme="dark"] {
   color-scheme: dark;
@@ -81,4 +87,10 @@
   --color-chart-seq-3: #8d91c0; /* 連続3 */
   --color-chart-seq-4: #afb2df; /* 連続4 */
   --color-chart-seq-5: #d0d3ff; /* 連続5 */
+  --color-over-limit: #0b1013; /* 黒橡 超過 */
+  --color-on-over-limit: #ffffff; /* 超過面の文字 */
+  --color-capacity-caution: #f8b500; /* 山吹色 */
+  --color-capacity-caution-strong: #806000; /* 山吹色 濃 */
+  --color-capacity-warning-strong: #96560f; /* 琥珀 濃 */
+  --color-capacity-unknown-strong: #595857; /* 墨 容量未確定 */
 }

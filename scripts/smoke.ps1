@@ -93,7 +93,7 @@ function Assert-True([bool]$Condition, [string]$Message) {
 function Get-Html([string]$Route) {
     return $http.GetStringAsync($baseUrl + $Route).GetAwaiter().GetResult()
 }
-function Post-Form([string]$Url, [hashtable]$Fields, [bool]$WithFile = $false, [int]$ExpectedStatus = 200) {
+function Post-Form([string]$Url, [hashtable]$Fields, [bool]$WithFile = $false, [int]$ExpectedStatus = 200, [Net.Http.HttpClient]$Client = $http) {
     $form = [Net.Http.MultipartFormDataContent]::new()
     try {
         foreach ($key in $Fields.Keys) { $form.Add([Net.Http.StringContent]::new([string]$Fields[$key]), $key) }
@@ -101,7 +101,7 @@ function Post-Form([string]$Url, [hashtable]$Fields, [bool]$WithFile = $false, [
             $bytes = [Text.Encoding]::UTF8.GetBytes('FileCenter frontend integration sample.')
             $form.Add([Net.Http.ByteArrayContent]::new($bytes), 'file_1', 'sample.txt')
         }
-        $response = $http.PostAsync($Url, $form).GetAwaiter().GetResult()
+        $response = $Client.PostAsync($Url, $form).GetAwaiter().GetResult()
         try {
             if ([int]$response.StatusCode -ne $ExpectedStatus) { throw "Unexpected HTTP status: $([int]$response.StatusCode), expected $ExpectedStatus" }
             return $response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
@@ -128,7 +128,6 @@ try {
     }
     Assert-True (Test-Path (Join-Path $runtimeRoot 'Local/App_VehicleVision.Internal.FileCenter/Config/AppSettings/WebServer.json')) 'Existing runtime application identity is preserved'
     Assert-True (-not (Test-Path (Join-Path $testRoot 'Local/App_IPA.DN.FileCenter'))) 'Legacy identity is not created'
-    Assert-True ($homeHtml.Contains('data-upload-input') -and $homeHtml.Contains('data-upload-row hidden="hidden"')) 'Razor upload rows and hidden state rendered'
     Assert-True ($homeHtml.Contains('/dist/css/site.css?v=') -and $homeHtml.Contains('/dist/js/site.js?v=')) 'Versioned local assets referenced'
     Assert-True ($homeHtml.Contains('vv-header vv-app-header') -and $homeHtml.Contains('vv-brand-icon') -and $homeHtml.Contains('width="32"')) 'Published layout uses the common product header'
     $header = [regex]::Match($homeHtml, '<header[\s\S]*?</header>').Value
@@ -145,9 +144,10 @@ try {
         Assert-True ($loginHtml.Contains('data-vv-login-panel="local"') -eq $localAvailable) 'Login exposes the local panel only for approved office clients'
         Assert-True ($loginHtml.Contains('data-vv-login-panel="sso"') -eq $ssoAvailable) 'Login exposes SSO only when it is configured'
         Assert-True ($loginHtml -notmatch '<section[^>]*data-vv-login-panel[^>]*\shidden(?:\s|=|>)') 'Both available methods remain visible without JavaScript'
-        Assert-True ($loginHtml.Contains('href="/"')) 'Guest and PIN access remains outside the login panels'
+        Assert-True (-not $loginHtml.Contains('ゲスト・PINアクセスを利用する')) 'Login page does not offer a guest shortcut to transfer creation'
         if ($ssoAvailable) {
             Assert-True ($loginHtml.Contains('data-vv-login-selected="sso"')) 'Initial login prefers SSO'
+            Assert-True ($loginHtml.Contains('Google Workspace でログイン')) 'SSO uses the shared action label'
             Assert-True ($loginHtml.Contains('/Saml/Login?returnUrl=')) 'SSO retains its server authentication route and return URL'
         }
         if ($localAvailable) {
@@ -166,7 +166,7 @@ try {
             Assert-True ($invalidLogin.Contains('value="/Explorer?loginqa=1"')) 'Failed login preserves its local return URL'
         } else {
             Assert-True (-not $loginHtml.Contains('name="Password"')) 'Disallowed ID and password inputs are not emitted'
-            $deleteForm = Get-Html '/delete/'
+            $deleteForm = Get-Html '/Invite/991231_000_login-check'
             $loginToken = [Net.WebUtility]::HtmlDecode([regex]::Match($deleteForm, 'name="__RequestVerificationToken"[^>]*value="([^"]+)"').Groups[1].Value)
             [void](Post-Form ($baseUrl + '/Account/Login') @{ UserName = 'login-ui-missing'; Password = 'UI-only-password-123!'; __RequestVerificationToken = $loginToken } $false 403)
             Assert-True $true 'Disallowed local login still fails on the server with valid CSRF protection'
@@ -174,7 +174,15 @@ try {
         return
     }
 
-    foreach ($route in @('/u/', '/delete/', '/AppSettings/')) {
+    $loginPage = Get-Html '/Account/Login'
+    $loginToken = [Net.WebUtility]::HtmlDecode([regex]::Match($loginPage, 'name="__RequestVerificationToken"[^>]*value="([^"]+)"').Groups[1].Value)
+    $credentials = Get-Content -Raw (Join-Path $configRoot 'Identity/InitialAdministrator.json') | ConvertFrom-Json
+    [void](Post-Form ($baseUrl + '/Account/Login') @{ UserName = $credentials.UserName; Password = $credentials.Password; ReturnUrl = '/'; __RequestVerificationToken = $loginToken })
+    $uploadHtml = Get-Html '/Uploader'
+    Assert-True ($uploadHtml.Contains('data-upload-input') -and $uploadHtml.Contains('data-upload-row hidden="hidden"')) 'Razor upload rows and hidden state rendered after login'
+    Assert-True ($uploadHtml -notmatch 'name="(urlhint|zip|veryshort|log)"' -and $uploadHtml.Contains('data-submit-progress=')) 'Send form hides retired controls and prepares visible submission progress'
+    $uploadToken = [Net.WebUtility]::HtmlDecode([regex]::Match($uploadHtml, 'name="__RequestVerificationToken"[^>]*value="([^"]+)"').Groups[1].Value)
+    foreach ($route in @('/u/', '/urls', '/AppSettings/')) {
         $html = Get-Html $route
         Assert-True ($html.Contains('app-main')) "Route $route rendered with shared layout"
     }
@@ -183,13 +191,31 @@ try {
     Assert-True ($css.Contains('.uk-button') -and $css -notmatch 'url\([^)]*webfonts') 'UIkit CSS served without missing icon fonts'
     Assert-True ($js.Contains('data-copy-target')) 'JavaScript bundle served'
 
-    $fields = @{ json = 'true'; getfile = 'false'; getdir = 'false'; auth = 'false'; zip = 'false'; days = '1'; log = 'true'; dirname_1 = 'sample-dir' }
+    $fields = @{ json = 'true'; getfile = 'false'; getdir = 'false'; auth = 'false'; zip = 'true'; days = '1'; log = 'false'; veryshort = 'true'; urlhint = 'obsolete-sender'; dirname_1 = 'sample-dir'; __RequestVerificationToken = $uploadToken }
     $result = Post-Form ($baseUrl + '/Uploader/Upload') $fields $true | ConvertFrom-Json
     Assert-True ($result.NumFiles -eq 1) 'Named file_1 upload accepted'
-    $bytes = $http.GetByteArrayAsync($result.GeneratedUrlFirstFileAuthCredentialDirect).GetAwaiter().GetResult()
-    Assert-True ([Text.Encoding]::UTF8.GetString($bytes) -eq 'FileCenter frontend integration sample.') 'Uploaded file downloads unchanged'
+    $external = [Net.Http.HttpClient]::new()
+    try {
+        $direct = $external.GetAsync($result.GeneratedUrlFirstFileDirect).GetAwaiter().GetResult()
+        try { Assert-True ([int]$direct.StatusCode -eq 401) 'Direct download without an invitation is rejected even if auth=false was posted' }
+        finally { $direct.Dispose() }
+        $invitePage = $external.GetStringAsync($result.GeneratedUrlDownloadInviteWithCode).GetAwaiter().GetResult()
+        $bytes = $external.GetByteArrayAsync($result.GeneratedUrlFirstFileDirect).GetAwaiter().GetResult()
+        Assert-True ($invitePage.Contains('sample-dir') -and [Text.Encoding]::UTF8.GetString($bytes) -eq 'FileCenter frontend integration sample.') 'Code-bearing link opens the directory and files for a guest'
+        Assert-True (!$result.IsZipped -and $result.GeneratedUrlDir -match '_[a-z0-9]{16}/$' -and $invitePage.Contains('_accesslog')) 'Retired send flags cannot change the URL, enable ZIP, or disable access logs'
+    } finally { $external.Dispose() }
+    $manualExternal = [Net.Http.HttpClient]::new()
+    try {
+        $manualPage = $manualExternal.GetStringAsync($result.GeneratedUrlDownloadInvite).GetAwaiter().GetResult()
+        Assert-True ($manualPage.Contains('id="invitation-code"') -and !$manualPage.Contains('sample-dir')) 'A download invite without a code prompts before granting access'
+        $inviteToken = [Net.WebUtility]::HtmlDecode([regex]::Match($manualPage, 'name="__RequestVerificationToken"[^>]*value="([^"]+)"').Groups[1].Value)
+        $denied = Post-Form $result.GeneratedUrlDownloadInvite @{code='wrong-invite';__RequestVerificationToken=$inviteToken} -Client $manualExternal
+        Assert-True ($denied.Contains('id="invitation-code"') -and !$denied.Contains('sample-dir')) 'An incorrect download invitation cannot unlock the share'
+        $opened = Post-Form $result.GeneratedUrlDownloadInvite @{code=$result.GeneratedPassword;__RequestVerificationToken=$inviteToken} -Client $manualExternal
+        Assert-True ($opened.Contains('sample-dir')) 'Correct separately entered download invitation opens the share'
+    } finally { $manualExternal.Dispose() }
 
-    $encryptedFields = @{ json = 'true'; getfile = 'false'; getdir = 'false'; auth = 'true'; zip = 'false'; days = '1'; log = 'true' }
+    $encryptedFields = @{ json = 'true'; getfile = 'false'; getdir = 'false'; auth = 'true'; zip = 'false'; days = '1'; log = 'true'; __RequestVerificationToken = $uploadToken }
     $encrypted = Post-Form ($baseUrl + '/Uploader/Upload') $encryptedFields $true | ConvertFrom-Json
     $encryptedRequest = [Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Get, $encrypted.GeneratedUrlFirstFileDirect)
     $encodedCredentials = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($encrypted.GeneratedUserName + ':' + $encrypted.GeneratedPassword))
@@ -197,39 +223,61 @@ try {
     $encryptedResponse = $http.SendAsync($encryptedRequest).GetAwaiter().GetResult()
     try { [void]$encryptedResponse.EnsureSuccessStatusCode(); $decryptedBytes = $encryptedResponse.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult() } finally { $encryptedResponse.Dispose(); $encryptedRequest.Dispose() }
     Assert-True ([Text.Encoding]::UTF8.GetString($decryptedBytes) -eq 'FileCenter frontend integration sample.') 'Legacy encrypted files download unchanged'
-    $encryptedFields.auth = 'false'; $encryptedFields.zip = 'true'
-    $archive = Post-Form ($baseUrl + '/Uploader/Upload') $encryptedFields $true | ConvertFrom-Json
-    $zipBytes = $http.GetByteArrayAsync($archive.GeneratedUrlFirstFileAuthCredentialDirect).GetAwaiter().GetResult()
-    Assert-True ($zipBytes.Length -gt 4 -and $zipBytes[0] -eq 0x50 -and $zipBytes[1] -eq 0x4b) 'Legacy ZIP writer works with random-access storage'
-
     $fields.json = 'false'
     $resultHtml = Post-Form ($baseUrl + '/Uploader/Upload') $fields $true
     Assert-True ($resultHtml.Contains('data-copy-target="textbody"') -and $resultHtml.Contains('language-json')) 'Upload result renders copy action and JSON'
     $createForm = Get-Html '/u/'
+    Assert-True ($createForm -notmatch 'name="(email|urlhint|veryshort|log)"' -and $createForm.Contains('data-submit-progress=')) 'Receive form hides retired controls and prepares visible creation progress'
     $createToken = [Net.WebUtility]::HtmlDecode([regex]::Match($createForm, 'name="__RequestVerificationToken"[^>]*value="([^"]+)"').Groups[1].Value)
-    $guestHtml = Post-Form ($baseUrl + '/u/Create') @{ auth = 'false'; days = '1'; log = 'true'; urlhint = 'manual-demo'; __RequestVerificationToken = $createToken }
+    $guestHtml = Post-Form ($baseUrl + '/u/Create') @{ auth = 'false'; days = '1'; log = 'false'; veryshort = 'true'; email = 'unused@example.invalid'; urlhint = 'obsolete-receiver'; __RequestVerificationToken = $createToken }
     $json = [regex]::Match($guestHtml, '<code class="language-json">([\s\S]*?)</code>').Groups[1].Value
     $guest = [Net.WebUtility]::HtmlDecode($json) | ConvertFrom-Json
     Assert-True ($guest.GeneratedUrlUploadDir -like "$baseUrl/u/*") 'Guest area created with a local upload URL'
+    Assert-True ($guest.GeneratedInboxUploadPassword.Length -eq 24 -and $guest.GeneratedUrlDir -match '_[a-z0-9]{16}/$') 'Retired receive fields do not change invites'
     $guestForm = $http.GetStringAsync($guest.GeneratedUrlUploadDir).GetAwaiter().GetResult()
     Assert-True ($guestForm.Contains('data-upload-input')) 'Guest upload form renders shared file selector'
     $guestResult = Post-Form $guest.GeneratedUrlUploadDir @{ json = 'false'; getfile = 'false'; getdir = 'false' } $true
     Assert-True ($guestResult.Contains('data-copy-target="textbody"')) 'Guest upload result renders'
 
     $overwritten = Post-Form $guest.GeneratedUrlUploadDir @{ json = 'true'; getfile = 'false'; getdir = 'false' } $true | ConvertFrom-Json
-    $overwrittenBytes = $http.GetByteArrayAsync($overwritten.GeneratedUrlFirstFileAuthCredentialDirect).GetAwaiter().GetResult()
+    $withoutOwnerCredentials = $http.GetAsync($overwritten.GeneratedUrlFirstFileDirect).GetAwaiter().GetResult()
+    try { Assert-True ([int]$withoutOwnerCredentials.StatusCode -eq 401) 'A receive invitation does not grant access to uploaded files' }
+    finally { $withoutOwnerCredentials.Dispose() }
+    $ownerDownload = [Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Get, $overwritten.GeneratedUrlFirstFileDirect)
+    $ownerCredentials = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($guest.GeneratedUserName + ':' + $guest.GeneratedPassword))
+    $ownerDownload.Headers.Authorization = [Net.Http.Headers.AuthenticationHeaderValue]::new('Basic', $ownerCredentials)
+    $ownerResponse = $http.SendAsync($ownerDownload).GetAwaiter().GetResult()
+    try { [void]$ownerResponse.EnsureSuccessStatusCode(); $overwrittenBytes = $ownerResponse.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult() }
+    finally { $ownerResponse.Dispose(); $ownerDownload.Dispose() }
     Assert-True ([Text.Encoding]::UTF8.GetString($overwrittenBytes) -eq 'FileCenter frontend integration sample.') 'Legacy overwrite and history rotation preserve the uploaded file'
 
-    [void](Post-Form ($baseUrl + '/delete/') @{ url = $result.GeneratedUrlDirAuthCredentialDirect; code = $result.DeleteCode } $false 400)
-    Write-Output 'PASS Emergency deletion rejects requests without antiforgery token'
-    $deleteForm = Get-Html '/delete/'
+    [void]$http.GetStringAsync($result.GeneratedUrlDownloadInviteWithCode).GetAwaiter().GetResult()
+    $urlList = Get-Html '/urls'
+    Assert-True ((Get-Html '/delete/').Contains('<h1>URL 管理</h1>')) 'Previous delete URL redirects to URL management'
+    $ownedRow = [regex]::Matches([Net.WebUtility]::HtmlDecode($urlList), '<tr>[\s\S]*?</tr>') | Where-Object { $_.Value.Contains($result.GeneratedUrlDownloadInviteWithCode) } | Select-Object -First 1
+    $removePath = [regex]::Match($ownedRow.Value, '/urls/send/[a-f0-9-]+').Value
+    Assert-True ([bool]$removePath) 'URL management lists the send link for its signed-in owner'
+    [void](Post-Form ($baseUrl + $removePath) @{ confirmed = 'true' } $false 400)
+    $deleteForm = Get-Html $removePath
     $token = [Net.WebUtility]::HtmlDecode([regex]::Match($deleteForm, 'name="__RequestVerificationToken"[^>]*value="([^"]+)"').Groups[1].Value)
     Assert-True (-not [string]::IsNullOrEmpty($token)) 'Delete form includes antiforgery token'
-    $deleted = Post-Form ($baseUrl + '/delete/') @{ url = $result.GeneratedUrlDirAuthCredentialDirect; code = $result.DeleteCode; __RequestVerificationToken = $token }
-    Assert-True ($deleted.Contains('指定された URL は緊急削除されました')) 'Emergency deletion accepts generated code'
-    $download = $http.GetAsync($result.GeneratedUrlFirstFileAuthCredentialDirect).GetAwaiter().GetResult()
+    [void](Post-Form ($baseUrl + $removePath) @{ __RequestVerificationToken = $token } $false 400)
+    $deleted = Post-Form ($baseUrl + $removePath) @{ confirmed = 'true'; __RequestVerificationToken = $token }
+    Assert-True (!$deleted.Contains($removePath)) 'Confirmed deletion removes the link from URL management'
+    $download = $http.GetAsync($result.GeneratedUrlFirstFileDirect).GetAwaiter().GetResult()
     try { Assert-True (-not $download.IsSuccessStatusCode) 'Deleted URL rejects downloads' }
     finally { $download.Dispose() }
+    if (!$Serve) {
+        $receiveRow = [regex]::Matches([Net.WebUtility]::HtmlDecode($deleted), '<tr>[\s\S]*?</tr>') | Where-Object { $_.Value.Contains($guest.GeneratedUrlUploadDir) } | Select-Object -First 1
+        $receiveRemove = [regex]::Match($receiveRow.Value, '/urls/receive/[a-f0-9-]+').Value
+        Assert-True ([bool]$receiveRemove) 'URL management lists the receive link for its owner'
+        $receiveConfirmation = Get-Html $receiveRemove
+        $receiveToken = [Net.WebUtility]::HtmlDecode([regex]::Match($receiveConfirmation, 'name="__RequestVerificationToken"[^>]*value="([^"]+)"').Groups[1].Value)
+        [void](Post-Form ($baseUrl + $receiveRemove) @{ confirmed='true'; __RequestVerificationToken=$receiveToken })
+        $closedReceipt = $http.GetAsync($guest.GeneratedUrlUploadDir).GetAwaiter().GetResult()
+        try { Assert-True ([int]$closedReceipt.StatusCode -eq 404) 'Deleting a receive URL closes its box and guest link' }
+        finally { $closedReceipt.Dispose() }
+    }
     & (Join-Path $PSScriptRoot 'drive-smoke.ps1') -BaseUrl $baseUrl -RuntimeRoot $runtimeRoot
     if ($Serve) {
         @{ BaseUrl = $baseUrl; RuntimeRoot = $runtimeRoot; GuestUrl = $guest.GeneratedUrlUploadDir } | ConvertTo-Json | Set-Content (Join-Path $repoRoot 'TestResults/manual-session.json') -Encoding UTF8

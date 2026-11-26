@@ -3,6 +3,8 @@
 
 using System;
 using System.IO;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication;
@@ -69,6 +71,36 @@ public sealed record DriveInfrastructureSettings
             string value = DataProtectionCertificateThumbprint.Replace(" ", "");
             if (value.Length != 40 || !System.Linq.Enumerable.All(value, char.IsAsciiHexDigit)) throw new ArgumentException("Invalid Data Protection certificate thumbprint.");
         }
+    }
+
+    internal X509Certificate2 LoadDataProtectionCertificateFromStore()
+    {
+        string thumbprint = DataProtectionCertificateThumbprint.Replace(" ", "");
+        var now = DateTime.Now;
+        foreach (var location in new[] { StoreLocation.CurrentUser, StoreLocation.LocalMachine })
+        {
+            using var store = new X509Store(StoreName.My, location);
+            try
+            {
+                store.Open(OpenFlags.ReadOnly | OpenFlags.OpenExistingOnly);
+            }
+            catch (CryptographicException)
+            {
+                continue;
+            }
+
+            // An explicitly pinned encryption certificate does not need a public trust chain.
+            foreach (var certificate in store.Certificates.Find(X509FindType.FindByThumbprint, thumbprint, validOnly: false))
+            {
+                if (certificate.NotBefore <= now && certificate.NotAfter > now && certificate.HasPrivateKey)
+                {
+                    using var rsa = certificate.GetRSAPrivateKey();
+                    if (rsa != null) return certificate;
+                }
+                certificate.Dispose();
+            }
+        }
+        throw new InvalidOperationException("The configured Data Protection certificate must be installed, currently valid and have an RSA private key.");
     }
 
     public void ConfigureDatabase(DbContextOptionsBuilder builder, DrivePaths paths)

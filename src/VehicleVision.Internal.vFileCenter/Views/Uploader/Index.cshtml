@@ -46,19 +46,6 @@ SPDX-License-Identifier: Apache-2.0
 
             <div class="uk-margin-medium" aria-hidden="true"></div>
 
-            <div class="form-field">
-                <label class="uk-form-label" for="urlhint">生成する URL に使用する文字列 (オプション):</label>
-                <div class="form-control with-leading-icon">
-                    <input class="uk-input" type="text" placeholder="このアップローダで生成される URL の一部として使用される文字列を指定します。(英数字のみ、32 文字以内)" name="urlhint" value="" id="urlhint">
-                    <span class="field-icon">
-                        <span class="material-symbols-rounded app-icon" aria-hidden="true">folder</span>
-                    </span>
-                </div>
-                <p class="app-help">
-                    本システムではランダムで推測されにくい URL を自動生成しますが、ここで文字列を指定すると、その文字列を一部にできるだけ含んだ URL を生成するようになります。16 文字以内を推奨します。
-                </p>
-            </div>
-
             <div class="uk-margin-medium" aria-hidden="true"></div>
 
             <div class="form-field">
@@ -67,31 +54,12 @@ SPDX-License-Identifier: Apache-2.0
 
             <div class="form-field form-row">
                 <div class="form-label-column">
-                    <label class="uk-form-label">ユーザー認証の有効化:</label>
+                    <span class="uk-form-label">外部への共有</span>
                 </div>
                 <div class="form-field-body">
                     <div class="form-field">
                         <div class="form-control">
-                            <label class="">
-                                <input class="uk-checkbox" type="checkbox" name="auth" value="true" @Model.Auth._BoolToChecked()>
-                                <span class="material-symbols-rounded app-icon" aria-hidden="true">lock</span> ユーザー認証を有効にする (すべてのファイルがアップロード時に XTS-AES256 で強力に暗号化されサーバー上に格納されます。複雑なパスワードが乱数で自動生成されます。パスワードが暗号化の鍵としても使われます。パスワードを知らない限り、サーバー管理者やクラウド事業者であってもファイルの内容を解読することはできません)<br>※ ユーザー認証を無効にしている場合は、URL を知っている人は誰でもファイルにアクセスできます。
-                            </label>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="form-field form-row">
-                <div class="form-label-column">
-                    <label class="uk-form-label">暗号化 ZIP ファイルに変換:</label>
-                </div>
-                <div class="form-field-body">
-                    <div class="form-field">
-                        <div class="form-control">
-                            <label class="">
-                                <input class="uk-checkbox" type="checkbox" name="zip" value="true" @Model.Zip._BoolToChecked()>
-                                <span class="material-symbols-rounded app-icon" aria-hidden="true">description</span> すべてのファイルを 1 つの暗号化 ZIP ファイルに変換して格納する (ZIP のパスワードは乱数で自動生成されます)
-                            </label>
+                            <p>受け取り相手には、招待コード入りの URL または URL と招待コードを別々に共有できます。</p>
                         </div>
                     </div>
                 </div>
@@ -102,11 +70,11 @@ SPDX-License-Identifier: Apache-2.0
             <div class="form-field">
                 <div class="form-control">
                     <button class="uk-button uk-button-primary uk-text-bold" type="submit" data-submit-button>
-                        <span class="material-symbols-rounded app-icon" aria-hidden="true">upload</span>&nbsp;ファイルをアップロード
+                        <span class="material-symbols-rounded app-icon" aria-hidden="true">upload</span> <span data-submit-progress="アップロード中…">ファイルをアップロード</span>
                     </button>
                 </div>
                 <p class="app-help">
-                    このアップロードボタンは、1 回だけクリックしてください。何度もクリックしないでください。送信には、回線速度とファイルのサイズにより、かなりの時間がかかる場合があります。Web ブラウザのプログレスバーが止まったように見えることがありますが、ブラウザを操作せずに、そのままお待ちください。目安として、1 分の時間で、ADSL 回線の場合 10 Mbytes、光ファイバー回線の場合 100 Mbytes 程度のアップロードができます。モバイル回線などでは ADSL の 10 ～ 100 倍の時間がかかります。
+                    アップロードが完了するまでページを閉じずにお待ちください。
                 </p>
             </div>
 
@@ -136,22 +104,6 @@ SPDX-License-Identifier: Apache-2.0
 
             <div class="form-field form-row">
                 <div class="form-label-column">
-                    <label class="uk-form-label">できる限り短い URL を生成:</label>
-                </div>
-                <div class="form-field-body">
-                    <div class="form-field">
-                        <div class="form-control">
-                            <label class="">
-                                <input class="uk-checkbox" type="checkbox" name="veryshort" value="true" @Model.VeryShort._BoolToChecked()>
-                                <span class="material-symbols-rounded app-icon" aria-hidden="true">edit</span> できる限り短い URL を生成します。電話や目視などで URL を伝えたり入力したりする際に便利です。
-                            </label>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="form-field form-row">
-                <div class="form-label-column">
                     <label class="uk-form-label">有効期限の設定:</label>
                 </div>
                 <div class="form-field-body">
@@ -171,35 +123,7 @@ SPDX-License-Identifier: Apache-2.0
                 </div>
             </div>
 
-            <div class="form-field form-row">
-                <div class="form-label-column">
-                    <label class="uk-form-label">アクセスログ確認機能の有効化:</label>
-                </div>
-                <div class="form-field-body">
-                    <div class="form-field">
-                        <div class="form-control">
-                            <label class="">
-                                <input class="uk-checkbox" type="checkbox" name="log" value="true" @Model.Log._BoolToChecked()>
-                                <span class="material-symbols-rounded app-icon" aria-hidden="true">search</span> 生成された URL へのアクセス試行やファイルのダウンロードのアクセスログの確認機能を有効にする
-                            </label>
-                        </div>
-                    </div>
-                </div>
-            </div>
 
-
-            <div class="uk-margin-medium" aria-hidden="true"></div>
-            <hr>
-
-            <div class="form-field">
-                <label class="uk-form-label">コンピュータ技術者向け情報:</label>
-            </div>
-
-            <p>UNIX の curl コマンドを以下のように用いると、1 つまたは複数のファイルをコマンドラインからアップロードし、結果の JSON を受け取ることができ便利です。</p>
-            <button class="uk-button uk-button-default uk-text-bold" type="button" data-copy-target="textbody"><span class="material-symbols-rounded app-icon" aria-hidden="true">content_copy</span>&nbsp;以下のコマンドラインをクリップボードにコピーする</button>
-            <div class="form-control">
-                <textarea class="uk-textarea copy-text" id="textbody" readonly aria-label="共有用の本文またはコマンド">@ViewBag.curl</textarea>
-            </div>
         </div>
     </div>
 </form>

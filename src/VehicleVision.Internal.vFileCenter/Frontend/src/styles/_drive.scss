@@ -5,6 +5,51 @@
   max-width: 1500px;
 }
 
+.app-explorer {
+  .app-nav-links a,
+  .drive-sidebar > a,
+  .uk-breadcrumb > * > * {
+    font-size: var(--fs-sm);
+    line-height: var(--leading-body);
+  }
+
+  :is(.app-main, .uk-modal) {
+    h1 {
+      font-size: var(--fs-xl);
+      line-height: var(--leading-heading);
+    }
+
+    h2 {
+      font-size: var(--fs-lg);
+      line-height: var(--leading-heading);
+    }
+
+    .uk-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-1);
+      min-height: var(--control-h);
+      font-size: var(--fs-sm);
+      line-height: var(--leading-control);
+    }
+
+    .uk-button-small {
+      min-height: 32px;
+      font-size: var(--fs-xs);
+    }
+  }
+
+  .uk-table {
+    font-size: var(--fs-sm);
+    line-height: var(--leading-body);
+
+    th {
+      font-size: inherit;
+    }
+  }
+}
+
 .drive-shell {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
@@ -25,7 +70,6 @@
     padding: 0.85rem 1rem;
     border-radius: 0.6rem;
     color: var(--color-text-muted);
-    font-size: 0.9rem;
     text-decoration: none;
 
     &:hover {
@@ -71,6 +115,11 @@
   }
 }
 
+.drive-heading-actions {
+  justify-content: flex-end;
+  margin-inline-start: auto;
+}
+
 .drive-eyebrow {
   margin: 0 0 0.3rem;
   font-size: 0.75rem;
@@ -87,7 +136,6 @@
 
   .uk-button {
     padding-inline: 0.9rem;
-    font-size: 0.8rem;
   }
 
   [data-selection-count] {
@@ -131,12 +179,10 @@
 
   th {
     color: var(--color-text-muted);
-    font-size: 0.8rem;
   }
 
   td {
     vertical-align: middle;
-    font-size: 0.85rem;
   }
 
   tr.is-selected {
@@ -200,15 +246,29 @@
   max-width: 480px;
   margin-inline: auto;
 
-  @media screen and (width <= 360px) {
-    &:has(> .vv-login-methods) {
-      padding-inline: var(--space-3);
-    }
-  }
-
   h1 {
     font-size: 1.5rem;
   }
+}
+
+.app-main:has(.app-login-card) {
+  padding: var(--space-12) var(--space-4);
+
+  @media screen and (width <= 480px) {
+    padding-top: var(--space-6);
+  }
+}
+
+.app-login-card {
+  max-width: 460px;
+  margin-inline: auto;
+}
+
+.app-login-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
 }
 
 .drive-drop-zone {
@@ -238,16 +298,6 @@
 
 .drive-secret {
   overflow-wrap: anywhere;
-}
-
-.app-account-menu {
-  max-width: 260px;
-
-  a,
-  button {
-    display: block;
-    margin-block: 0.3rem;
-  }
 }
 
 @media screen and (width <= 900px) {

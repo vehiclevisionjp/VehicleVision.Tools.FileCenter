@@ -580,8 +580,17 @@ public partial class LocalFileSystem : FileSystem
     {
         if (Env.IsWindows)
         {
-            var sddl = Win32GetFileOrDirectorySecuritySddlInternal(Path.Combine(Env.Win32_SystemDir, "ntoskrnl.exe"), false, AccessControlSections.Access);
-            Dbg.TestTrue(sddl!._InStri(":"));
+            // Restricted hosts can inspect files they own even when system files are inaccessible.
+            string testFile = Path.GetTempFileName();
+            try
+            {
+                var sddl = Win32GetFileOrDirectorySecuritySddlInternal(testFile, false, AccessControlSections.Access);
+                Dbg.TestTrue(sddl != null && sddl.Contains(':'));
+            }
+            finally
+            {
+                File.Delete(testFile);
+            }
         }
     }
 

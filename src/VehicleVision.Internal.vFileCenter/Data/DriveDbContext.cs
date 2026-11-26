@@ -19,6 +19,10 @@ public sealed class DriveUser : IdentityUser
 
 public sealed class DriveGroup
 {
+    public static readonly Guid EveryoneId = new("c13efe13-932c-43cc-a720-74ca7d7574ad");
+    // The slash keeps this name outside the names accepted by user-managed groups.
+    internal const string EveryoneName = "vFileCenter/system/everyone";
+
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Name { get; set; } = "";
 }
@@ -36,6 +40,7 @@ public sealed class DriveSite
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Name { get; set; } = "";
     public string OwnerId { get; set; } = "";
+    // Existing databases retain this column for compatibility with earlier releases.
     public bool AllowFolderCreation { get; set; } = true;
     public bool IsDeleted { get; set; }
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;

@@ -3,59 +3,108 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System;
-using System.Collections.Generic;
-using System.Diagnostics;
+using System.IO;
 using System.Linq;
+using System.Security.Claims;
+using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-
+using Microsoft.EntityFrameworkCore;
 using VehicleVision.Internal.Cores.Basic;
 using VehicleVision.Internal.Cores.Helper.Basic;
-using static VehicleVision.Internal.Cores.Globals.Basic;
-
-using VehicleVision.Internal.Cores.Web;
-using VehicleVision.Internal.Cores.Helper.Web;
-using static VehicleVision.Internal.Cores.Globals.Web;
-
-
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Diagnostics;
-
-using VehicleVision.Internal.vFileCenter;
-using System.Threading;
+using VehicleVision.Internal.vFileCenter.Data;
+using VehicleVision.Internal.vFileCenter.Models;
+using VehicleVision.Internal.vFileCenter.Services;
 
 namespace VehicleVision.Internal.vFileCenter.Controllers;
 
-[AutoValidateAntiforgeryToken]
-public class DeleteController : Controller
+[Authorize, AutoValidateAntiforgeryToken, Route("urls")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class DeleteController(Server server, DriveDbContext db, DriveGuestLinks guests, DriveSentUrls sentUrls) : Controller
 {
-    readonly Server Server;
+    private string OwnerId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+    private string ClientIp => HttpContext.Connection.RemoteIpAddress?._UnmapIPv4()?.ToString() ?? "";
 
-    public DeleteController(Server server)
+    [AllowAnonymous, HttpGet("/delete")]
+    public IActionResult PreviousUrl() => RedirectToAction(nameof(Index));
+
+    [HttpGet("")]
+    public async Task<IActionResult> Index(CancellationToken cancel)
     {
-        this.Server = server;
+        var sent = await sentUrls.ListAsync(OwnerId, cancel);
+        var received = await OwnedInboxes().AsNoTracking().ToListAsync(cancel);
+        return View(sent.Select(Sent).Concat(received.Select(Received)).OrderByDescending(x => x.CreatedUtc).ToArray());
     }
 
-    [HttpGet]
-    public IActionResult Index()
+    [HttpGet("{kind}/{id:guid}")]
+    public async Task<IActionResult> Confirm(string kind, Guid id, CancellationToken cancel)
     {
-        DeleteForm delete = new DeleteForm();
-
-        return View("Index", delete);
+        if (kind == "send" && await sentUrls.FindAsync(OwnerId, id, cancel) is { } sent)
+            return View(Sent(sent));
+        if (kind == "receive" && await OwnedInboxes().SingleOrDefaultAsync(x => x.Id == id, cancel) is { } inbox)
+            return View(Received(inbox));
+        return NotFound();
     }
 
-    [HttpPost]
-    public async Task<IActionResult> IndexAsync([FromForm] DeleteForm delete, CancellationToken cancel)
+    [HttpPost("{kind}/{id:guid}")]
+    public async Task<IActionResult> Remove(string kind, Guid id, bool confirmed, CancellationToken cancel)
     {
-        bool authed = User.IsInRole(Services.DriveAccess.Administrator);
-
-        if (delete.Force && authed == false && delete.Code._IsEmpty())
+        if (!confirmed) return BadRequest();
+        if (kind == "send" && await sentUrls.FindAsync(OwnerId, id, cancel) is { } sent)
         {
-            throw new CoresException("強制削除機能がチェックされていますが、システム管理者モードでログインしていません。ページ上部の「システム設定」ボタンをクリックして、システム管理者モードでログインしてから続行してください。");
+            await server.DeleteAsync(DateTimeOffset.Now, ClientIp, sent.Result.GeneratedUrlDir, sent.Result.DeleteCode,
+                force: false, cancel: cancel, missingOrDeletedIsSuccess: true);
+            await sentUrls.DeleteAsync(OwnerId, id, cancel);
         }
+        else if (kind == "receive" && await OwnedInboxes().SingleOrDefaultAsync(x => x.Id == id, cancel) is { } inbox)
+        {
+            await guests.DisableForSiteDeletionAsync(inbox, server, ClientIp, cancel);
+            await db.SaveChangesAsync(cancel);
+        }
+        else return NotFound();
 
-        await this.Server.DeleteAsync(DtOffsetNow, Request.HttpContext.Connection.RemoteIpAddress._UnmapIPv4()!.ToString(), delete.Url._NonNullTrim(), delete.Code._NonNullTrim(), delete.Force, cancel);
+        TempData["DriveMessage"] = "URL を削除しました。";
+        return RedirectToAction(nameof(Index));
+    }
 
-        return View("Result", delete);
+    [HttpGet("code")]
+    public IActionResult Code() => View(new DeleteForm());
+
+    [HttpPost("code")]
+    public async Task<IActionResult> Code([FromForm] DeleteForm delete, CancellationToken cancel)
+    {
+        if (string.IsNullOrWhiteSpace(delete.Url) || string.IsNullOrWhiteSpace(delete.Code))
+            return BadRequest();
+
+        try
+        {
+            await server.DeleteAsync(DateTimeOffset.Now, ClientIp, delete.Url.Trim(), delete.Code.Trim(), force: false, cancel: cancel);
+            TempData["DriveMessage"] = "URL を削除しました。";
+            return RedirectToAction(nameof(Index));
+        }
+        catch (Exception error) when (error is CoresException or UriFormatException)
+        {
+            ModelState.Clear();
+            ModelState.AddModelError(string.Empty, "URL と削除コードを確認してください。");
+            return View(new DeleteForm { Url = delete.Url });
+        }
+    }
+
+    private IQueryable<DriveSite> OwnedInboxes() => db.Sites.Where(x =>
+        x.OwnerId == OwnerId && !x.IsDeleted && x.LegacyInboxId != null && x.ProtectedLegacyGuestResult != null);
+
+    private static DriveManagedUrl Sent(DriveSentUrls.IssuedUrl sent)
+    {
+        string file = Path.GetFileName(new Uri(sent.Result.GeneratedUrlFirstFileDirect).LocalPath);
+        string label = sent.Result.NumFiles > 1 ? $"{file} ほか {sent.Result.NumFiles - 1} 件" : file;
+        return new(sent.Id, "send", label, sent.Result.GeneratedUrlDownloadInviteWithCode, sent.CreatedUtc);
+    }
+
+    private DriveManagedUrl Received(DriveSite site)
+    {
+        var result = JsonSerializer.Deserialize<UploadResult>(guests.ReadLegacyResult(site.ProtectedLegacyGuestResult!))!;
+        return new(site.Id, "receive", site.Name, result.GeneratedUrlUploadDir, site.CreatedUtc);
     }
 }

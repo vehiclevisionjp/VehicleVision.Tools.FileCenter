@@ -6,13 +6,14 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using VehicleVision.Internal.vFileCenter.Data;
 
 namespace VehicleVision.Internal.vFileCenter.Services;
 
-public sealed class DriveHousekeeping(IDbContextFactory<DriveDbContext> factory, ILogger<DriveHousekeeping> logger, DrivePasskeySettings passkeys) : BackgroundService
+public sealed class DriveHousekeeping(IDbContextFactory<DriveDbContext> factory, ILogger<DriveHousekeeping> logger, DrivePasskeySettings passkeys, IServiceScopeFactory scopes) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -31,6 +32,15 @@ public sealed class DriveHousekeeping(IDbContextFactory<DriveDbContext> factory,
                     if (passkeys.Enabled) await db.PasskeyCeremonies.Where(x => x.ExpiresUtc <= now).ExecuteDeleteAsync(stoppingToken);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException) { logger.LogWarning("Expired authentication data cleanup failed ({ErrorType}).", ex.GetType().Name); }
+
+                try
+                {
+                    await using var scope = scopes.CreateAsyncScope();
+                    var trash = scope.ServiceProvider.GetRequiredService<DriveTrash>();
+                    await trash.PurgeExpiredAsync(stoppingToken);
+                    await trash.DeletePendingObjectsAsync(stoppingToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException) { logger.LogWarning("Trash cleanup failed ({ErrorType}).", ex.GetType().Name); }
             }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }

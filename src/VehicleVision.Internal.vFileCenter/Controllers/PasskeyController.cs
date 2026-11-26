@@ -20,10 +20,10 @@ public sealed class PasskeyController(DrivePasskeys passkeys, UserManager<DriveU
     private const string PendingCookie = "__Host-vFileCenter.PasskeyPending";
     private IActionResult Failure() => BadRequest(new { error = "認証を完了できませんでした。ログイン画面からやり直してください。必須の二要素認証は省略できません。" });
     [HttpPost, AllowAnonymous]
-    public async Task<IActionResult> LoginOptions(string userName)
+    public async Task<IActionResult> LoginOptions(string userName, string? returnUrl = null)
     {
         if (!passkeys.Available(HttpContext) || User.Identity?.IsAuthenticated == true || string.IsNullOrWhiteSpace(userName) || userName.Length > 256) return Failure();
-        var options = await passkeys.LoginOptions(HttpContext, userName); return Json(options);
+        var options = await passkeys.LoginOptions(HttpContext, userName, returnUrl); return Json(options);
     }
     [HttpPost, AllowAnonymous]
     public async Task<IActionResult> Login(string ticket, string credentialJson)
@@ -36,7 +36,7 @@ public sealed class PasskeyController(DrivePasskeys passkeys, UserManager<DriveU
             Response.Cookies.Append(PendingCookie, result.Ticket!, new CookieOptions { HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, IsEssential = true, Path = "/", MaxAge = DrivePasskeySettings.CeremonyLifetime });
             return Json(new { redirect = Url.Action(nameof(Verify)) });
         }
-        return Json(new { redirect = Url.Action("Index", "Explorer") });
+        return Json(new { redirect = result.ReturnUrl });
     }
     [HttpGet, AllowAnonymous]
     public IActionResult Verify() => !passkeys.Available(HttpContext) || !Request.Cookies.ContainsKey(PendingCookie) ? RedirectToAction("Login", "Account") : View(new DriveVerifyModel());
@@ -45,7 +45,7 @@ public sealed class PasskeyController(DrivePasskeys passkeys, UserManager<DriveU
     {
         var ticket = Request.Cookies[PendingCookie];
         Response.Cookies.Delete(PendingCookie, new CookieOptions { Secure = true, HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/" });
-        if (ticket is not null && await passkeys.CompleteTotp(HttpContext, ticket, model.Code ?? "", model.RecoveryCode)) return RedirectToAction("Index", "Explorer");
+        if (ticket is not null && await passkeys.CompleteTotp(HttpContext, ticket, model.Code ?? "", model.RecoveryCode) is { } returnUrl) return LocalRedirect(returnUrl);
         // Every attempt consumes the proof, including invalid/replayed TOTP. Restart the passkey ceremony.
         return View("Failed");
     }

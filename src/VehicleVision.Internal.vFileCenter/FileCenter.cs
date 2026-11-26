@@ -54,6 +54,7 @@ using static VehicleVision.Internal.Cores.Globals.Web;
 
 using VehicleVision.Internal.vFileCenter;
 using VehicleVision.Internal.vFileCenter.Models;
+using VehicleVision.Internal.vFileCenter.Services;
 
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
@@ -61,6 +62,7 @@ using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using Microsoft.AspNetCore.Http;
 using System.ComponentModel.DataAnnotations;
+using System.Security.Cryptography;
 
 namespace VehicleVision.Internal.vFileCenter;
 
@@ -192,6 +194,9 @@ public class UploadResult
     public bool IsUploadingForInbox { get; set; }
     public string? EmailSentForInbox { get; set; }
     public string GeneratedUrlUploadDir { get; set; } = "";
+    public string GeneratedUrlUploadInvite { get; set; } = "";
+    public string GeneratedUrlDownloadInvite { get; set; } = "";
+    public string GeneratedUrlDownloadInviteWithCode { get; set; } = "";
     public string InboxIpAcl { get; set; } = "";
     public string DeleteCode { get; set; } = "";
 
@@ -268,9 +273,16 @@ public class UploadResult
             {
                 w.WriteLine("■ ファイルをダウンロードするための URL:");
             }
-            w.WriteLine(GeneratedUrlDir);
+            w.WriteLine(GeneratedUrlDownloadInviteWithCode._IsFilled() ? GeneratedUrlDownloadInviteWithCode : GeneratedUrlDir);
+            if (GeneratedUrlDownloadInvite._IsFilled())
+            {
+                w.WriteLine($"招待コードを別に入力する場合: {GeneratedUrlDownloadInvite}");
+                w.WriteLine($"招待コード: {GeneratedPassword}");
+                w.WriteLine("※ この URL と招待コードは第三者に転送しないでください。");
+                w.WriteLine();
+            }
 
-            if (this.GeneratedUserName._IsFilled())
+            if (this.GeneratedUserName._IsFilled() && GeneratedUrlDownloadInvite._IsEmpty())
             {
                 w.WriteLine($"ユーザー名: {this.GeneratedUserName}");
                 w.WriteLine($"パスワード: {this.GeneratedPassword}");
@@ -304,7 +316,7 @@ public class UploadResult
                 w.WriteLine();
             }
 
-            if (this.GeneratedUserName._IsFilled())
+            if (this.GeneratedUserName._IsFilled() && GeneratedUrlDownloadInvite._IsEmpty())
             {
                 w.WriteLine("■ ファイルをダウンロードするための URL");
                 w.WriteLine("  (ユーザー名とパスワードが埋め込まれた 1 行 URL):");
@@ -390,6 +402,11 @@ public class UploadResult
 
             w.WriteLine("■ ファイルをアップロードするための URL:");
             w.WriteLine(GeneratedUrlUploadDir);
+            if (GeneratedUrlUploadInvite._IsFilled())
+            {
+                w.WriteLine($"招待コードを別に入力する場合: {GeneratedUrlUploadInvite}");
+                w.WriteLine($"招待コード: {GeneratedInboxUploadPassword}");
+            }
 
             w.WriteLine();
             w.WriteLine("上記 URL にアクセスいただきますと、ファイルをアップロードするためのフォームが表示されます。");
@@ -551,7 +568,6 @@ public class UploadOption : INormalizable
 {
     public bool IsInboxCreateMode { get; set; }
     public bool IsInboxUploadMode { get; set; }
-    public bool IsFlatInboxUpload { get; set; }
     public bool InboxForcePrefixYymmdd { get; set; }
     public string InboxId { get; set; } = "";
     public string InboxUploadPassword { get; set; } = "";
@@ -642,7 +658,12 @@ public class Server : AsyncService
             Browser = new LogBrowser(new LogBrowserOptions(new DirectoryPath(this.RootDirectoryFullPath, Lfs),
                 systemTitle: this.DbSnapshot.WebSiteTitle,
                 stat: this.Stat,
-                flags: LogBrowserFlags.NoPreview | LogBrowserFlags.NoRootDirectory | LogBrowserFlags.SecureJson), FileCenterConsts.FileBrowserDownloadHttpDir);
+                flags: LogBrowserFlags.NoPreview | LogBrowserFlags.NoRootDirectory | LogBrowserFlags.SecureJson)
+            {
+                IsSecureDirectoryBlockedAsync = (request, id, token) =>
+                    request.HttpContext.RequestServices.GetRequiredService<DriveAccess>().IsLegacyInboxDeletedAsync(id, token),
+                HideDeletedSecureDirectories = true,
+            }, FileCenterConsts.FileBrowserDownloadHttpDir);
 
             this.HiveData.EventListener.RegisterCallback(async (caller, type, state, _) =>
             {
@@ -679,8 +700,37 @@ public class Server : AsyncService
     readonly AsyncLock DirectoryLock = new AsyncLock();
     readonly NamedAsyncLocks NamedDirectoryLocks = new NamedAsyncLocks(StrComparer.IgnoreCaseTrimComparer);
 
+    private string? GetShareDirectory(string id)
+    {
+        if (id.Length is < 8 or > 128 || id[6] != '_' ||
+            id.Take(6).Any(c => !char.IsAsciiDigit(c)) ||
+            id.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '_' && c != '-'))
+            return null;
+
+        return PP.Combine(RootDirectoryFullPath, id[..6], id);
+    }
+
+    public async Task<LogBrowserSecureJson?> ReadActiveShareAsync(string id, CancellationToken cancel)
+    {
+        string? directory = GetShareDirectory(id);
+        if (directory == null) return null;
+
+        string path = PP.Combine(directory, Consts.FileNames.LogBrowserSecureJson);
+        if (!await Lfs.IsFileExistsAsync(path, cancel)) return null;
+        var share = await Lfs.ReadJsonFromFileAsync<LogBrowserSecureJson>(path, cancel: cancel);
+        share.Normalize();
+        return !share.IsDeleted && share.Expires > DateTimeOffset.Now ? share : null;
+    }
+
+    public static bool MatchesInboxInvitation(LogBrowserSecureJson? inbox, string? code) =>
+        inbox?.IsInbox == true && !string.IsNullOrEmpty(inbox.InboxUploadPassword) &&
+        code is { Length: > 0 and <= 128 } &&
+        CryptographicOperations.FixedTimeEquals(
+            Encoding.UTF8.GetBytes(inbox.InboxUploadPassword), Encoding.UTF8.GetBytes(code));
+
     // URL 削除処理
-    public async Task DeleteAsync(DateTimeOffset timeStamp, string clientIpAddress, string url, string code, bool force, CancellationToken cancel = default)
+    public async Task DeleteAsync(DateTimeOffset timeStamp, string clientIpAddress, string url, string code, bool force,
+        CancellationToken cancel = default, bool missingOrDeletedIsSuccess = false)
     {
         // URL のパース
         var uri = url._ParseUrl();
@@ -704,6 +754,7 @@ public class Server : AsyncService
         if (await Lfs.IsDirectoryExistsAsync(dirFullPath, cancel) == false ||
             await Lfs.IsFileExistsAsync(secureJsonFullPath, cancel) == false)
         {
+            if (missingOrDeletedIsSuccess) return;
             throw new CoresException("Invalid Uploader URL. 指定された URL は存在しません。改行が自動的に挿入されてしまっている場合は、改行をまたいで URL を連結し、もう一度アクセスしてみてください。(1)");
         }
 
@@ -732,6 +783,7 @@ public class Server : AsyncService
         // すでに削除されているか?
         if (data.IsDeleted)
         {
+            if (missingOrDeletedIsSuccess) return;
             throw new CoresException($"Already deleted. 指定された URL は、すでに削除されています。削除日時: {data.DeletedTimeStamp._ToFullDateTimeStr()}, 削除要求元 IP アドレス: {data.DeleteIp}");
         }
 
@@ -927,28 +979,9 @@ public class Server : AsyncService
         else
         {
             // 受信トレイへのファイルアップロード要求の場合は、指定された受信トレイ ID をもとに物理ディレクトリにアクセスする
-            string safeInboxId = PathParser.Windows.MakeSafeFileName(option.InboxId.Trim());
-            string testDirFullPath = PP.Combine(this.RootDirectoryFullPath, safeInboxId.Substring(0, 6), safeInboxId);
-            string testSecureJsonFullPath = PP.Combine(testDirFullPath, Consts.FileNames.LogBrowserSecureJson);
-
-            if (await Lfs.IsDirectoryExistsAsync(testDirFullPath, cancel) == false ||
-                await Lfs.IsFileExistsAsync(testSecureJsonFullPath, cancel) == false)
-            {
-                throw new CoresException("Invalid Uploader URL. 指定されたアップロード用 URL が不正です。電子メール等で URL を受け取った場合は、URL に自動的に改行等が入っていないかどうかご確認ください。改行が自動的に挿入されてしまっている場合は、改行をまたいで URL を連結し、もう一度アクセスしてみてください。(1)");
-            }
-
-            // _secure.json を読み込んでみる
-            existingSecureJson = await Lfs.ReadJsonFromFileAsync<LogBrowserSecureJson>(testSecureJsonFullPath, cancel: cancel);
-
-            if (existingSecureJson.IsInbox == false)
-            {
-                throw new CoresException("Security error !! The specified URL is not an inbox.");
-            }
-
-            if (existingSecureJson.InboxUploadPassword._IsEmpty() || existingSecureJson.InboxUploadPassword != option.InboxUploadPassword)
-            {
-                throw new CoresException("Invalid Uploader URL. 指定されたアップロード用 URL が不正です。電子メール等で URL を受け取った場合は、URL に自動的に改行等が入っていないかどうかご確認ください。改行が自動的に挿入されてしまっている場合は、改行をまたいで URL を連結し、もう一度アクセスしてみてください。(2)");
-            }
+            existingSecureJson = await ReadActiveShareAsync(option.InboxId, cancel);
+            if (existingSecureJson == null || !MatchesInboxInvitation(existingSecureJson, option.InboxUploadPassword))
+                throw new UnauthorizedAccessException("受付リンクまたは招待コードが無効です。");
 
             if (EasyIpAcl.Evaluate(existingSecureJson.InboxIpAcl, clientIpAddress) != EasyIpAclAction.Permit)
             {
@@ -957,10 +990,10 @@ public class Server : AsyncService
 
             yymmddAndSeqNo = "";
 
-            newDirFullPath = testDirFullPath;
-            newDirName = PP.GetFileName(testDirFullPath);
+            newDirFullPath = GetShareDirectory(option.InboxId)!;
+            newDirName = PP.GetFileName(newDirFullPath);
 
-            if (existingSecureJson.InboxForcePrefixYymmdd && !option.IsFlatInboxUpload)
+            if (existingSecureJson.InboxForcePrefixYymmdd)
             {
                 // prefix ディレクトリ名を強制的に付けるオプションが有効である
                 string prefixYymmdd = timeStamp.LocalDateTime.ToString("yyyyMMdd_HHmmss");
@@ -1011,7 +1044,7 @@ public class Server : AsyncService
             if (option.Auth)
             {
                 result.GeneratedUserName = "user" + yymmddAndSeqNo._ReplaceStr("_", "");
-                result.GeneratedPassword = "pass" + Str.GenRandPassword((option.VeryShort && option.IsInboxCreateMode == false) ? 6 : 24, false);
+                result.GeneratedPassword = "pass" + Str.GenRandPassword(24, false);
                 authSubDirName = "auth" + Str.GenRandNumericPassword(7);
             }
 
@@ -1251,9 +1284,17 @@ public class Server : AsyncService
 
             result.GeneratedUrlFirstFileDirect = result.GeneratedUrlDirAuthDirect._CombineUrl(firstFileRelativeName).ToString();
 
+            if (option.Auth && !option.IsInboxCreateMode && !option.IsInboxUploadMode)
+            {
+                result.GeneratedUrlDownloadInvite = baseUri._CombineUrl("/Invite/" + newDirName).ToString();
+                result.GeneratedUrlDownloadInviteWithCode = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
+                    result.GeneratedUrlDownloadInvite, "code", result.GeneratedPassword!);
+            }
+
             if (option.IsInboxCreateMode)
             {
-                result.GeneratedUrlUploadDir = baseUri._CombineUrl(FileCenterConsts.FileBrowserUploadInboxHttpDir + "/" + newDirName + "/" + result.GeneratedInboxUploadPassword + "/").ToString();
+                result.GeneratedUrlUploadInvite = baseUri._CombineUrl(FileCenterConsts.FileBrowserUploadInboxHttpDir + "/" + newDirName + "/").ToString();
+                result.GeneratedUrlUploadDir = new Uri(new Uri(result.GeneratedUrlUploadInvite), Uri.EscapeDataString(result.GeneratedInboxUploadPassword!) + "/").AbsoluteUri;
             }
 
             if (option.Auth == false)

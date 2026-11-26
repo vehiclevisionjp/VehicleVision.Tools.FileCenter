@@ -136,6 +136,8 @@ TypeScriptのメジャー更新はtypescript-eslintの対応範囲と併せて�
 
 `node scripts/check-common.mjs`でvCommon認証・同期ツール・DesignReferenceトークン/書体/Google IconsとUIkit採用版を照合する。固定元は`vcommon.lock.json`、共有認証は`external/Authentication/.vcommon-source.json`、デザイン同期ツールは`external/DesignTools/SOURCE.json`に記録する。共有コードをアプリ側で直接改変せず、正本へ戻して固定版を更新する。
 
+共通デザインのみを更新するときは、`designToolsCommit` に同期ツールの vCommon コミットを記録する。認証の固定元は `commit` を参照する。
+
 デザイン資産の更新には`node external/DesignTools/scripts/design-sync.mjs --source <固定コミットを取得済みのDesignReference> --target src/VehicleVision.Internal.vFileCenter/wwwroot/design-reference`を使う。元のDesignReference作業ツリーのHEADや未コミット変更は同期元にしない。
 
 ## ドキュメントサイト

@@ -100,21 +100,27 @@ public sealed class DriveLocalPasswordAccess
 
 public static class DriveSignInMethods
 {
+    private const string ReturnUrlClaim = "vfilecenter:return-url";
+
     public static Claim[] Claims(ClaimsPrincipal principal, bool includeMfa = true) =>
         includeMfa && principal.HasClaim("amr", "mfa")
             ? [AuthenticationMethod.Claim(AuthenticationMethod.Get(principal)), new Claim("amr", "mfa")]
             : [AuthenticationMethod.Claim(AuthenticationMethod.Get(principal))];
 
-    public static async Task StampPendingAsync(HttpContext context, string userId, string method, string? loginProvider = null)
+    public static async Task StampPendingAsync(HttpContext context, string userId, string method, string? loginProvider = null, string? returnUrl = null)
     {
         // SignInManager has just queued this cookie in the response; it cannot be read from this request yet.
         var identity = new ClaimsIdentity(IdentityConstants.TwoFactorUserIdScheme);
         identity.AddClaim(new Claim(ClaimTypes.Name, userId));
         if (loginProvider != null) identity.AddClaim(new Claim(ClaimTypes.AuthenticationMethod, loginProvider));
+        identity.AddClaim(new Claim(ReturnUrlClaim, DriveNavigation.ReturnUrl(returnUrl)));
         var principal = new ClaimsPrincipal(identity);
         AuthenticationMethod.Stamp(principal, method);
         await context.SignInAsync(IdentityConstants.TwoFactorUserIdScheme, principal);
     }
+
+    public static async Task<string> PendingReturnUrlAsync(HttpContext context) =>
+        DriveNavigation.ReturnUrl((await context.AuthenticateAsync(IdentityConstants.TwoFactorUserIdScheme)).Principal?.FindFirstValue(ReturnUrlClaim));
 
     public static async Task<string> PendingMethodAsync(HttpContext context) =>
         AuthenticationMethod.Get((await context.AuthenticateAsync(IdentityConstants.TwoFactorUserIdScheme)).Principal ?? new ClaimsPrincipal());

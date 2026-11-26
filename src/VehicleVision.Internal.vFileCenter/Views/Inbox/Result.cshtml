@@ -8,6 +8,7 @@ SPDX-License-Identifier: Apache-2.0
 @{
     Model._MarkNotNull();
     Page.Title = $"ご協力ありがとうございました。{Model.NumFiles} 個のファイルのアップロードが完了しました。";
+    ViewData["AccessScreen"] = true;
 
     var dbSnapshot = Server.DbSnapshot;
 

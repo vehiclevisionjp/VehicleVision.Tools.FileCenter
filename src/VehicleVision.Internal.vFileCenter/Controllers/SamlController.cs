@@ -30,7 +30,7 @@ public sealed class SamlController(DriveSaml saml, DriveAuthSettingsStore settin
         if (!Request.IsHttps) return BadRequest("SAMLログインにはHTTPSの公開URLを使用してください。");
         var config = saml.Configuration();
         var request = new Saml2AuthnRequest(config) { AssertionConsumerServiceUrl = new Uri(saml.Acs) };
-        var state = saml.Begin(Response, request.IdAsString, Url.IsLocalUrl(returnUrl) ? returnUrl! : "/Explorer");
+        var state = saml.Begin(Response, request.IdAsString, DriveNavigation.ReturnUrl(returnUrl));
         var binding = new Saml2RedirectBinding { RelayState = state };
         return binding.Bind(request).ToActionResult();
     }
@@ -56,8 +56,8 @@ public sealed class SamlController(DriveSaml saml, DriveAuthSettingsStore settin
             var result = await signIn.ExternalLoginSignInAsync(DriveSaml.Provider, saml.ProviderKey(subject), false, bypassTwoFactor: false);
             if (result.RequiresTwoFactor)
             {
-                await DriveSignInMethods.StampPendingAsync(HttpContext, user.Id, AuthenticationMethod.Saml, DriveSaml.Provider);
-                return RedirectToAction("Verify", "Account", new { returnUrl = pending.ReturnUrl });
+                await DriveSignInMethods.StampPendingAsync(HttpContext, user.Id, AuthenticationMethod.Saml, DriveSaml.Provider, pending.ReturnUrl);
+                return RedirectToAction("Verify", "Account");
             }
             if (!result.Succeeded) return Forbid();
             await signIn.SignInWithClaimsAsync(user, false, new[] { AuthenticationMethod.Claim(AuthenticationMethod.Saml) });

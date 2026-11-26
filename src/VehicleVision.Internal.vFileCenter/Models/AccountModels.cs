@@ -19,7 +19,6 @@ public sealed class DriveVerifyModel
 {
     [Required] public string Code { get; set; } = "";
     public bool RecoveryCode { get; set; }
-    public string? ReturnUrl { get; set; }
 }
 
 public sealed class DriveAuthenticatorModel

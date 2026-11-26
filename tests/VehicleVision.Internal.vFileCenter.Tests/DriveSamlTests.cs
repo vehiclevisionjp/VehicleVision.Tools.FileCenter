@@ -28,10 +28,12 @@ public class DriveSamlTests
         var factory = new TestDbFactory(f.Options);
         var service = new DriveSaml(settings, new(factory), factory);
         var context = new DefaultHttpContext();
-        var state = service.Begin(context.Response, "_request", "/Explorer");
+        const string destination = "/Explorer?folderId=42&q=some%20files";
+        var state = service.Begin(context.Response, "_request", destination);
         Assert.Throws<AuthenticationException>(() => service.ValidateCorrelation(context.Request, state));
         context.Request.Headers.Cookie = context.Response.Headers.SetCookie.ToString().Split(';')[0];
         var pending = service.ValidateCorrelation(context.Request, state);
+        Assert.Equal(destination, pending.ReturnUrl);
         var otherInstance = new DriveSaml(settings, new(factory), factory);
         otherInstance.Consume(state, pending);
         Assert.Throws<AuthenticationException>(() => service.ValidateCorrelation(context.Request, state));

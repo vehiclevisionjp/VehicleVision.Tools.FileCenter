@@ -22,7 +22,7 @@ SPDX-License-Identifier: Apache-2.0
         else
         {
             <div class="drive-site-grid">@foreach (var site in Model.Sites) {
-                <a class="drive-site-card" asp-action="Site" asp-route-id="@site.Id"><span class="material-symbols-rounded app-icon app-icon-large" aria-hidden="true">folder</span><strong>@site.Name</strong><span class="uk-text-meta">@(site.OwnerId == User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ? "自分のサイト" : "共有されたサイト") · @(site.AllowFolderCreation ? "フォルダ作成可" : "フォルダ作成不可")</span></a>
+                <a class="drive-site-card" asp-action="Site" asp-route-id="@site.Id"><span class="material-symbols-rounded app-icon app-icon-large" aria-hidden="true">folder</span><strong>@site.Name</strong><span class="uk-text-meta">@(site.OwnerId == User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ? "自分のサイト" : "共有されたサイト")</span></a>
             }</div>
         }
     </section>
@@ -31,7 +31,6 @@ SPDX-License-Identifier: Apache-2.0
     <button class="uk-modal-close-default" type="button" data-uk-close aria-label="閉じる"></button><h2>新しいサイト</h2>
     <form asp-action="CreateSite" method="post" data-submit-once>
         <div class="uk-margin"><label class="uk-form-label" for="site-name">サイト名</label><input class="uk-input" id="site-name" name="name" maxlength="200" required /></div>
-        <div class="uk-margin"><label><input class="uk-checkbox" type="checkbox" name="allowFolderCreation" value="true" checked /> フォルダの作成を許可する</label></div>
         <button class="uk-button uk-button-primary" type="submit" data-submit-button>作成する</button>
     </form>
 </div></div>

@@ -18,39 +18,7 @@ SPDX-License-Identifier: Apache-2.0
     <div class="uk-card uk-card-default app-card vv-card">
         <div class="app-content">
 
-            <p>
-                <b>外部のユーザーにファイルをポンポンとアップロードしてもらうための、新しいゲストアップロード領域を作成します。</b>
-                <br>この画面は、外部からファイルを受け取るための領域を作成するためのものです。組織内から外部のユーザーにファイルを共有するためのアップロードには、<b><a href="/">メイン機能</a></b> を利用します。
-            </p>
-
-            <div class="uk-margin-medium" aria-hidden="true"></div>
-
-            <div class="form-field">
-                <label class="uk-form-label" for="email">アップロード通知先メールアドレス (オプション):</label>
-                <div class="form-control with-leading-icon">
-                    <input class="uk-input" type="text" placeholder="ゲストアップロード領域にファイルがアップロードされたことを通知する宛先メールアドレスを指定します。" name="email"  value="@Model.Email._NonNullTrim()" id="email">
-                    <span class="field-icon">
-                        <span class="material-symbols-rounded app-icon" aria-hidden="true">mail</span>
-                    </span>
-                </div>
-                <p class="app-help">
-                    ファイルがアップロードされると、ここで指定したメールアドレス宛にメールが送付されます。事前に「システム設定」ボタンをクリックして、SMTP サーバーの設定を行なってください。
-                </p>
-            </div>
-            <div class="uk-margin-medium" aria-hidden="true"></div>
-
-            <div class="form-field">
-                <label class="uk-form-label" for="urlhint">生成する URL に使用する文字列 (オプション):</label>
-                <div class="form-control with-leading-icon">
-                    <input class="uk-input" type="text" placeholder="ゲストアップロード領域の URL の一部として使用される文字列を指定します。(英数字のみ、32 文字以内)" name="urlhint" value="" id="urlhint">
-                    <span class="field-icon">
-                        <span class="material-symbols-rounded app-icon" aria-hidden="true">folder</span>
-                    </span>
-                </div>
-                <p class="app-help">
-                    本システムではランダムで推測されにくい URL を自動生成しますが、ここで文字列を指定すると、その文字列を一部にできるだけ含んだ URL を生成するようになります。16 文字以内を推奨します。
-                </p>
-            </div>
+            <p>受け取り用の箱を作成し、アップロード用の招待 URL を相手に送ります。</p>
 
             <div class="uk-margin-medium" aria-hidden="true"></div>
 
@@ -60,15 +28,12 @@ SPDX-License-Identifier: Apache-2.0
 
             <div class="form-field form-row">
                 <div class="form-label-column">
-                    <label class="uk-form-label">ユーザー認証の有効化:</label>
+                    <span class="uk-form-label">ダウンロード</span>
                 </div>
                 <div class="form-field-body">
                     <div class="form-field">
                         <div class="form-control">
-                            <label class="">
-                                <input class="uk-checkbox" type="checkbox" name="auth" value="true" @Model.Auth._BoolToChecked()>
-                                <span class="material-symbols-rounded app-icon" aria-hidden="true">lock</span> ダウンロード時におけるユーザー認証を有効にする (パスワードを知らない場合、ダウンロードすることができません。)<br>※ ユーザー認証を無効にしている場合は、URL を知っている人は誰でもファイルにアクセスできます。
-                            </label>
+                            <p>届いたファイルを開くためのユーザー名とパスワードは、作成完了画面に表示します。相手に渡すのはアップロード用の招待 URL です。</p>
                         </div>
                     </div>
                 </div>
@@ -95,12 +60,9 @@ SPDX-License-Identifier: Apache-2.0
             <div class="form-field">
                 <div class="form-control">
                     <button class="uk-button uk-button-primary uk-text-bold" type="submit" data-submit-button>
-                        <span class="material-symbols-rounded app-icon" aria-hidden="true">folder</span>&nbsp;新しいゲストアップロード領域を作成
+                        <span class="material-symbols-rounded app-icon" aria-hidden="true">folder</span> <span data-submit-progress="作成中…">受け取り用の箱を作成</span>
                     </button>
                 </div>
-                <p class="app-help">
-                    この作成ボタンは、1 回だけクリックしてください。何度もクリックしないでください。
-                </p>
             </div>
 
             <hr>
@@ -129,22 +91,6 @@ SPDX-License-Identifier: Apache-2.0
 
             <div class="form-field form-row">
                 <div class="form-label-column">
-                    <label class="uk-form-label">できる限り短い URL を生成:</label>
-                </div>
-                <div class="form-field-body">
-                    <div class="form-field">
-                        <div class="form-control">
-                            <label class="">
-                                <input class="uk-checkbox" type="checkbox" name="veryshort" value="true" @Model.VeryShort._BoolToChecked()>
-                                <span class="material-symbols-rounded app-icon" aria-hidden="true">edit</span> できる限り短い URL を生成します。電話や目視などで URL を伝えたり入力したりする際に便利です。
-                            </label>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="form-field form-row">
-                <div class="form-label-column">
                     <label class="uk-form-label">ダウンロード有効期限の設定:</label>
                 </div>
                 <div class="form-field-body">
@@ -160,22 +106,6 @@ SPDX-License-Identifier: Apache-2.0
                                 日間のみ有効
                             </a>
                         </p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="form-field form-row">
-                <div class="form-label-column">
-                    <label class="uk-form-label">アクセスログ確認機能の有効化:</label>
-                </div>
-                <div class="form-field-body">
-                    <div class="form-field">
-                        <div class="form-control">
-                            <label class="">
-                                <input class="uk-checkbox" type="checkbox" name="log" value="true" @Model.Log._BoolToChecked()>
-                                <span class="material-symbols-rounded app-icon" aria-hidden="true">search</span> 生成された URL へのアクセス試行やファイルのダウンロードのアクセスログの確認機能を有効にする
-                            </label>
-                        </div>
                     </div>
                 </div>
             </div>

@@ -4,6 +4,7 @@
 
 using System.Security.Claims;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using VehicleVision.Internal.vFileCenter.Data;
 using VehicleVision.Internal.vFileCenter.Services;
@@ -31,21 +32,29 @@ public class InboxController : Controller
     readonly Server server;
     readonly DriveDbContext driveDb;
     readonly DriveGuestLinks driveGuests;
+    readonly DriveAccess access;
 
     private readonly ILogger<InboxController> _logger;
 
-    public InboxController(ILogger<InboxController> logger, Server server, DriveDbContext driveDb, DriveGuestLinks driveGuests)
+    public InboxController(ILogger<InboxController> logger, Server server, DriveDbContext driveDb, DriveGuestLinks driveGuests, DriveAccess access)
     {
         _logger = logger;
 
         this.server = server;
         this.driveDb = driveDb;
         this.driveGuests = driveGuests;
+        this.access = access;
     }
 
     [HttpGet]
-    public IActionResult UploadForm(PageContext page, string inboxid, string inboxpass)
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> UploadForm(string inboxid, string inboxpass, CancellationToken cancel)
     {
+        Response.Headers["Referrer-Policy"] = "no-referrer";
+        if (string.IsNullOrWhiteSpace(inboxid) || await access.IsLegacyInboxDeletedAsync(inboxid, cancel) ||
+            !Server.MatchesInboxInvitation(await server.ReadActiveShareAsync(inboxid, cancel), inboxpass))
+            return NotFound();
+
         string baseUrl = Request.GetUrl()._ParseUrl()._CombineUrl("/").ToString();
 
         string curlCmdLine =
@@ -55,10 +64,32 @@ public class InboxController : Controller
 
         UploadFormCookies? cookie = new UploadFormCookies(); // dummy
 
-        ViewBag.AllowDirectory = driveDb.Sites.Where(x => x.LegacyInboxId == inboxid && !x.IsDeleted).Select(x => (bool?)x.AllowFolderCreation).FirstOrDefault() ?? true;
         return View(cookie);
     }
 
+    [HttpGet, HttpPost, AutoValidateAntiforgeryToken]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Invitation(string inboxid, [FromForm] string? code, CancellationToken cancel)
+    {
+        Response.Headers["Referrer-Policy"] = "no-referrer";
+        if (string.IsNullOrWhiteSpace(inboxid) || await access.IsLegacyInboxDeletedAsync(inboxid, cancel)) return NotFound();
+        if (HttpMethods.IsPost(Request.Method))
+        {
+            code = code?.Trim();
+            if (Server.MatchesInboxInvitation(await server.ReadActiveShareAsync(inboxid, cancel), code))
+            {
+                string path = FileCenterConsts.FileBrowserUploadInboxHttpDir + "/" + inboxid + "/" + Uri.EscapeDataString(code!) + "/";
+                return LocalRedirect(Request.PathBase.Add(new PathString(path)).Value!);
+            }
+
+            ModelState.AddModelError(string.Empty, "受付リンクまたは招待コードが無効です。");
+        }
+        ViewData["InvitationTitle"] = "ファイルのアップロード";
+        ViewData["InvitationAction"] = Request.PathBase.Add(Request.Path).Value;
+        return View("~/Views/Shared/TransferInvitation.cshtml");
+    }
+
+    [Authorize, HttpGet]
     public IActionResult Index(PageContext page)
     {
         // PIN コードチェック
@@ -74,17 +105,11 @@ public class InboxController : Controller
 
         if (cookie == null) cookie = new UploadFormCookies();
 
-        string baseUrl = Request.GetUrl()._ParseUrl()._CombineUrl("/").ToString();
-
-        string curlCmdLine =
-            $"$ curl {baseUrl}Uploader/Upload -k -f -F \"pin={currentPin}\" -F \"json=true\" -F \"getfile=false\" -F \"getdir=false\" -F \"days=0\" -F \"auth=false\" -F \"log=true\" -F \"once=false\" -F \"urlhint=testfile\" -F \"zip=false\" -F \"file=@送信ファイル１\" -F \"file=@送信ファイル２\"";
-
-        ViewBag.curl = curlCmdLine;
-
         return View(cookie);
     }
 
-    public IActionResult PIN(PageContext page, string? pin)
+    [Authorize, HttpPost, ValidateAntiForgeryToken]
+    public IActionResult PIN(PageContext page, [FromForm] string? pin)
     {
         pin = pin._NonNullTrim();
         // 入力された PIN コードのチェック
@@ -107,7 +132,8 @@ public class InboxController : Controller
         return View();
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
+    [Authorize, HttpPost, ValidateAntiForgeryToken]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> CreateAsync(UploadFormRequest form, CancellationToken cancel)
     {
         using UploadFileList fl = new UploadFileList();
@@ -115,15 +141,11 @@ public class InboxController : Controller
         UploadOption opt = new UploadOption
         {
             IsInboxCreateMode = true,
-            Auth = form.Auth,
+            Auth = true,
             Days = form.Days,
             Destination = "",
-            LogAccess = form.Log,
+            LogAccess = true,
             Once = form.Once,
-            UrlHint = form.UrlHint,
-            VeryShort = form.VeryShort,
-            Zip = false,
-            Email = form.Email,
             InboxForcePrefixYymmdd = form.InboxForcePrefixYymmdd,
             InboxIpAcl = EasyIpAcl.NormalizeRules(form.InboxIpAcl),
             PIN = this._EasyLoadCookie<string>("pin")._NonNullTrim(),
@@ -133,13 +155,6 @@ public class InboxController : Controller
 
         UploadFormCookies cookie = new UploadFormCookies
         {
-            Auth = form.Auth,
-            Log = form.Log,
-            //Once = form.Once,
-            //Days = form.Days,
-            Zip = form.Zip,
-            Email = form.Email._NonNullTrim(),
-            VeryShort = form.VeryShort,
             InboxForcePrefixYymmdd = form.InboxForcePrefixYymmdd,
             InboxIpAcl = EasyIpAcl.NormalizeRules(form.InboxIpAcl),
         };
@@ -159,7 +174,7 @@ public class InboxController : Controller
             if (User.Identity?.IsAuthenticated == true && User.FindFirstValue(ClaimTypes.NameIdentifier) is string ownerId)
             {
                 var segments = new Uri(result.GeneratedUrlUploadDir).AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
-                driveDb.Sites.Add(new DriveSite { Name = "ゲスト領域 " + segments[1], OwnerId = ownerId, AllowFolderCreation = true, LegacyInboxId = segments[1], ProtectedLegacyGuestResult = driveGuests.ProtectLegacyResult(JsonSerializer.Serialize(result)) });
+                driveDb.Sites.Add(new DriveSite { Name = "ゲスト領域 " + segments[1], OwnerId = ownerId, LegacyInboxId = segments[1], ProtectedLegacyGuestResult = driveGuests.ProtectLegacyResult(JsonSerializer.Serialize(result)) });
                 await driveDb.SaveChangesAsync(cancel);
             }
             return View("ResultInboxCreate", result);
@@ -194,9 +209,7 @@ public class InboxController : Controller
         string inboxpass,
         CancellationToken cancel)
     {
-        var folderPolicy = await driveDb.Sites.Where(x => x.LegacyInboxId == inboxid && !x.IsDeleted).Select(x => (bool?)x.AllowFolderCreation).FirstOrDefaultAsync(cancel);
-        if (folderPolicy == false && new[] { form.dirname_1, form.dirname_2, form.dirname_3, form.dirname_4, form.dirname_5, form.dirname_6, form.dirname_7, form.dirname_8, form.dirname_9, form.dirname_10 }.Any(x => !string.IsNullOrWhiteSpace(x)))
-            return BadRequest("このゲスト領域ではフォルダを作成できません。");
+        if (string.IsNullOrWhiteSpace(inboxid) || await access.IsLegacyInboxDeletedAsync(inboxid, cancel)) return NotFound();
 
         using UploadFileList fl = new UploadFileList();
 
@@ -224,7 +237,6 @@ public class InboxController : Controller
             Zip = false,
             PIN = "",
             IsInboxUploadMode = true,
-            IsFlatInboxUpload = folderPolicy == false,
             InboxId = inboxid,
             InboxUploadPassword = inboxpass,
         };
@@ -259,6 +271,10 @@ public class InboxController : Controller
             }
 
             return View("Result", result);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return NotFound();
         }
         catch (Exception ex)
         {

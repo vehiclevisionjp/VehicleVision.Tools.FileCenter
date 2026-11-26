@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.IO;
 using System.Linq;
 using System.Security.Claims;
@@ -23,7 +24,7 @@ namespace VehicleVision.Internal.vFileCenter.Controllers;
 [Authorize, AutoValidateAntiforgeryToken]
 [DriveValidateInput]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class ExplorerController(DriveDbContext db, DriveAccess access, DriveStorage storage, DriveGuestLinks guests, Server server) : Controller
+public sealed class ExplorerController(DriveDbContext db, DriveAccess access, DriveStorage storage, DriveGuestLinks guests, Server server, DriveTrash trashService) : Controller
 {
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
@@ -37,11 +38,11 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
     }
 
     [HttpPost]
-    public async Task<IActionResult> CreateSite(string name, bool allowFolderCreation, CancellationToken cancel)
+    public async Task<IActionResult> CreateSite(string name, CancellationToken cancel)
     {
         try
         {
-            var site = new DriveSite { Name = DriveNames.Validate(name), OwnerId = UserId, AllowFolderCreation = allowFolderCreation };
+            var site = new DriveSite { Name = DriveNames.Validate(name), OwnerId = UserId };
             db.Sites.Add(site);
             await db.SaveChangesAsync(cancel);
             return RedirectToAction(nameof(Site), new { id = site.Id });
@@ -50,10 +51,17 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
     }
 
     [HttpGet]
-    public async Task<IActionResult> Site(Guid id, Guid? folderId, string? q, bool trash, CancellationToken cancel)
+    public Task<IActionResult> Site(Guid id, Guid? folderId, string? q, bool trash, CancellationToken cancel) =>
+        OpenSiteAsync(id, folderId, q, trash, sharing: false, cancel);
+
+    [HttpGet]
+    public Task<IActionResult> Sharing(Guid id, Guid? folderId, string? q, CancellationToken cancel) =>
+        OpenSiteAsync(id, folderId, q, trash: false, sharing: true, cancel);
+
+    private async Task<IActionResult> OpenSiteAsync(Guid id, Guid? folderId, string? q, bool trash, bool sharing, CancellationToken cancel)
     {
         var permission = await access.GetPermissionAsync(id, User, cancel);
-        if (permission == DrivePermission.None) return NotFound();
+        if (permission == DrivePermission.None || (sharing && permission < DrivePermission.Manage)) return NotFound();
         var site = await db.Sites.AsNoTracking().SingleAsync(x => x.Id == id, cancel);
         if (trash && permission < DrivePermission.Edit) return Forbid();
         try { await storage.CheckParentAsync(id, folderId, cancel); }
@@ -78,7 +86,9 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
                 if (await access.IsReachableAsync(folder, cancel)) folders.Add(new(folder.Id, folder.Name + " · " + folder.Id.ToString("N")[..6]));
         }
         var legacy = site.ProtectedLegacyGuestResult == null ? null : JsonSerializer.Deserialize<UploadResult>(guests.ReadLegacyResult(site.ProtectedLegacyGuestResult));
-        return View(new DriveExplorerModel(site, folderId, nodes, breadcrumbs, folders, permission, q ?? "", trash, legacy));
+        var share = sharing ? await LoadSharingAsync(site, folderId, q, legacy, cancel) : null;
+        var trashDates = trash ? await trashService.GetDatesAsync(nodes, cancel) : null;
+        return View(nameof(Site), new DriveExplorerModel(site, folderId, nodes, breadcrumbs, folders, permission, q ?? "", trash, legacy, share, trashService.RetentionDays, trashDates));
     }
 
     [HttpPost]
@@ -146,10 +156,12 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
     [HttpPost]
     public async Task<IActionResult> Delete(Guid id, Guid[] ids, Guid? folderId, CancellationToken cancel)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancel);
         var nodes = await Selected(id, ids, DrivePermission.Edit, cancel);
         if (nodes == null) return NotFound();
-        foreach (var node in nodes) node.IsDeleted = true;
+        await trashService.RecordTrashedAsync(nodes, cancel);
         await db.SaveChangesAsync(cancel);
+        await transaction.CommitAsync(cancel);
         TempData["DriveMessage"] = "選択した項目をゴミ箱に移動しました。";
         return RedirectToAction(nameof(Site), new { id, folderId });
     }
@@ -157,6 +169,7 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
     [HttpPost]
     public async Task<IActionResult> Restore(Guid id, Guid nodeId, CancellationToken cancel)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancel);
         if (!await access.CanAsync(id, User, DrivePermission.Edit, cancel)) return NotFound();
         var node = await db.Nodes.SingleOrDefaultAsync(x => x.Id == nodeId && x.SiteId == id && x.IsDeleted, cancel);
         if (node == null) return NotFound();
@@ -166,29 +179,61 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
             if (parent == null || !await access.IsReachableAsync(parent, cancel)) node.ParentId = null;
         }
         node.IsDeleted = false;
+        await trashService.ClearTrashTimeAsync(nodeId, cancel);
         await db.SaveChangesAsync(cancel);
+        await transaction.CommitAsync(cancel);
         return RedirectToAction(nameof(Site), new { id, trash = true });
     }
 
-    [HttpGet]
-    public async Task<IActionResult> Sharing(Guid id, CancellationToken cancel)
+    [HttpPost]
+    public Task<IActionResult> PurgeTrash(Guid id, Guid[] ids, bool confirmed, CancellationToken cancel) =>
+        ids.Length is 0 or > 1000 ? Task.FromResult<IActionResult>(BadRequest()) : PurgeTrashAsync(id, ids.Distinct().ToArray(), confirmed, cancel);
+
+    [HttpPost]
+    public Task<IActionResult> EmptyTrash(Guid id, bool confirmed, CancellationToken cancel) =>
+        PurgeTrashAsync(id, null, confirmed, cancel);
+
+    private async Task<IActionResult> PurgeTrashAsync(Guid id, Guid[]? ids, bool confirmed, CancellationToken cancel)
     {
         if (!await access.CanAsync(id, User, DrivePermission.Manage, cancel)) return NotFound();
-        var site = await db.Sites.SingleAsync(x => x.Id == id, cancel);
+        if (!confirmed) return BadRequest();
+        var result = await trashService.PurgeAsync(id, ids, cancel);
+        if (result == null) return NotFound();
+        TempData["DriveMessage"] = result.ObjectsPending
+            ? "完全削除を受け付けました。残りのファイル本体はバックグラウンドで削除します。"
+            : result.RemovedItems == 0 ? "ゴミ箱に項目がありません。" : "項目を完全削除しました。";
+        return RedirectToAction(nameof(Site), new { id, trash = true });
+    }
+
+    private async Task<DriveSharingModel> LoadSharingAsync(DriveSite site, Guid? folderId, string? q, UploadResult? legacy, CancellationToken cancel)
+    {
+        var id = site.Id;
         var users = await db.Users.AsNoTracking().Where(x => !x.IsDisabled).OrderBy(x => x.UserName).ToListAsync(cancel);
-        var groups = await db.Groups.AsNoTracking().OrderBy(x => x.Name).ToListAsync(cancel);
-        var grants = (await db.Grants.AsNoTracking().Where(x => x.SiteId == id).ToListAsync(cancel)).Select(x => new DriveShareRow(x.Id, x.UserId != null ? users.FirstOrDefault(u => u.Id == x.UserId)?.UserName ?? "無効なユーザー" : "グループ: " + groups.FirstOrDefault(g => g.Id == x.GroupId)?.Name, x.Permission)).ToList();
+        var groups = await db.Groups.AsNoTracking().Where(x => x.Id != DriveGroup.EveryoneId).OrderBy(x => x.Name).ToListAsync(cancel);
+        var siteGrants = await db.Grants.AsNoTracking().Where(x => x.SiteId == id).ToListAsync(cancel);
+        string Target(DriveGrant grant)
+        {
+            if (grant.GroupId == DriveGroup.EveryoneId) return "全員";
+            if (grant.UserId != null) return users.FirstOrDefault(x => x.Id == grant.UserId)?.UserName ?? "無効なユーザー";
+            return "グループ: " + groups.FirstOrDefault(x => x.Id == grant.GroupId)?.Name;
+        }
+        var grants = siteGrants.Select(x => new DriveShareRow(x.Id, Target(x), x.Permission)).ToList();
         var token = guests.GetToken(site);
         var guestUrl = token == null ? null : Url.Action("Index", "Guest", new { id, token }, Request.Scheme);
-        var legacy = site.ProtectedLegacyGuestResult == null ? null : JsonSerializer.Deserialize<UploadResult>(guests.ReadLegacyResult(site.ProtectedLegacyGuestResult));
-        return View(new DriveSharingModel(site, grants, users, groups, guestUrl, legacy));
+        var everyonePermission = siteGrants.SingleOrDefault(x => x.GroupId == DriveGroup.EveryoneId)?.Permission;
+        return new DriveSharingModel(site, grants, users, groups, guestUrl, legacy, everyonePermission, folderId, q);
     }
 
     [HttpPost]
-    public async Task<IActionResult> Grant(Guid id, string? userId, Guid? groupId, DrivePermission permission, CancellationToken cancel)
+    public async Task<IActionResult> Grant(Guid id, string? userId, Guid? groupId, DrivePermission permission, Guid? folderId, string? q, CancellationToken cancel)
     {
         if (!await access.CanAsync(id, User, DrivePermission.Manage, cancel)) return NotFound();
         if (permission is < DrivePermission.Read or > DrivePermission.Manage || (string.IsNullOrEmpty(userId) == (groupId == null))) return BadRequest();
+        if (groupId == DriveGroup.EveryoneId)
+        {
+            await access.SetEveryonePermissionAsync(id, permission, cancel);
+            return RedirectToAction(nameof(Sharing), new { id, folderId, q });
+        }
         var site = await db.Sites.SingleAsync(x => x.Id == id, cancel);
         if (userId == site.OwnerId) return BadRequest("所有者の権限は変更できません。");
         if (userId != null && !await db.Users.AnyAsync(x => x.Id == userId && !x.IsDisabled, cancel) || groupId != null && !await db.Groups.AnyAsync(x => x.Id == groupId, cancel)) return BadRequest();
@@ -196,42 +241,71 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
         if (grant == null) db.Grants.Add(new DriveGrant { SiteId = id, UserId = userId, GroupId = groupId, Permission = permission });
         else grant.Permission = permission;
         await db.SaveChangesAsync(cancel);
-        return RedirectToAction(nameof(Sharing), new { id });
+        return RedirectToAction(nameof(Sharing), new { id, folderId, q });
     }
 
     [HttpPost]
-    public async Task<IActionResult> Revoke(Guid id, Guid grantId, CancellationToken cancel)
+    public async Task<IActionResult> Revoke(Guid id, Guid grantId, Guid? folderId, string? q, CancellationToken cancel)
     {
         if (!await access.CanAsync(id, User, DrivePermission.Manage, cancel)) return NotFound();
         var grant = await db.Grants.SingleOrDefaultAsync(x => x.Id == grantId && x.SiteId == id, cancel);
         if (grant == null) return NotFound();
         db.Grants.Remove(grant); await db.SaveChangesAsync(cancel);
-        return RedirectToAction(nameof(Sharing), new { id });
+        return RedirectToAction(nameof(Sharing), new { id, folderId, q });
     }
 
     [HttpPost]
-    public async Task<IActionResult> Settings(Guid id, string name, bool allowFolderCreation, CancellationToken cancel)
+    public async Task<IActionResult> RenameSite(Guid id, Guid? folderId, string name, CancellationToken cancel)
     {
         if (!await access.CanAsync(id, User, DrivePermission.Manage, cancel)) return NotFound();
         try
         {
             var site = await db.Sites.SingleAsync(x => x.Id == id, cancel);
-            site.Name = DriveNames.Validate(name); site.AllowFolderCreation = allowFolderCreation;
+            site.Name = DriveNames.Validate(name);
             await db.SaveChangesAsync(cancel);
+            TempData["DriveMessage"] = "サイト名を変更しました。";
         }
         catch (ArgumentException ex) { TempData["DriveError"] = ex.Message; }
-        return RedirectToAction(nameof(Sharing), new { id });
+        return RedirectToAction(nameof(Site), new { id, folderId });
     }
 
     [HttpPost]
-    public async Task<IActionResult> GuestLink(Guid id, bool enable, int days, CancellationToken cancel)
+    public async Task<IActionResult> GuestLink(Guid id, bool enable, int days, Guid? folderId, string? q, CancellationToken cancel)
     {
         if (!await access.CanAsync(id, User, DrivePermission.Manage, cancel)) return NotFound();
         if (days is < 1 or > 365) return BadRequest();
         var site = await db.Sites.SingleAsync(x => x.Id == id, cancel);
         if (enable) guests.Enable(site, DateTime.UtcNow.AddDays(days)); else guests.Disable(site);
         await db.SaveChangesAsync(cancel);
-        return RedirectToAction(nameof(Sharing), new { id });
+        return RedirectToAction(nameof(Sharing), new { id, folderId, q });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> DeleteSite(Guid id, Guid? folderId, CancellationToken cancel)
+    {
+        var site = await SiteForDeletionAsync(id, cancel);
+        ViewData["ReturnFolderId"] = folderId;
+        return site == null ? NotFound() : View(site);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> DeleteSite(Guid id, bool confirmed, CancellationToken cancel)
+    {
+        var site = await SiteForDeletionAsync(id, cancel);
+        if (site == null) return NotFound();
+        if (!confirmed) return BadRequest();
+
+        await guests.DisableForSiteDeletionAsync(site, server, HttpContext.Connection.RemoteIpAddress?.ToString() ?? "", cancel);
+        await db.SaveChangesAsync(cancel);
+        TempData["DriveMessage"] = "サイトを削除しました。";
+        return RedirectToAction(nameof(Index));
+    }
+
+    private async Task<DriveSite?> SiteForDeletionAsync(Guid id, CancellationToken cancel)
+    {
+        if (!await access.CanAsync(id, User, DrivePermission.Manage, cancel)) return null;
+        var site = await db.Sites.SingleOrDefaultAsync(x => x.Id == id && !x.IsDeleted, cancel);
+        return site != null && DriveAccess.CanDeleteSite(site, User) ? site : null;
     }
 
     private async Task<List<DriveNode>?> Selected(Guid siteId, Guid[] ids, DrivePermission permission, CancellationToken cancel)

@@ -170,6 +170,28 @@ test('valid submissions prevent repeats; invalid forms and back navigation recov
   }
 });
 
+test('progress buttons disable repeated actions and restore their label on back navigation', () => {
+  const dom = page(
+    '<form data-submit-once><button data-submit-button><span data-submit-progress="Creating">Create</span></button></form>',
+  );
+  try {
+    const { document, Event } = dom.window;
+    const form = document.querySelector('form');
+    const button = document.querySelector('button');
+    const submit = () =>
+      form.dispatchEvent(new Event('submit', { cancelable: true }));
+    assert.equal(submit(), true);
+    assert.equal(button.disabled, true);
+    assert.equal(button.textContent, 'Creating');
+    assert.equal(submit(), false);
+    dom.window.dispatchEvent(new Event('pageshow'));
+    assert.equal(button.disabled, false);
+    assert.equal(button.textContent, 'Create');
+  } finally {
+    dom.window.close();
+  }
+});
+
 test('mobile menu toggles expanded state without globals or jQuery', () => {
   const dom = page(
     '<button data-nav-toggle aria-controls="nav" aria-expanded="false"></button><div id="nav"></div>',

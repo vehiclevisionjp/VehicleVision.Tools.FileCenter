@@ -6,6 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 @{
     bool authed = User.Identity?.IsAuthenticated ?? false;
     bool admin = User.IsInRole(DriveAccess.Administrator);
+    bool accessScreen = ViewData["AccessScreen"] is true;
     string controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
 }
 <!DOCTYPE html>
@@ -31,43 +32,66 @@ SPDX-License-Identifier: Apache-2.0
     <script src="~/design-reference/components/app-theme.js" data-key="vv-vfilecenter-theme" asp-append-version="true" defer></script>
     <script src="~/design-reference/components/app-login-tabs.js" asp-append-version="true" defer></script>
 </head>
-<body>
+<body class="@(controller == "Explorer" ? "app-explorer" : null)">
     <a class="skip-link uk-button uk-button-primary" href="#main-content">本文へ移動</a>
     <header class="app-header vv-header vv-app-header">
-        <nav class="app-navbar" aria-label="メインナビゲーション">
-            <div class="app-brand-group">
-                <a class="app-brand vv-brand" asp-controller="Explorer" asp-action="Index" aria-label="vFileCenter トップ"><img class="vv-brand-icon" src="~/images/vfilecenter/favicon.svg" width="32" height="32" alt="" asp-append-version="true" /><span><strong>vFileCenter</strong><small>VehicleVision</small></span></a>
+        <div class="app-navbar">
+            <a class="app-brand vv-brand" asp-controller="Explorer" asp-action="Index" aria-label="vFileCenter トップ">
+                <img class="vv-brand-icon" src="~/images/vfilecenter/favicon.svg" width="32" height="32" alt="" asp-append-version="true" />
+                <span>vFileCenter</span>
+            </a>
+            @if (!accessScreen)
+            {
                 <button class="app-menu-toggle vv-icon-btn" type="button" data-nav-toggle aria-label="メニュー" aria-expanded="false" aria-controls="main-navigation"><span class="material-symbols-rounded app-icon" aria-hidden="true">menu</span></button>
-            </div>
-            <div class="app-menu" id="main-navigation">
-                <div class="app-nav-links">
+                <nav class="app-menu app-nav-links" id="main-navigation" aria-label="メインナビゲーション">
                     <a asp-controller="Explorer" asp-action="Index" aria-current="@(controller == "Explorer" ? "page" : null)"><span class="material-symbols-rounded app-icon" aria-hidden="true">grid_view</span>共有エクスプローラー</a>
                     <a asp-controller="Uploader" asp-action="Index" aria-current="@(controller == "Uploader" ? "page" : null)">ファイルを送る</a>
                     <a href="/u/" aria-current="@(controller == "Inbox" ? "page" : null)">ファイルを受け取る</a>
-                    <a href="/delete/" aria-current="@(controller == "Delete" ? "page" : null)">URL の緊急削除</a>
-                </div>
-                <div class="app-header-tools vv-header-tools">
-                <div class="app-theme-controls vv-segmented uk-button-group" role="group" aria-label="表示テーマ">
-                    <button class="uk-button uk-button-default uk-button-small" type="button" data-theme-set="light" aria-pressed="true">ライト</button>
-                    <button class="uk-button uk-button-default uk-button-small" type="button" data-theme-set="dark" aria-pressed="false">ダーク</button>
-                    <button class="uk-button uk-button-default uk-button-small" type="button" data-theme-set="auto" aria-pressed="false">システム</button>
-                </div>
-                <div class="app-nav-links vv-header-account">
+                    <a asp-controller="Delete" asp-action="Index" aria-current="@(controller == "Delete" ? "page" : null)">URL 管理</a>
+                </nav>
+            }
+            <div class="vv-header-tools app-header-tools">
+                @if (!accessScreen)
+                {
                     @if (authed)
                     {
-                        <button class="uk-button uk-button-text" type="button" aria-label="アカウントメニュー">@User.Identity?.Name <span class="material-symbols-rounded app-icon" aria-hidden="true">expand_more</span></button>
-                        <div class="app-account-menu" data-uk-dropdown="mode: click; pos: bottom-right">
-                            @if (Context.RequestServices.GetRequiredService<DrivePasskeySettings>().Enabled) { <a asp-controller="Passkey" asp-action="Index">パスキー</a> }
-                            <a asp-controller="Account" asp-action="Authenticator">二要素認証</a><a asp-controller="Account" asp-action="Password">パスワード変更</a>
-                            @if (admin) { <a asp-controller="Administration" asp-action="Index">ユーザー・グループ管理</a><a asp-controller="Administration" asp-action="Security">認証設定</a><a id="config_button" asp-controller="AppSettings" asp-action="Index">システム設定</a> }
-                            <form asp-controller="Account" asp-action="Logout" method="post"><button class="uk-button uk-button-text" id="logout_button" type="submit">ログアウト</button></form>
+                        <div class="app-session-tools">
+                            <div class="vv-header-account app-account">
+                                <button class="app-account-toggle" type="button" aria-label="アカウントメニュー">
+                                    <span class="app-account-name">@User.Identity?.Name</span>
+                                    <span class="material-symbols-rounded app-icon" aria-hidden="true">expand_more</span>
+                                </button>
+                                <div class="app-account-menu" data-uk-dropdown="mode: click; pos: bottom-right">
+                                    <ul class="vv-nav">
+                                        @if (Context.RequestServices.GetRequiredService<DrivePasskeySettings>().Enabled)
+                                        {
+                                            <li><a asp-controller="Passkey" asp-action="Index">パスキー</a></li>
+                                        }
+                                        <li><a asp-controller="Account" asp-action="Authenticator">二要素認証</a></li>
+                                        <li><a asp-controller="Account" asp-action="Password">パスワード変更</a></li>
+                                        @if (admin)
+                                        {
+                                            <li><a asp-controller="Administration" asp-action="Index">ユーザー・グループ管理</a></li>
+                                            <li><a asp-controller="Administration" asp-action="Security">認証設定</a></li>
+                                            <li><a id="config_button" asp-controller="AppSettings" asp-action="Index">システム設定</a></li>
+                                        }
+                                    </ul>
+                                </div>
+                            </div>
+                            <form asp-controller="Account" asp-action="Logout" method="post">
+                                <button class="vv-icon-btn" id="logout_button" type="submit" aria-label="ログアウト" title="ログアウト"><span class="material-symbols-rounded" aria-hidden="true">logout</span></button>
+                            </form>
                         </div>
                     }
                     else { <a asp-controller="Account" asp-action="Login">ログイン</a> }
-                </div>
+                }
+                <div class="vv-segmented" role="group" aria-label="表示テーマ">
+                    <button type="button" data-theme-set="light" aria-pressed="true">ライト</button>
+                    <button type="button" data-theme-set="dark" aria-pressed="false">ダーク</button>
+                    <button type="button" data-theme-set="auto" aria-pressed="false">システム</button>
                 </div>
             </div>
-        </nav>
+        </div>
     </header>
     <main class="app-main vv-main" id="main-content" tabindex="-1">@RenderBody()<p class="action-status" id="action-status" role="status" aria-live="polite" aria-atomic="true"></p></main>
     <footer class="app-footer"><div><p>@Page.SiteName | <a href="https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter">ソースコード</a> | <a href="https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter/blob/master/LICENSE">使用条件</a></p><p>Modifications Copyright &copy; 2026 PMC Co., Ltd. IT Solution Div.</p>
