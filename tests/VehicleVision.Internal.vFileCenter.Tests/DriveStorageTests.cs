@@ -14,11 +14,9 @@ namespace VehicleVision.Internal.vFileCenter.Tests;
 public class DriveStorageTests
 {
     [Fact]
-    public async Task FolderPolicyIsEnforcedAndSameNamesHaveDistinctGuids()
+    public async Task AnOldDisabledFolderSettingDoesNotPreventFolderCreation()
     {
         await using var f = new DriveTestFixture(); var owner = await f.User("owner"); var site = await f.Site(owner, false);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Storage.CreateFolderAsync(site, null, "folder", owner.Id, default));
-        site.AllowFolderCreation = true; await f.Db.SaveChangesAsync();
         var a = await f.Storage.CreateFolderAsync(site, null, "same", owner.Id, default);
         var b = await f.Storage.CreateFolderAsync(site, null, "same", owner.Id, default);
         Assert.NotEqual(a.Id, b.Id);

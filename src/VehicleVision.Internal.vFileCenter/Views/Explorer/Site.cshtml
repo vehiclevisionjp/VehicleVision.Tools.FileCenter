@@ -3,17 +3,34 @@ Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
 SPDX-License-Identifier: Apache-2.0
 *@
 @model DriveExplorerModel
-@{ Page.Title = Model.Site.Name; bool canEdit = Model.Permission >= DrivePermission.Edit; }
+@{
+    Page.Title = Model.Site.Name;
+    bool canEdit = Model.Permission >= DrivePermission.Edit;
+    bool canManageSite = !Model.Trash && Model.Permission >= DrivePermission.Manage;
+}
 <div class="drive-shell">
     <aside class="drive-sidebar" aria-label="サイトナビゲーション">
         <a asp-action="Index"><span class="material-symbols-rounded app-icon" aria-hidden="true">grid_view</span> サイト一覧</a>
         <a asp-action="Site" asp-route-id="@Model.Site.Id" class="@(!Model.Trash ? "is-current" : "")"><span class="material-symbols-rounded app-icon" aria-hidden="true">folder</span> すべてのファイル</a>
         @if (canEdit) { <a asp-action="Site" asp-route-id="@Model.Site.Id" asp-route-trash="true" class="@(Model.Trash ? "is-current" : "")"><span class="material-symbols-rounded app-icon" aria-hidden="true">delete</span> ゴミ箱</a> }
         @if (Model.Permission >= DrivePermission.Manage) { <a asp-action="Sharing" asp-route-id="@Model.Site.Id"><span class="material-symbols-rounded app-icon" aria-hidden="true">group</span> 共有・サイト設定</a> }
-        <p class="uk-text-meta">@Model.Permission.Label()<br />@(Model.Site.AllowFolderCreation ? "フォルダ作成可" : "フォルダ作成不可")</p>
+        <p class="uk-text-meta">@Model.Permission.Label()</p>
     </aside>
     <section class="drive-content" data-drive-explorer>
-        <div class="drive-heading vv-page-head"><h1>@(Model.Trash ? "ゴミ箱" : Model.Site.Name)</h1><a class="uk-button uk-button-default" asp-action="Index">サイト一覧</a></div>
+        <div class="drive-heading vv-page-head">
+            <h1>@(Model.Trash ? "ゴミ箱" : Model.Site.Name)</h1>
+            <div class="vv-page-actions">
+                @if (canManageSite)
+                {
+                    <button class="uk-button uk-button-default" type="button" data-uk-toggle="target: #drive-rename-site">サイト名を変更</button>
+                    @if (DriveAccess.CanDeleteSite(Model.Site, User))
+                    {
+                        <a class="uk-button uk-button-default" asp-action="DeleteSite" asp-route-id="@Model.Site.Id" asp-route-folderId="@Model.ParentId">サイトを削除</a>
+                    }
+                }
+                <a class="uk-button uk-button-default" asp-action="Index">サイト一覧</a>
+            </div>
+        </div>
         <partial name="_DriveNotice" />
         @if (Model.Site.ProtectedLegacyGuestResult != null) { <div class="uk-alert uk-alert-primary">このサイトには従来のゲスト領域が紐付いています。</div> }
         @if (Model.LegacyResult != null) {
@@ -24,7 +41,7 @@ SPDX-License-Identifier: Apache-2.0
             <div class="drive-toolbar vv-toolbar" role="toolbar" aria-label="ファイル操作">
                 @if (canEdit) {
                     <button class="uk-button uk-button-primary" type="button" data-uk-toggle="target: #drive-upload"><span class="material-symbols-rounded app-icon" aria-hidden="true">upload</span> アップロード</button>
-                    @if (Model.Site.AllowFolderCreation) { <button class="uk-button uk-button-default" type="button" data-uk-toggle="target: #drive-folder"><span class="material-symbols-rounded app-icon" aria-hidden="true">add</span> 新規フォルダ</button> }
+                    <button class="uk-button uk-button-default" type="button" data-uk-toggle="target: #drive-folder"><span class="material-symbols-rounded app-icon" aria-hidden="true">add</span> 新規フォルダ</button>
                 }
                 <button class="uk-button uk-button-default" type="submit" form="drive-actions" data-selection-min="1"><span class="material-symbols-rounded app-icon" aria-hidden="true">download</span> ダウンロード</button>
                 @if (canEdit) {
@@ -60,13 +77,26 @@ SPDX-License-Identifier: Apache-2.0
         <p class="uk-text-meta">@Model.Nodes.Count 件 · フォルダ名をクリックして開きます。フォルダや複数項目のダウンロードはZIPになります。</p>
     </section>
 </div>
+@if (canManageSite)
+{
+    <div id="drive-rename-site" data-uk-modal aria-labelledby="drive-rename-site-title">
+        <div class="uk-modal-dialog uk-modal-body">
+            <button class="uk-modal-close-default" type="button" data-uk-close aria-label="閉じる"></button>
+            <h2 id="drive-rename-site-title">サイト名を変更</h2>
+            <form asp-action="RenameSite" asp-route-id="@Model.Site.Id" method="post" data-submit-once>
+                <input type="hidden" name="folderId" value="@Model.ParentId" />
+                <label class="uk-form-label" for="drive-site-name">サイト名</label>
+                <input class="uk-input uk-margin-bottom" id="drive-site-name" name="name" value="@Model.Site.Name" maxlength="200" required />
+                <button class="uk-button uk-button-primary" type="submit" data-submit-button>保存する</button>
+            </form>
+        </div>
+    </div>
+}
 @if (canEdit && !Model.Trash) {
 <div id="drive-upload" data-uk-modal><div class="uk-modal-dialog uk-modal-body"><button class="uk-modal-close-default" type="button" data-uk-close aria-label="閉じる"></button><h2>ファイルをアップロード</h2>
     <form asp-action="Upload" asp-route-id="@Model.Site.Id" method="post" enctype="multipart/form-data" data-submit-once><input type="hidden" name="folderId" value="@Model.ParentId" /><div class="drive-drop-zone" data-drive-drop-zone><label class="uk-form-label" for="drive-files">ファイルを選択（複数可）</label><input type="file" id="drive-files" name="files" multiple required data-drive-files /><p data-drive-file-label>ファイルをここにドロップすることもできます。</p></div><button class="uk-button uk-button-primary" type="submit" data-submit-button>アップロード</button></form>
 </div></div>
-@if (Model.Site.AllowFolderCreation) {
 <div id="drive-folder" data-uk-modal><div class="uk-modal-dialog uk-modal-body"><button class="uk-modal-close-default" type="button" data-uk-close aria-label="閉じる"></button><h2>新規フォルダ</h2><form asp-action="Folder" asp-route-id="@Model.Site.Id" method="post" data-submit-once><input type="hidden" name="folderId" value="@Model.ParentId" /><label class="uk-form-label" for="folder-name">フォルダ名</label><input class="uk-input uk-margin-bottom" id="folder-name" name="name" maxlength="200" required /><button class="uk-button uk-button-primary" type="submit" data-submit-button>作成する</button></form></div></div>
-}
 <div id="drive-rename" data-uk-modal><div class="uk-modal-dialog uk-modal-body"><button class="uk-modal-close-default" type="button" data-uk-close aria-label="閉じる"></button><h2>名前を変更</h2><form asp-action="Rename" asp-route-id="@Model.Site.Id" method="post" data-selection-target data-submit-once><input type="hidden" name="folderId" value="@Model.ParentId" /><input type="hidden" name="nodeId" data-selected-node /><label class="uk-form-label" for="rename-name">新しい名前</label><input class="uk-input uk-margin-bottom" id="rename-name" name="name" data-selected-name maxlength="200" required /><button class="uk-button uk-button-primary" type="submit" data-submit-button>変更する</button></form></div></div>
 <div id="drive-move" data-uk-modal><div class="uk-modal-dialog uk-modal-body"><button class="uk-modal-close-default" type="button" data-uk-close aria-label="閉じる"></button><h2>移動先</h2><form asp-action="Move" asp-route-id="@Model.Site.Id" method="post" data-selection-target data-submit-once><input type="hidden" name="folderId" value="@Model.ParentId" /><label class="uk-form-label" for="move-target">移動先のフォルダ</label><select class="uk-select uk-margin-bottom" id="move-target" name="targetId"><option value="">@Model.Site.Name（ルート）</option>@foreach (var folder in Model.Folders) { <option value="@folder.Id">@folder.Name</option> }</select><button class="uk-button uk-button-primary" type="submit" data-submit-button>移動する</button></form></div></div>
 }

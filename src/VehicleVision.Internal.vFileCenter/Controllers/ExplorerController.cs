@@ -37,11 +37,11 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
     }
 
     [HttpPost]
-    public async Task<IActionResult> CreateSite(string name, bool allowFolderCreation, CancellationToken cancel)
+    public async Task<IActionResult> CreateSite(string name, CancellationToken cancel)
     {
         try
         {
-            var site = new DriveSite { Name = DriveNames.Validate(name), OwnerId = UserId, AllowFolderCreation = allowFolderCreation };
+            var site = new DriveSite { Name = DriveNames.Validate(name), OwnerId = UserId };
             db.Sites.Add(site);
             await db.SaveChangesAsync(cancel);
             return RedirectToAction(nameof(Site), new { id = site.Id });
@@ -223,17 +223,18 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
     }
 
     [HttpPost]
-    public async Task<IActionResult> Settings(Guid id, string name, bool allowFolderCreation, CancellationToken cancel)
+    public async Task<IActionResult> RenameSite(Guid id, Guid? folderId, string name, CancellationToken cancel)
     {
         if (!await access.CanAsync(id, User, DrivePermission.Manage, cancel)) return NotFound();
         try
         {
             var site = await db.Sites.SingleAsync(x => x.Id == id, cancel);
-            site.Name = DriveNames.Validate(name); site.AllowFolderCreation = allowFolderCreation;
+            site.Name = DriveNames.Validate(name);
             await db.SaveChangesAsync(cancel);
+            TempData["DriveMessage"] = "サイト名を変更しました。";
         }
         catch (ArgumentException ex) { TempData["DriveError"] = ex.Message; }
-        return RedirectToAction(nameof(Sharing), new { id });
+        return RedirectToAction(nameof(Site), new { id, folderId });
     }
 
     [HttpPost]
@@ -248,9 +249,10 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
     }
 
     [HttpGet]
-    public async Task<IActionResult> DeleteSite(Guid id, CancellationToken cancel)
+    public async Task<IActionResult> DeleteSite(Guid id, Guid? folderId, CancellationToken cancel)
     {
         var site = await SiteForDeletionAsync(id, cancel);
+        ViewData["ReturnFolderId"] = folderId;
         return site == null ? NotFound() : View(site);
     }
 

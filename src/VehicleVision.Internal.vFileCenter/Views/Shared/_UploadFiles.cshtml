@@ -15,12 +15,9 @@ SPDX-License-Identifier: Apache-2.0
             </div>
             <span class="upload-name" id="filename_@i" data-file-name aria-live="polite">ファイルが選択されていません。</span>
         </div>
-        @if ((bool?)ViewBag.AllowDirectory != false)
-        {
         <div class="form-control" data-upload-directory hidden>
             <label class="uk-hidden-visually" for="dirname_@i">ファイル #@i の仮想サブディレクトリ名</label>
             <input class="uk-input" type="text" name="dirname_@i" id="dirname_@i" placeholder="オプション: ファイル #@i の仮想サブディレクトリ名 (省略可能)" />
         </div>
-        }
     </div>
 }

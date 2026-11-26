@@ -31,19 +31,6 @@ SPDX-License-Identifier: Apache-2.0
     </form>
 </div>
 <div class="uk-card uk-card-default app-card uk-margin-bottom">
-    <h2>サイト設定</h2><form asp-action="Settings" asp-route-id="@Model.Site.Id" method="post" data-submit-once>
-        <label class="uk-form-label" for="site-title">サイト名</label><input class="uk-input" id="site-title" name="name" value="@Model.Site.Name" maxlength="200" required />
-        <div class="uk-margin"><label><input class="uk-checkbox" type="checkbox" name="allowFolderCreation" value="true" checked="@Model.Site.AllowFolderCreation" /> フォルダの作成を許可する</label></div>
-        <p class="uk-text-meta">不許可にしても、既存フォルダの閲覧・ダウンロード・移動はできます。新しいフォルダの作成を制限します。</p>
-        <button class="uk-button uk-button-primary" type="submit" data-submit-button>保存する</button>
-    </form>
-    @if (DriveAccess.CanDeleteSite(Model.Site, User))
-    {
-        <hr />
-        <a class="uk-button uk-button-danger" asp-action="DeleteSite" asp-route-id="@Model.Site.Id">サイトを削除</a>
-    }
-</div>
-<div class="uk-card uk-card-default app-card uk-margin-bottom">
     <h2>ゲストアップロード受付</h2><p>受付リンクを知っている人は、このサイトへファイルをアップロードできます。既存ファイルの一覧やダウンロードは公開しません。共同管理者は受付リンクの更新・無効化ができます。</p>
     @if (Model.GuestUrl != null) {
         <label class="uk-form-label" for="guest-link">現在の受付リンク</label><textarea class="uk-textarea" id="guest-link" readonly>@Model.GuestUrl</textarea>

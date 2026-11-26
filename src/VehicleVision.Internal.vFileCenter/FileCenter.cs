@@ -568,7 +568,6 @@ public class UploadOption : INormalizable
 {
     public bool IsInboxCreateMode { get; set; }
     public bool IsInboxUploadMode { get; set; }
-    public bool IsFlatInboxUpload { get; set; }
     public bool InboxForcePrefixYymmdd { get; set; }
     public string InboxId { get; set; } = "";
     public string InboxUploadPassword { get; set; } = "";
@@ -994,7 +993,7 @@ public class Server : AsyncService
             newDirFullPath = GetShareDirectory(option.InboxId)!;
             newDirName = PP.GetFileName(newDirFullPath);
 
-            if (existingSecureJson.InboxForcePrefixYymmdd && !option.IsFlatInboxUpload)
+            if (existingSecureJson.InboxForcePrefixYymmdd)
             {
                 // prefix ディレクトリ名を強制的に付けるオプションが有効である
                 string prefixYymmdd = timeStamp.LocalDateTime.ToString("yyyyMMdd_HHmmss");

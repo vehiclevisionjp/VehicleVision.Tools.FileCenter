@@ -40,6 +40,7 @@ public sealed class DriveSite
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Name { get; set; } = "";
     public string OwnerId { get; set; } = "";
+    // Existing databases retain this column for compatibility with earlier releases.
     public bool AllowFolderCreation { get; set; } = true;
     public bool IsDeleted { get; set; }
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
