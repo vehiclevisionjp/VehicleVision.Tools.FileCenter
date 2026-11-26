@@ -60,15 +60,12 @@ SPDX-License-Identifier: Apache-2.0
 
             <div class="form-field form-row">
                 <div class="form-label-column">
-                    <label class="uk-form-label">ユーザー認証の有効化:</label>
+                    <span class="uk-form-label">ダウンロード</span>
                 </div>
                 <div class="form-field-body">
                     <div class="form-field">
                         <div class="form-control">
-                            <label class="">
-                                <input class="uk-checkbox" type="checkbox" name="auth" value="true" @Model.Auth._BoolToChecked()>
-                                <span class="material-symbols-rounded app-icon" aria-hidden="true">lock</span> ダウンロード時におけるユーザー認証を有効にする (パスワードを知らない場合、ダウンロードすることができません。)<br>※ ユーザー認証を無効にしている場合は、URL を知っている人は誰でもファイルにアクセスできます。
-                            </label>
+                            <p>届いたファイルのダウンロードには、領域作成時に発行する別の認証情報が必要です。</p>
                         </div>
                     </div>
                 </div>

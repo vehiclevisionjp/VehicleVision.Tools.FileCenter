@@ -138,7 +138,7 @@ public class InboxController : Controller
         UploadOption opt = new UploadOption
         {
             IsInboxCreateMode = true,
-            Auth = form.Auth,
+            Auth = true,
             Days = form.Days,
             Destination = "",
             LogAccess = form.Log,
@@ -156,7 +156,6 @@ public class InboxController : Controller
 
         UploadFormCookies cookie = new UploadFormCookies
         {
-            Auth = form.Auth,
             Log = form.Log,
             //Once = form.Once,
             //Days = form.Days,

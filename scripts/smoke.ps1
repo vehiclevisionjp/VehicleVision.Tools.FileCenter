@@ -241,7 +241,15 @@ try {
     Assert-True ($guestResult.Contains('data-copy-target="textbody"')) 'Guest upload result renders'
 
     $overwritten = Post-Form $guest.GeneratedUrlUploadDir @{ json = 'true'; getfile = 'false'; getdir = 'false' } $true | ConvertFrom-Json
-    $overwrittenBytes = $http.GetByteArrayAsync($overwritten.GeneratedUrlFirstFileAuthCredentialDirect).GetAwaiter().GetResult()
+    $withoutOwnerCredentials = $http.GetAsync($overwritten.GeneratedUrlFirstFileDirect).GetAwaiter().GetResult()
+    try { Assert-True ([int]$withoutOwnerCredentials.StatusCode -eq 401) 'A receive invitation does not grant access to uploaded files' }
+    finally { $withoutOwnerCredentials.Dispose() }
+    $ownerDownload = [Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Get, $overwritten.GeneratedUrlFirstFileDirect)
+    $ownerCredentials = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($guest.GeneratedUserName + ':' + $guest.GeneratedPassword))
+    $ownerDownload.Headers.Authorization = [Net.Http.Headers.AuthenticationHeaderValue]::new('Basic', $ownerCredentials)
+    $ownerResponse = $http.SendAsync($ownerDownload).GetAwaiter().GetResult()
+    try { [void]$ownerResponse.EnsureSuccessStatusCode(); $overwrittenBytes = $ownerResponse.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult() }
+    finally { $ownerResponse.Dispose(); $ownerDownload.Dispose() }
     Assert-True ([Text.Encoding]::UTF8.GetString($overwrittenBytes) -eq 'FileCenter frontend integration sample.') 'Legacy overwrite and history rotation preserve the uploaded file'
 
     [void]$http.GetStringAsync($result.GeneratedUrlDownloadInviteWithCode).GetAwaiter().GetResult()
