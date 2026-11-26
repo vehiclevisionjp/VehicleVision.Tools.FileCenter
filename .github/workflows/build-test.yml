@@ -47,6 +47,8 @@ jobs:
         configuration: [Debug, Release]
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: '24'
@@ -92,6 +94,28 @@ jobs:
           foreach ($mode in @('both', 'password', 'sso', 'none')) {
             ./scripts/smoke.ps1 -Configuration Release -ManagedHost -PublishPath TestResults/publish -LoginUiMode $mode
           }
+      - name: Recapture the authenticated common UI
+        if: matrix.configuration == 'Release' && github.ref == 'refs/heads/evidence/vfilecenter-common-ui-recapture'
+        shell: pwsh
+        run: |
+          $expected = '1f128b86224eb0abefaf04ec5d0194adfe604029'
+          $base = git rev-parse HEAD^
+          if ($LASTEXITCODE -ne 0 -or $base -ne $expected) { throw 'Unexpected application source revision.' }
+          Push-Location src/VehicleVision.Internal.vFileCenter/Frontend
+          try {
+            npx playwright install chromium
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally { Pop-Location }
+          ./scripts/smoke.ps1 -Configuration Release -ManagedHost -PublishPath TestResults/publish -DesignReview
+          @{ applicationCommit = $expected; captureCommit = (git rev-parse HEAD) } | ConvertTo-Json | Set-Content TestResults/design-review/source.json
+      - name: Save authenticated common UI recaptures
+        if: matrix.configuration == 'Release' && github.ref == 'refs/heads/evidence/vfilecenter-common-ui-recapture'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: vfilecenter-common-ui-recapture
+          path: TestResults/design-review
+          if-no-files-found: error
+          retention-days: 7
       - name: Save unit test results
         if: always()
         uses: actions/upload-artifact@v7.0.2
