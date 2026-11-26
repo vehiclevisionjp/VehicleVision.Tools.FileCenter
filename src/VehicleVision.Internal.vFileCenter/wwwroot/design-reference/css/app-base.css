@@ -12,12 +12,16 @@
   --font-accent: "Zen Old Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;     /* タイトル・引用・強調(アプリでは基本使わない) */
   --font-mono: "Myrica M", "MyricaM M", "Cascadia Mono", Consolas, "MS Gothic", monospace;   /* 等幅(数値・ログ・桁をそろえる表示)。コードと同じ書体 */
   --font-code: var(--font-mono);   /* コード */
-  --fs-xs: 12px;
-  --fs-sm: 14px;
-  --fs-md: 16px;
-  --fs-lg: 20px;
-  --fs-xl: 28px;
-  --fs-2xl: 36px;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.25rem;
+  --fs-xl: 1.75rem;
+  --fs-2xl: 2.25rem;
+
+  --leading-body: 1.7;
+  --leading-heading: 1.4;
+  --leading-control: 1.2;
 
   /* 余白(4px 基準) */
   --space-1: 4px;
@@ -43,9 +47,9 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-body { margin: 0; font-family: var(--font-sans); font-size: var(--fs-md); line-height: 1.7; color: var(--color-text); background: var(--color-bg); }
-h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); line-height: 1.4; margin: 0 0 var(--space-3); }
+html { font-size: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { margin: 0; font-family: var(--font-sans); font-size: var(--fs-md); line-height: var(--leading-body); color: var(--color-text); background: var(--color-bg); }
+h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); line-height: var(--leading-heading); margin: 0 0 var(--space-3); }
 h1 { font-size: var(--fs-xl); } h2 { font-size: var(--fs-lg); } h3 { font-size: var(--fs-md); }
 p { margin: 0 0 var(--space-3); }
 a { color: var(--color-primary-text); }

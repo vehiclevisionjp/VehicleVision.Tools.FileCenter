@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repository": "vehiclevisionjp/VehicleVision.DesignReference",
-  "commit": "b877eb25d17262f52d7bbabba7f26a05c7200602",
+  "commit": "c5b20c35f205ad0f2ce16f39e1514c9295e181d1",
   "designReferenceVersion": "2.6",
   "framework": {
     "name": "uikit",
@@ -13,17 +13,17 @@
     {
       "source": "css/colors-explicit.css",
       "destination": "css/colors-explicit.css",
-      "sha256": "53b71ee7f1bcc418464301e4cc03786def02066e6ee228f752342f7e8de5693c"
+      "sha256": "b89831e8895a7e2f30efbbaa066c862b9635debe07406774c91a67f223a724cc"
     },
     {
       "source": "css/app-base.css",
       "destination": "css/app-base.css",
-      "sha256": "da4841e3e69c4299da2fd4759517c76aa57617d70838a9c83a1a0d41cc304356"
+      "sha256": "51725b4a91395edf05b56070f24c8aeaaeaa101b8dda19b5d7dbec83f9a7bbf6"
     },
     {
       "source": "components/app-ui.css",
       "destination": "components/app-ui.css",
-      "sha256": "bc6bde1d1206d6eb216d2eadedf0d47130761f9ac5b1b0e4d2eb3e871f3e07c4"
+      "sha256": "a595f5453fbd00e71be9b13f8fa963ad41726d92603d892bd87e737028c75f44"
     },
     {
       "source": "components/app-theme.js",
@@ -48,7 +48,7 @@
     {
       "source": "components/app-login-tabs.css",
       "destination": "components/app-login-tabs.css",
-      "sha256": "bea0d2976a5487f5fc293460019ead87e86061f57446158a30a96dd848fef624"
+      "sha256": "f0442d566bbe17e6de1846f39a06fdab1e5bd0ae630bbbb9b8fa9868cbb038a9"
     },
     {
       "source": "components/app-login-tabs.js",

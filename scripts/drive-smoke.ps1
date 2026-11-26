@@ -63,6 +63,9 @@ function Zip-Names([byte[]]$Bytes) {
 $admin = New-Client; $reader = New-Client; $guest = New-Client
 try {
     $credentials = Get-Content -LiteralPath (Join-Path $RuntimeRoot 'Local/App_VehicleVision.Internal.FileCenter/Config/Identity/InitialAdministrator.json') -Raw | ConvertFrom-Json
+    $notFound = [Net.WebUtility]::HtmlDecode((Read-Page $guest '/not-registered-for-ui-check' 404))
+    Check ($notFound.Contains('class="vv-state"') -and $notFound.Contains('ページが見つかりません') -and
+        $notFound.Contains('URLを確認するか、vFileCenter のトップから開き直してください。') -and $notFound.Contains('トップに戻る')) 'Unregistered URLs render the common 404 state'
     foreach ($path in @('/', '/u/', '/Explorer')) {
         $request = $guest.GetAsync($BaseUrl + $path + '?resume=transfer').GetAwaiter().GetResult()
         try {
@@ -71,7 +74,7 @@ try {
                 [Uri]::UnescapeDataString($redirect.Query) -eq ('?ReturnUrl=' + $path + '?resume=transfer')) "Signed-out transfer page $path preserves the return URL"
         } finally { $request.Dispose() }
         $html = [Net.WebUtility]::HtmlDecode((Read-Page $guest ($path + '?resume=transfer')))
-        Check ($html.Contains('id="login-title">vFileCenter にログイン') -and !$html.Contains('vv-header-account')) "Path $path uses the normal, focused vFileCenter sign-in"
+        Check ($html.Contains('id="login-title">ログイン') -and !$html.Contains('vv-header-account')) "Path $path uses the normal, focused vFileCenter sign-in"
         $expectedNext = switch ($path) { '/' { 'ファイルを送る' } '/u/' { 'ファイルを受け取る' } }
         if ($expectedNext) {
             Check ($html.Contains("ログイン後に「$expectedNext」を開きます。")) "Sign-in identifies the transfer page opened from $path"
@@ -278,6 +281,6 @@ try {
     [void](Send-Page $reader $ownerSend @{confirmed='true'} (Read-Page $reader '/Explorer') -Status 404)
 
     $signedOut = Send-Page $reader '/Account/Logout' @{} (Read-Page $reader '/Explorer')
-    Check ($signedOut.Url -eq '/Account/Login' -and ([Net.WebUtility]::HtmlDecode($signedOut.Html)).Contains('id="login-title">vFileCenter にログイン')) 'Logout lands on the normal sign-in page'
+    Check ($signedOut.Url -eq '/Account/Login' -and ([Net.WebUtility]::HtmlDecode($signedOut.Html)).Contains('id="login-title">ログイン')) 'Logout lands on the normal sign-in page'
     Check $true 'Authenticated HTTP workflow checks completed'
 } finally { $admin.Dispose(); $reader.Dispose(); $guest.Dispose() }
