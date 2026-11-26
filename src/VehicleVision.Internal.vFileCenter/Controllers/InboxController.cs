@@ -74,7 +74,10 @@ public class InboxController : Controller
         {
             code = code?.Trim();
             if (Server.MatchesInboxInvitation(await server.ReadActiveShareAsync(inboxid, cancel), code))
-                return RedirectToRoute("upload_inbox", new { inboxid, inboxpass = code });
+            {
+                string path = FileCenterConsts.FileBrowserUploadInboxHttpDir + "/" + inboxid + "/" + Uri.EscapeDataString(code!) + "/";
+                return LocalRedirect(Request.PathBase.Add(new PathString(path)).Value!);
+            }
 
             ModelState.AddModelError(string.Empty, "受付リンクまたは招待コードが無効です。");
         }
