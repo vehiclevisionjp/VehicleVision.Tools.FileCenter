@@ -147,7 +147,7 @@ try {
     $everyoneForm = [regex]::Match($sharing.Html, '<form[^>]*aria-describedby="everyone-help"[\s\S]*?</form>').Value
     $everyoneGroup = [regex]::Match($everyoneForm, 'name="groupId" value="([^"]+)"').Groups[1].Value
     Check ([bool]$everyoneGroup) 'The sharing page offers everyone without selecting accounts'
-    $sharing = Send-Page $admin "/Explorer/Grant/$siteId" @{groupId=$everyoneGroup;permission='1'} $sharing
+    $sharing = Send-Page $admin "/Explorer/Grant/$siteId" @{groupId=$everyoneGroup;permission='1'} $sharing.Html
     $readerPage = Read-Page $reader $siteRoute
     [void](Send-Page $reader "/Explorer/Folder/$siteId" @{name='denied-by-everyone-read'} $readerPage -Status 404)
     Check ((Read-Page $guest $siteRoute).Contains('name="UserName"')) 'Everyone does not grant anonymous access'
