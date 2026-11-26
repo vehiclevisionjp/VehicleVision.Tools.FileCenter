@@ -26,6 +26,7 @@ public sealed record DriveTrashSettings(int RetentionDays)
 }
 
 public sealed record DriveTrashResult(int RemovedItems, bool ObjectsPending);
+public sealed record DriveTrashDates(DateTime TrashedUtc, DateTime? ScheduledPurgeUtc);
 
 public sealed class DriveTrash(DriveDbContext db, IDriveObjectStore objects, DriveTrashSettings settings, TimeProvider time, ILogger<DriveTrash> logger)
 {
@@ -56,6 +57,19 @@ public sealed class DriveTrash(DriveDbContext db, IDriveObjectStore objects, Dri
     {
         var key = TimeKey(id);
         return db.Configuration.Where(x => x.Id == key).ExecuteDeleteAsync(cancel);
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, DriveTrashDates>> GetDatesAsync(IReadOnlyList<DriveNode> nodes, CancellationToken cancel)
+    {
+        var stamps = await LoadTrashTimesAsync(nodes, cancel);
+        var dates = new Dictionary<Guid, DriveTrashDates>();
+        foreach (var node in nodes)
+        {
+            if (!stamps.TryGetValue(TimeKey(node.Id), out var stamp)) continue;
+            var trashedUtc = JsonSerializer.Deserialize<DateTime>(stamp.ValueJson);
+            dates.Add(node.Id, new(trashedUtc, RetentionDays > 0 ? trashedUtc.AddDays(RetentionDays) : null));
+        }
+        return dates;
     }
 
     public async Task<DriveTrashResult?> PurgeAsync(Guid siteId, Guid[]? ids, CancellationToken cancel)

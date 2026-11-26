@@ -87,7 +87,8 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
         }
         var legacy = site.ProtectedLegacyGuestResult == null ? null : JsonSerializer.Deserialize<UploadResult>(guests.ReadLegacyResult(site.ProtectedLegacyGuestResult));
         var share = sharing ? await LoadSharingAsync(site, folderId, q, legacy, cancel) : null;
-        return View(nameof(Site), new DriveExplorerModel(site, folderId, nodes, breadcrumbs, folders, permission, q ?? "", trash, legacy, share, trashService.RetentionDays));
+        var trashDates = trash ? await trashService.GetDatesAsync(nodes, cancel) : null;
+        return View(nameof(Site), new DriveExplorerModel(site, folderId, nodes, breadcrumbs, folders, permission, q ?? "", trash, legacy, share, trashService.RetentionDays, trashDates));
     }
 
     [HttpPost]

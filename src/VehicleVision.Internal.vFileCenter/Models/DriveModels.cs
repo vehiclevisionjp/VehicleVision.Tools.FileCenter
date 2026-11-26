@@ -12,7 +12,7 @@ public sealed record DriveSiteListModel(IReadOnlyList<DriveSite> Sites);
 public sealed record DriveManagedUrl(Guid Id, string Kind, string Label, string Url, DateTime CreatedUtc);
 public sealed record DriveBreadcrumb(Guid? Id, string Name);
 public sealed record DriveFolderModel(Guid Id, string Name);
-public sealed record DriveExplorerModel(DriveSite Site, Guid? ParentId, IReadOnlyList<DriveNode> Nodes, IReadOnlyList<DriveBreadcrumb> Breadcrumbs, IReadOnlyList<DriveFolderModel> Folders, DrivePermission Permission, string Query, bool Trash, UploadResult? LegacyResult, DriveSharingModel? Sharing, int TrashRetentionDays);
+public sealed record DriveExplorerModel(DriveSite Site, Guid? ParentId, IReadOnlyList<DriveNode> Nodes, IReadOnlyList<DriveBreadcrumb> Breadcrumbs, IReadOnlyList<DriveFolderModel> Folders, DrivePermission Permission, string Query, bool Trash, UploadResult? LegacyResult, DriveSharingModel? Sharing, int TrashRetentionDays, IReadOnlyDictionary<Guid, DriveTrashDates>? TrashDates);
 public sealed record DriveShareRow(Guid Id, string Target, DrivePermission Permission);
 public sealed record DriveSharingModel(DriveSite Site, IReadOnlyList<DriveShareRow> Grants, IReadOnlyList<DriveUser> Users, IReadOnlyList<DriveGroup> Groups, string? GuestUrl, UploadResult? LegacyResult, DrivePermission? EveryonePermission, Guid? ParentId, string? Query);
 public sealed record DriveGuestModel(DriveSite Site, string Token, bool Complete = false, int UploadedCount = 0);

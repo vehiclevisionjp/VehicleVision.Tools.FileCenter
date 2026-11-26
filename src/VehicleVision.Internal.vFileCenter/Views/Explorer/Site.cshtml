@@ -2,12 +2,14 @@
 Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
 SPDX-License-Identifier: Apache-2.0
 *@
+@using System.Globalization
 @model DriveExplorerModel
 @{
     Page.Title = Model.Site.Name;
     bool canEdit = Model.Permission >= DrivePermission.Edit;
     bool canManageSite = !Model.Trash && Model.Permission >= DrivePermission.Manage;
     bool canPurge = Model.Trash && Model.Permission >= DrivePermission.Manage;
+    DateOnly TrashDate(DateTime utc) => DateOnly.FromDateTime(utc.AddHours(9));
 }
 <div class="drive-shell">
     <aside class="drive-sidebar" aria-label="サイトナビゲーション">
@@ -47,6 +49,10 @@ SPDX-License-Identifier: Apache-2.0
             {
                 <p class="uk-text-meta">ゴミ箱に移動してから @Model.TrashRetentionDays 日が経過した項目は、自動で完全削除されます。</p>
             }
+            @if (Model.Nodes.Count > 0)
+            {
+                <p class="uk-text-meta">日付は日本時間です。移動日の記録がなかった項目には、保存期間の起算日が表示されます。</p>
+            }
             @if (canPurge && Model.Nodes.Count > 0)
             {
                 <div class="drive-toolbar vv-toolbar" role="toolbar" aria-label="ゴミ箱の操作">
@@ -80,7 +86,7 @@ SPDX-License-Identifier: Apache-2.0
             <form asp-action="@(Model.Trash ? "PurgeTrash" : "Download")" asp-route-id="@Model.Site.Id" method="post" id="drive-actions">
                 <input type="hidden" name="folderId" value="@Model.ParentId" />
                 <table class="uk-table uk-table-divider uk-table-hover drive-table vv-table">
-                    <thead><tr><th class="drive-check">@if (!Model.Trash || canPurge) { <input class="uk-checkbox" type="checkbox" data-select-all aria-label="すべて選択" /> }</th><th>名前</th><th>更新日時</th><th>サイズ</th>@if (Model.Trash) { <th>操作</th> }</tr></thead>
+                    <thead><tr><th class="drive-check">@if (!Model.Trash || canPurge) { <input class="uk-checkbox" type="checkbox" data-select-all aria-label="すべて選択" /> }</th><th>名前</th><th>更新日時</th>@if (Model.Trash) { <th>ゴミ箱に入れた日</th><th>自動削除予定日</th> }<th>サイズ</th>@if (Model.Trash) { <th>操作</th> }</tr></thead>
                     <tbody>@foreach (var node in Model.Nodes) {
                         <tr data-drive-row data-node-name="@node.Name">
                             <td>@if (!Model.Trash || canPurge) { <input class="uk-checkbox" type="checkbox" name="ids" value="@node.Id" data-drive-select aria-label="@node.Name を選択" /> }</td>
@@ -89,7 +95,28 @@ SPDX-License-Identifier: Apache-2.0
                                 else if (node.IsFolder) { <a asp-action="Site" asp-route-id="@Model.Site.Id" asp-route-folderId="@node.Id">@node.Name</a> }
                                 else { <a asp-action="File" asp-route-id="@node.Id">@node.Name</a> }
                             </td>
-                            <td class="uk-text-nowrap">@node.ModifiedUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</td><td>@(node.IsFolder ? "—" : node.Length.ToFileSize())</td>
+                            <td class="uk-text-nowrap">@node.ModifiedUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</td>
+                            @if (Model.Trash)
+                            {
+                                var dates = Model.TrashDates?.GetValueOrDefault(node.Id);
+                                <td class="uk-text-nowrap" data-trash-date>
+                                    @if (dates is not null)
+                                    {
+                                        var date = TrashDate(dates.TrashedUtc);
+                                        <time datetime="@date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@date.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture)</time>
+                                    }
+                                    else { <span>未記録</span> }
+                                </td>
+                                <td class="uk-text-nowrap" data-trash-purge-date>
+                                    @if (dates?.ScheduledPurgeUtc is DateTime scheduledUtc)
+                                    {
+                                        var date = TrashDate(scheduledUtc);
+                                        <time datetime="@date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@date.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture)</time>
+                                    }
+                                    else { <span>@(Model.TrashRetentionDays > 0 ? "未確定" : "対象外")</span> }
+                                </td>
+                            }
+                            <td>@(node.IsFolder ? "—" : node.Length.ToFileSize())</td>
                             @if (Model.Trash) { <td><button class="uk-button uk-button-small uk-button-default" type="submit" formaction="@Url.Action("Restore", new { id = Model.Site.Id, nodeId = node.Id })">復元</button></td> }
                         </tr>
                     }</tbody>
