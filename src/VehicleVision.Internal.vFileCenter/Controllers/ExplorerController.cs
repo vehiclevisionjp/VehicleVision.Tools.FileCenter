@@ -261,8 +261,7 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
         if (site == null) return NotFound();
         if (!confirmed) return BadRequest();
 
-        site.IsDeleted = true;
-        guests.Disable(site);
+        await guests.DisableForSiteDeletionAsync(site, server, HttpContext.Connection.RemoteIpAddress?.ToString() ?? "", cancel);
         await db.SaveChangesAsync(cancel);
         TempData["DriveMessage"] = "サイトを削除しました。";
         return RedirectToAction(nameof(Index));

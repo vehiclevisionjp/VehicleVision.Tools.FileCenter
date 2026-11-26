@@ -52,13 +52,12 @@ public sealed class DeleteController(Server server, DriveDbContext db, DriveGues
         if (kind == "send" && await sentUrls.FindAsync(OwnerId, id, cancel) is { } sent)
         {
             await server.DeleteAsync(DateTimeOffset.Now, ClientIp, sent.Result.GeneratedUrlDir, sent.Result.DeleteCode,
-                force: false, cancel: cancel, alreadyDeletedIsSuccess: true);
+                force: false, cancel: cancel, missingOrDeletedIsSuccess: true);
             await sentUrls.DeleteAsync(OwnerId, id, cancel);
         }
         else if (kind == "receive" && await OwnedInboxes().SingleOrDefaultAsync(x => x.Id == id, cancel) is { } inbox)
         {
-            inbox.IsDeleted = true;
-            guests.Disable(inbox);
+            await guests.DisableForSiteDeletionAsync(inbox, server, ClientIp, cancel);
             await db.SaveChangesAsync(cancel);
         }
         else return NotFound();
