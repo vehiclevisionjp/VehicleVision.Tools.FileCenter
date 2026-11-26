@@ -1,4 +1,4 @@
-/* global document, innerWidth */
+/* global document, getComputedStyle, innerWidth */
 // Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
 // SPDX-License-Identifier: Apache-2.0
 // Disposable localhost HTTPS application + Chromium virtual authenticator. Never targets production.
@@ -122,12 +122,41 @@ try {
   );
   await page.goto(origin + '/Account/Login');
   assert.equal(await page.getByRole('tab').count(), 3);
+  const loginHeading = page.getByRole('heading', {
+    name: 'ログイン',
+    exact: true,
+  });
+  const loginThemes = page.getByRole('group', { name: '表示テーマ' });
+  const ssoTab = page.getByRole('tab', { name: 'SSO', exact: true });
   for (const theme of ['light', 'dark']) {
-    await page.evaluate((value) => {
-      document.documentElement.dataset.theme = value;
-    }, theme);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await ssoTab.click();
+    const themeButton = loginThemes.locator(`[data-theme-set="${theme}"]`);
+    await themeButton.click();
+    assert.equal(await themeButton.getAttribute('aria-pressed'), 'true');
+    assert.equal(
+      await themeButton.evaluate((button) => getComputedStyle(button).color),
+      'rgb(23, 24, 75)',
+    );
+    assert.deepEqual(
+      await loginHeading.evaluate((heading) => {
+        const style = getComputedStyle(heading);
+        return [style.fontSize, style.lineHeight];
+      }),
+      ['28px', '39.2px'],
+    );
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({
+      path: path.join(output, `login-sso-${theme}.png`),
+      animations: 'disabled',
+    });
     for (const width of [1440, 320]) {
       await page.setViewportSize({ width, height: 1100 });
+      assert.ok(
+        await loginThemes.isVisible(),
+        `${theme}/${width}: theme controls hidden`,
+      );
+      assert.equal(await page.locator('[data-nav-toggle]').isVisible(), false);
       const passkeyTab = page.getByRole('tab', {
         name: 'Passkey',
         exact: true,
