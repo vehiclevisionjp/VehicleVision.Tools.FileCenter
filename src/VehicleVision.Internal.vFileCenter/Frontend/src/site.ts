@@ -20,8 +20,13 @@ if (sharing && sharingReturn) {
   sharing.addEventListener(
     'hidden',
     () => {
-      history.replaceState(history.state, '', sharingReturn);
-      document.getElementById('drive-share-trigger')?.focus();
+      // UIkit releases the background focus trap during the hidden event.
+      queueMicrotask(() => {
+        history.replaceState(history.state, '', sharingReturn);
+        document
+          .getElementById('drive-share-trigger')
+          ?.focus({ preventScroll: true });
+      });
     },
     { once: true },
   );
