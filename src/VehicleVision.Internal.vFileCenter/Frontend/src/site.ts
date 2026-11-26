@@ -1,5 +1,5 @@
 import { initializePasskeys } from './passkeys';
-import 'uikit';
+import UIkit from 'uikit';
 import { initializeDrive } from './drive';
 import Prism from 'prismjs';
 import 'prismjs/components/prism-json';
@@ -11,6 +11,22 @@ initializeForms();
 initializeDrive();
 initializePasskeys();
 Prism.highlightAll();
+
+const sharing = document.querySelector<HTMLElement>(
+  '[data-drive-sharing-return]',
+);
+const sharingReturn = sharing?.dataset.driveSharingReturn;
+if (sharing && sharingReturn) {
+  sharing.addEventListener(
+    'hidden',
+    () => {
+      history.replaceState(history.state, '', sharingReturn);
+      document.getElementById('drive-share-trigger')?.focus();
+    },
+    { once: true },
+  );
+  void UIkit.modal(sharing).show();
+}
 
 document
   .querySelectorAll<HTMLButtonElement>('[data-nav-toggle]')

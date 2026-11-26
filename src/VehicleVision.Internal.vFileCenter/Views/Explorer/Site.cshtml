@@ -13,7 +13,6 @@ SPDX-License-Identifier: Apache-2.0
         <a asp-action="Index"><span class="material-symbols-rounded app-icon" aria-hidden="true">grid_view</span> サイト一覧</a>
         <a asp-action="Site" asp-route-id="@Model.Site.Id" class="@(!Model.Trash ? "is-current" : "")"><span class="material-symbols-rounded app-icon" aria-hidden="true">folder</span> すべてのファイル</a>
         @if (canEdit) { <a asp-action="Site" asp-route-id="@Model.Site.Id" asp-route-trash="true" class="@(Model.Trash ? "is-current" : "")"><span class="material-symbols-rounded app-icon" aria-hidden="true">delete</span> ゴミ箱</a> }
-        @if (Model.Permission >= DrivePermission.Manage) { <a asp-action="Sharing" asp-route-id="@Model.Site.Id"><span class="material-symbols-rounded app-icon" aria-hidden="true">group</span> 共有・サイト設定</a> }
         <p class="uk-text-meta">@Model.Permission.Label()</p>
     </aside>
     <section class="drive-content" data-drive-explorer>
@@ -22,6 +21,7 @@ SPDX-License-Identifier: Apache-2.0
             <div class="vv-page-actions">
                 @if (canManageSite)
                 {
+                    <a class="uk-button uk-button-default" id="drive-share-trigger" asp-action="Sharing" asp-route-id="@Model.Site.Id" asp-route-folderId="@Model.ParentId" asp-route-q="@Model.Query" aria-haspopup="dialog">共有</a>
                     <button class="uk-button uk-button-default" type="button" data-uk-toggle="target: #drive-rename-site">サイト名を変更</button>
                     @if (DriveAccess.CanDeleteSite(Model.Site, User))
                     {
@@ -77,10 +77,14 @@ SPDX-License-Identifier: Apache-2.0
         <p class="uk-text-meta">@Model.Nodes.Count 件 · フォルダ名をクリックして開きます。フォルダや複数項目のダウンロードはZIPになります。</p>
     </section>
 </div>
+@if (Model.Sharing is { } sharing)
+{
+    <partial name="_SharingModal" model="sharing" />
+}
 @if (canManageSite)
 {
-    <div id="drive-rename-site" data-uk-modal aria-labelledby="drive-rename-site-title">
-        <div class="uk-modal-dialog uk-modal-body">
+    <div id="drive-rename-site" data-uk-modal>
+        <div class="uk-modal-dialog uk-modal-body" aria-labelledby="drive-rename-site-title">
             <button class="uk-modal-close-default" type="button" data-uk-close aria-label="閉じる"></button>
             <h2 id="drive-rename-site-title">サイト名を変更</h2>
             <form asp-action="RenameSite" asp-route-id="@Model.Site.Id" method="post" data-submit-once>

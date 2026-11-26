@@ -95,7 +95,7 @@ try {
     $site = Send-Page $admin '/Explorer/CreateSite' @{ name = 'プロジェクト共有' } $signed.Html
     $siteId = $site.Url.Split('/')[-1]; $siteRoute = '/Explorer/Site/' + $siteId
     $renameSiteRoute = "/Explorer/RenameSite/$siteId"
-    Check ($site.Html.Contains('target: #drive-rename-site') -and $site.Html.Contains("/Explorer/DeleteSite/$siteId")) 'Site heading gives owners access to rename and delete'
+    Check ($site.Html.Contains('target: #drive-rename-site') -and $site.Html.Contains("/Explorer/DeleteSite/$siteId") -and $site.Html.Contains('id="drive-share-trigger"')) 'Site heading gives owners access to share, rename and delete'
     $site = Send-Page $admin "/Explorer/Folder/$siteId" @{ name = '設計資料' } $site.Html
     $folderId = (Node-Ids $site.Html)[0]
     $site = Send-Page $admin "/Explorer/Folder/$siteId" @{ name = '設計資料' } $site.Html
@@ -137,12 +137,17 @@ try {
     $userId = [regex]::Match($groups, '<option value="([^"]+)">[^<]*reader[^<]*</option>').Groups[1].Value
     $groupId = [regex]::Match($groups, 'name="groupId" value="([^"]+)"').Groups[1].Value
     Check ([bool]$userId -and [bool]$groupId) 'CSV application creates accounts and group membership'
-    $sharing = Read-Page $admin "/Explorer/Sharing/$siteId"
-    $sharing = Send-Page $admin "/Explorer/Grant/$siteId" @{ userId=$userId;permission='1' } $sharing
+    $sharing = Read-Page $admin "/Explorer/Sharing/${siteId}?folderId=$folderId&q=sample"
+    Check ($sharing.Contains('id="drive-sharing"') -and $sharing.Contains('data-node-name="sample.txt"')) 'Sharing opens over the current folder'
+    $sharing = Send-Page $admin "/Explorer/Grant/$siteId" @{ userId=$userId;permission='1';folderId=$folderId;q='sample' } $sharing
+    $sharedFolder = [Net.WebUtility]::HtmlDecode($sharing.Html)
+    Check ($sharing.Url -eq "/Explorer/Sharing/$siteId" -and $sharedFolder.Contains("data-drive-sharing-return=""${siteRoute}?folderId=$folderId&q=sample""") -and $sharing.Html.Contains('data-node-name="sample.txt"')) 'Saving sharing opens the modal again over the original folder and filter'
     $login = Read-Page $reader '/Account/Login'
     [void](Send-Page $reader '/Account/Login' @{ UserName='reader';Password=$password;ReturnUrl=$siteRoute } $login)
     $readerPage = Read-Page $reader $siteRoute
     Check (!$readerPage.Contains('id="drive-folder"') -and !$readerPage.Contains($renameSiteRoute)) 'Read-only visitors do not see create or rename actions'
+    Check (!$readerPage.Contains('id="drive-share-trigger"')) 'Read-only visitors do not see the sharing action'
+    [void](Read-Page $reader "/Explorer/Sharing/$siteId" 404)
     [void](Send-Page $reader $renameSiteRoute @{name='denied'} $readerPage -Status 404)
     [void](Send-Page $reader "/Explorer/Folder/$siteId" @{ name='denied' } $readerPage -Status 404)
     [void](Read-Page $reader '/Administration' 403)
@@ -184,7 +189,7 @@ try {
     $sharing = Send-Page $admin "/Explorer/GuestLink/$siteId" @{enable='true';days='1'} $sharing.Html
     [void](Read-Page $guest $guestRoute 404)
     $guestRoute = [regex]::Match($sharing.Html, '/Guest/[a-f0-9-]+/[A-Za-z0-9]+').Value
-    Check (!$sharing.Html.Contains('name="allowFolderCreation"') -and !$sharing.Html.Contains("/Explorer/DeleteSite/$siteId")) 'Sharing page contains sharing controls rather than site actions'
+    Check (!$sharing.Html.Contains('name="allowFolderCreation"') -and $sharing.Html.Contains('id="drive-sharing-title"')) 'Sharing opens without a folder creation option'
     $guestPage = Read-Page $guest $guestRoute
     Check ($guestPage.Contains('name="folderName"')) 'The guest upload page offers an optional folder'
     [void](Send-Page $guest $guestRoute @{folderName='guest-folder'} $guestPage @(@{Field='files';Name='guest.txt';Text='Guest contribution with a folder'}))

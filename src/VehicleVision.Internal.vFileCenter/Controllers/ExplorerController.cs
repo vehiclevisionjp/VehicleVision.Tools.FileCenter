@@ -50,10 +50,17 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
     }
 
     [HttpGet]
-    public async Task<IActionResult> Site(Guid id, Guid? folderId, string? q, bool trash, CancellationToken cancel)
+    public Task<IActionResult> Site(Guid id, Guid? folderId, string? q, bool trash, CancellationToken cancel) =>
+        OpenSiteAsync(id, folderId, q, trash, sharing: false, cancel);
+
+    [HttpGet]
+    public Task<IActionResult> Sharing(Guid id, Guid? folderId, string? q, CancellationToken cancel) =>
+        OpenSiteAsync(id, folderId, q, trash: false, sharing: true, cancel);
+
+    private async Task<IActionResult> OpenSiteAsync(Guid id, Guid? folderId, string? q, bool trash, bool sharing, CancellationToken cancel)
     {
         var permission = await access.GetPermissionAsync(id, User, cancel);
-        if (permission == DrivePermission.None) return NotFound();
+        if (permission == DrivePermission.None || (sharing && permission < DrivePermission.Manage)) return NotFound();
         var site = await db.Sites.AsNoTracking().SingleAsync(x => x.Id == id, cancel);
         if (trash && permission < DrivePermission.Edit) return Forbid();
         try { await storage.CheckParentAsync(id, folderId, cancel); }
@@ -78,7 +85,8 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
                 if (await access.IsReachableAsync(folder, cancel)) folders.Add(new(folder.Id, folder.Name + " · " + folder.Id.ToString("N")[..6]));
         }
         var legacy = site.ProtectedLegacyGuestResult == null ? null : JsonSerializer.Deserialize<UploadResult>(guests.ReadLegacyResult(site.ProtectedLegacyGuestResult));
-        return View(new DriveExplorerModel(site, folderId, nodes, breadcrumbs, folders, permission, q ?? "", trash, legacy));
+        var share = sharing ? await LoadSharingAsync(site, folderId, q, legacy, cancel) : null;
+        return View(nameof(Site), new DriveExplorerModel(site, folderId, nodes, breadcrumbs, folders, permission, q ?? "", trash, legacy, share));
     }
 
     [HttpPost]
@@ -170,11 +178,9 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
         return RedirectToAction(nameof(Site), new { id, trash = true });
     }
 
-    [HttpGet]
-    public async Task<IActionResult> Sharing(Guid id, CancellationToken cancel)
+    private async Task<DriveSharingModel> LoadSharingAsync(DriveSite site, Guid? folderId, string? q, UploadResult? legacy, CancellationToken cancel)
     {
-        if (!await access.CanAsync(id, User, DrivePermission.Manage, cancel)) return NotFound();
-        var site = await db.Sites.SingleAsync(x => x.Id == id, cancel);
+        var id = site.Id;
         var users = await db.Users.AsNoTracking().Where(x => !x.IsDisabled).OrderBy(x => x.UserName).ToListAsync(cancel);
         var groups = await db.Groups.AsNoTracking().Where(x => x.Id != DriveGroup.EveryoneId).OrderBy(x => x.Name).ToListAsync(cancel);
         var siteGrants = await db.Grants.AsNoTracking().Where(x => x.SiteId == id).ToListAsync(cancel);
@@ -187,20 +193,19 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
         var grants = siteGrants.Select(x => new DriveShareRow(x.Id, Target(x), x.Permission)).ToList();
         var token = guests.GetToken(site);
         var guestUrl = token == null ? null : Url.Action("Index", "Guest", new { id, token }, Request.Scheme);
-        var legacy = site.ProtectedLegacyGuestResult == null ? null : JsonSerializer.Deserialize<UploadResult>(guests.ReadLegacyResult(site.ProtectedLegacyGuestResult));
         var everyonePermission = siteGrants.SingleOrDefault(x => x.GroupId == DriveGroup.EveryoneId)?.Permission;
-        return View(new DriveSharingModel(site, grants, users, groups, guestUrl, legacy, everyonePermission));
+        return new DriveSharingModel(site, grants, users, groups, guestUrl, legacy, everyonePermission, folderId, q);
     }
 
     [HttpPost]
-    public async Task<IActionResult> Grant(Guid id, string? userId, Guid? groupId, DrivePermission permission, CancellationToken cancel)
+    public async Task<IActionResult> Grant(Guid id, string? userId, Guid? groupId, DrivePermission permission, Guid? folderId, string? q, CancellationToken cancel)
     {
         if (!await access.CanAsync(id, User, DrivePermission.Manage, cancel)) return NotFound();
         if (permission is < DrivePermission.Read or > DrivePermission.Manage || (string.IsNullOrEmpty(userId) == (groupId == null))) return BadRequest();
         if (groupId == DriveGroup.EveryoneId)
         {
             await access.SetEveryonePermissionAsync(id, permission, cancel);
-            return RedirectToAction(nameof(Sharing), new { id });
+            return RedirectToAction(nameof(Sharing), new { id, folderId, q });
         }
         var site = await db.Sites.SingleAsync(x => x.Id == id, cancel);
         if (userId == site.OwnerId) return BadRequest("所有者の権限は変更できません。");
@@ -209,17 +214,17 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
         if (grant == null) db.Grants.Add(new DriveGrant { SiteId = id, UserId = userId, GroupId = groupId, Permission = permission });
         else grant.Permission = permission;
         await db.SaveChangesAsync(cancel);
-        return RedirectToAction(nameof(Sharing), new { id });
+        return RedirectToAction(nameof(Sharing), new { id, folderId, q });
     }
 
     [HttpPost]
-    public async Task<IActionResult> Revoke(Guid id, Guid grantId, CancellationToken cancel)
+    public async Task<IActionResult> Revoke(Guid id, Guid grantId, Guid? folderId, string? q, CancellationToken cancel)
     {
         if (!await access.CanAsync(id, User, DrivePermission.Manage, cancel)) return NotFound();
         var grant = await db.Grants.SingleOrDefaultAsync(x => x.Id == grantId && x.SiteId == id, cancel);
         if (grant == null) return NotFound();
         db.Grants.Remove(grant); await db.SaveChangesAsync(cancel);
-        return RedirectToAction(nameof(Sharing), new { id });
+        return RedirectToAction(nameof(Sharing), new { id, folderId, q });
     }
 
     [HttpPost]
@@ -238,14 +243,14 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
     }
 
     [HttpPost]
-    public async Task<IActionResult> GuestLink(Guid id, bool enable, int days, CancellationToken cancel)
+    public async Task<IActionResult> GuestLink(Guid id, bool enable, int days, Guid? folderId, string? q, CancellationToken cancel)
     {
         if (!await access.CanAsync(id, User, DrivePermission.Manage, cancel)) return NotFound();
         if (days is < 1 or > 365) return BadRequest();
         var site = await db.Sites.SingleAsync(x => x.Id == id, cancel);
         if (enable) guests.Enable(site, DateTime.UtcNow.AddDays(days)); else guests.Disable(site);
         await db.SaveChangesAsync(cancel);
-        return RedirectToAction(nameof(Sharing), new { id });
+        return RedirectToAction(nameof(Sharing), new { id, folderId, q });
     }
 
     [HttpGet]

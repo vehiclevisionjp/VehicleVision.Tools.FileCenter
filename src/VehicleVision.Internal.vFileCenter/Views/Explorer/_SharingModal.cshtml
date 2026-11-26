@@ -1,0 +1,50 @@
+@*
+Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+SPDX-License-Identifier: Apache-2.0
+*@
+@model DriveSharingModel
+<div id="drive-sharing" class="uk-modal" data-uk-modal
+     data-drive-sharing-return="@Url.Action("Site", new { id = Model.Site.Id, folderId = Model.ParentId, q = Model.Query })">
+    <div class="uk-modal-dialog uk-modal-body uk-width-2-3@@l" aria-labelledby="drive-sharing-title">
+        <button class="uk-modal-close-default" type="button" data-uk-close aria-label="閉じる"></button>
+        <h2 id="drive-sharing-title">@Model.Site.Name の共有</h2>
+        <section class="uk-margin-bottom">
+            <h3>ユーザー・グループと共有</h3>
+            <p class="uk-text-meta">サイト内のファイル・フォルダに権限を継承します。共有先が重なる場合は、最も強い権限を適用します。</p>
+            <div class="uk-overflow-auto">
+                <table class="uk-table uk-table-divider"><thead><tr><th>共有先</th><th>権限</th><th>操作</th></tr></thead><tbody><tr><td>所有者</td><td>共同管理</td><td>変更不可</td></tr>@foreach (var grant in Model.Grants) { <tr><td>@grant.Target</td><td>@grant.Permission.Label()</td><td><form asp-action="Revoke" asp-route-id="@Model.Site.Id" asp-route-folderId="@Model.ParentId" asp-route-q="@Model.Query" method="post"><input type="hidden" name="grantId" value="@grant.Id" /><button class="uk-button uk-button-default uk-button-small" type="submit">共有を解除</button></form></td></tr> }</tbody></table>
+            </div>
+            <p id="everyone-help" class="uk-text-meta">全員には、現在と今後の有効な vFileCenter アカウントが含まれます。</p>
+            <form asp-action="Grant" asp-route-id="@Model.Site.Id" asp-route-folderId="@Model.ParentId" asp-route-q="@Model.Query" method="post" class="drive-inline-form uk-margin" aria-describedby="everyone-help">
+                <input type="hidden" name="groupId" value="@DriveGroup.EveryoneId" />
+                <label class="uk-form-label" for="everyone-permission">全員の権限</label>
+                <select class="uk-select" id="everyone-permission" name="permission">
+                    <option value="1" selected="@(Model.EveryonePermission is null or DrivePermission.Read)">閲覧・ダウンロード</option>
+                    <option value="2" selected="@(Model.EveryonePermission == DrivePermission.Edit)">編集・アップロード</option>
+                    <option value="3" selected="@(Model.EveryonePermission == DrivePermission.Manage)">共同管理</option>
+                </select>
+                <button class="uk-button uk-button-primary" type="submit">@(Model.EveryonePermission == null ? "全員に共有" : "全員の権限を更新")</button>
+            </form>
+            <form asp-action="Grant" asp-route-id="@Model.Site.Id" asp-route-folderId="@Model.ParentId" asp-route-q="@Model.Query" method="post" class="drive-inline-form uk-margin">
+                <label class="uk-form-label" for="share-user">ユーザー</label><select class="uk-select" id="share-user" name="userId" required><option value="">選択してください</option>@foreach (var user in Model.Users.Where(x => x.Id != Model.Site.OwnerId)) { <option value="@user.Id">@user.DisplayName（@user.UserName）</option> }</select>
+                <label class="uk-hidden-visually" for="user-permission">ユーザーの権限</label><select class="uk-select" id="user-permission" name="permission"><option value="1">閲覧・ダウンロード</option><option value="2">編集・アップロード</option><option value="3">共同管理</option></select><button class="uk-button uk-button-primary" type="submit">共有する・権限更新</button>
+            </form>
+            <form asp-action="Grant" asp-route-id="@Model.Site.Id" asp-route-folderId="@Model.ParentId" asp-route-q="@Model.Query" method="post" class="drive-inline-form uk-margin">
+                <label class="uk-form-label" for="share-group">グループ</label><select class="uk-select" id="share-group" name="groupId" required><option value="">選択してください</option>@foreach (var group in Model.Groups) { <option value="@group.Id">@group.Name</option> }</select>
+                <label class="uk-hidden-visually" for="group-permission">グループの権限</label><select class="uk-select" id="group-permission" name="permission"><option value="1">閲覧・ダウンロード</option><option value="2">編集・アップロード</option><option value="3">共同管理</option></select><button class="uk-button uk-button-primary" type="submit">共有する・権限更新</button>
+            </form>
+        </section>
+        <section>
+            <h3>ゲストアップロード受付</h3><p>受付リンクを知っている人は、このサイトへファイルをアップロードできます。既存ファイルの一覧やダウンロードは公開しません。共同管理者は受付リンクの更新・無効化ができます。</p>
+            @if (Model.GuestUrl != null) {
+                <label class="uk-form-label" for="guest-link">現在の受付リンク</label><textarea class="uk-textarea" id="guest-link" readonly>@Model.GuestUrl</textarea>
+                <button class="uk-button uk-button-default uk-margin-small-top" type="button" data-copy-target="guest-link">受付リンクをコピー</button><p class="uk-text-meta">有効期限: @Model.Site.GuestExpiresUtc?.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</p>
+            }
+            <form asp-action="GuestLink" asp-route-id="@Model.Site.Id" asp-route-folderId="@Model.ParentId" asp-route-q="@Model.Query" method="post" class="drive-inline-form uk-margin"><input type="hidden" name="enable" value="true" /><label class="uk-form-label" for="guest-days">有効日数</label><input class="uk-input uk-form-width-small" id="guest-days" name="days" type="number" min="1" max="365" value="7" required /><button class="uk-button uk-button-primary" type="submit">@(Model.GuestUrl == null ? "受付リンクを発行" : "リンクを更新して再発行")</button></form>
+            @if (Model.GuestUrl != null) { <form asp-action="GuestLink" asp-route-id="@Model.Site.Id" asp-route-folderId="@Model.ParentId" asp-route-q="@Model.Query" method="post" data-confirm-submit="ゲスト受付リンクを無効にしますか？"><input type="hidden" name="enable" value="false" /><input type="hidden" name="days" value="1" /><button class="uk-button uk-button-danger" type="submit">受付を停止する</button></form> }
+            @if (Model.LegacyResult != null) {
+                <hr /><h4>従来のゲスト領域</h4><p><a href="@Model.LegacyResult.GeneratedUrlUploadDir">従来のゲストアップロード画面を開く</a></p><p><a href="@Model.LegacyResult.GeneratedUrlDirAuthCredentialDirect">従来のダウンロード画面を開く</a></p><p class="uk-text-meta">従来の公開URLは、このサイトの受付リンクとは別です。</p>
+            }
+        </section>
+    </div>
+</div>
