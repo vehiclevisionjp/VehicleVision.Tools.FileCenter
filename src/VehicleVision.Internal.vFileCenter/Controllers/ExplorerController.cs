@@ -176,12 +176,20 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
         if (!await access.CanAsync(id, User, DrivePermission.Manage, cancel)) return NotFound();
         var site = await db.Sites.SingleAsync(x => x.Id == id, cancel);
         var users = await db.Users.AsNoTracking().Where(x => !x.IsDisabled).OrderBy(x => x.UserName).ToListAsync(cancel);
-        var groups = await db.Groups.AsNoTracking().OrderBy(x => x.Name).ToListAsync(cancel);
-        var grants = (await db.Grants.AsNoTracking().Where(x => x.SiteId == id).ToListAsync(cancel)).Select(x => new DriveShareRow(x.Id, x.UserId != null ? users.FirstOrDefault(u => u.Id == x.UserId)?.UserName ?? "無効なユーザー" : "グループ: " + groups.FirstOrDefault(g => g.Id == x.GroupId)?.Name, x.Permission)).ToList();
+        var groups = await db.Groups.AsNoTracking().Where(x => x.Id != DriveGroup.EveryoneId).OrderBy(x => x.Name).ToListAsync(cancel);
+        var siteGrants = await db.Grants.AsNoTracking().Where(x => x.SiteId == id).ToListAsync(cancel);
+        string Target(DriveGrant grant)
+        {
+            if (grant.GroupId == DriveGroup.EveryoneId) return "全員";
+            if (grant.UserId != null) return users.FirstOrDefault(x => x.Id == grant.UserId)?.UserName ?? "無効なユーザー";
+            return "グループ: " + groups.FirstOrDefault(x => x.Id == grant.GroupId)?.Name;
+        }
+        var grants = siteGrants.Select(x => new DriveShareRow(x.Id, Target(x), x.Permission)).ToList();
         var token = guests.GetToken(site);
         var guestUrl = token == null ? null : Url.Action("Index", "Guest", new { id, token }, Request.Scheme);
         var legacy = site.ProtectedLegacyGuestResult == null ? null : JsonSerializer.Deserialize<UploadResult>(guests.ReadLegacyResult(site.ProtectedLegacyGuestResult));
-        return View(new DriveSharingModel(site, grants, users, groups, guestUrl, legacy));
+        var everyonePermission = siteGrants.SingleOrDefault(x => x.GroupId == DriveGroup.EveryoneId)?.Permission;
+        return View(new DriveSharingModel(site, grants, users, groups, guestUrl, legacy, everyonePermission));
     }
 
     [HttpPost]
@@ -189,6 +197,11 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
     {
         if (!await access.CanAsync(id, User, DrivePermission.Manage, cancel)) return NotFound();
         if (permission is < DrivePermission.Read or > DrivePermission.Manage || (string.IsNullOrEmpty(userId) == (groupId == null))) return BadRequest();
+        if (groupId == DriveGroup.EveryoneId)
+        {
+            await access.SetEveryonePermissionAsync(id, permission, cancel);
+            return RedirectToAction(nameof(Sharing), new { id });
+        }
         var site = await db.Sites.SingleAsync(x => x.Id == id, cancel);
         if (userId == site.OwnerId) return BadRequest("所有者の権限は変更できません。");
         if (userId != null && !await db.Users.AnyAsync(x => x.Id == userId && !x.IsDisabled, cancel) || groupId != null && !await db.Groups.AnyAsync(x => x.Id == groupId, cancel)) return BadRequest();

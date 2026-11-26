@@ -125,7 +125,7 @@ public sealed class AdministrationController(DriveDbContext db, UserManager<Driv
 
     [HttpGet]
     public async Task<IActionResult> Groups(CancellationToken cancel)
-        => View(new DriveGroupAdministrationModel(await db.Groups.AsNoTracking().OrderBy(x => x.Name).ToListAsync(cancel), await db.Users.AsNoTracking().Where(x => !x.IsDisabled).OrderBy(x => x.UserName).ToListAsync(cancel), await db.GroupMembers.AsNoTracking().ToListAsync(cancel)));
+        => View(new DriveGroupAdministrationModel(await db.Groups.AsNoTracking().Where(x => x.Id != DriveGroup.EveryoneId).OrderBy(x => x.Name).ToListAsync(cancel), await db.Users.AsNoTracking().Where(x => !x.IsDisabled).OrderBy(x => x.UserName).ToListAsync(cancel), await db.GroupMembers.AsNoTracking().ToListAsync(cancel)));
 
     [HttpPost]
     public async Task<IActionResult> CreateGroup(string name, CancellationToken cancel)
@@ -143,6 +143,7 @@ public sealed class AdministrationController(DriveDbContext db, UserManager<Driv
     [HttpPost]
     public async Task<IActionResult> Member(Guid groupId, string userId, bool remove, CancellationToken cancel)
     {
+        if (groupId == DriveGroup.EveryoneId) return BadRequest();
         if (!await db.Groups.AnyAsync(x => x.Id == groupId, cancel) || !await db.Users.AnyAsync(x => x.Id == userId && !x.IsDisabled, cancel)) return BadRequest();
         var member = await db.GroupMembers.FindAsync(new object[] { groupId, userId }, cancel);
         if (remove && member != null) db.GroupMembers.Remove(member);
@@ -154,6 +155,7 @@ public sealed class AdministrationController(DriveDbContext db, UserManager<Driv
     [HttpPost]
     public async Task<IActionResult> DeleteGroup(Guid id, CancellationToken cancel)
     {
+        if (id == DriveGroup.EveryoneId) return NotFound();
         var group = await db.Groups.FindAsync(new object[] { id }, cancel);
         if (group == null) return NotFound();
         db.Grants.RemoveRange(db.Grants.Where(x => x.GroupId == id));

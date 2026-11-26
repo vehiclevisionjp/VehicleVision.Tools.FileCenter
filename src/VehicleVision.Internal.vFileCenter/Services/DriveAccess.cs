@@ -24,8 +24,36 @@ public sealed class DriveAccess(DriveDbContext db)
         if (site == null) return DrivePermission.None;
         if (site.OwnerId == userId || principal.IsInRole(Administrator)) return DrivePermission.Manage;
         var groups = db.GroupMembers.Where(x => x.UserId == userId).Select(x => x.GroupId);
-        return await db.Grants.Where(x => x.SiteId == siteId && (x.UserId == userId || (x.GroupId != null && groups.Contains(x.GroupId.Value))))
+        return await db.Grants.Where(x => x.SiteId == siteId &&
+                (x.UserId == userId || x.GroupId == DriveGroup.EveryoneId || (x.GroupId != null && groups.Contains(x.GroupId.Value))))
             .Select(x => (DrivePermission?)x.Permission).MaxAsync(cancel) ?? DrivePermission.None;
+    }
+
+    public async Task SetEveryonePermissionAsync(Guid siteId, DrivePermission permission, CancellationToken cancel)
+    {
+        if (!await db.Groups.AnyAsync(x => x.Id == DriveGroup.EveryoneId, cancel))
+        {
+            var everyone = new DriveGroup { Id = DriveGroup.EveryoneId, Name = DriveGroup.EveryoneName };
+            db.Groups.Add(everyone);
+            try { await db.SaveChangesAsync(cancel); }
+            catch (DbUpdateException)
+            {
+                db.Entry(everyone).State = EntityState.Detached;
+                if (!await db.Groups.AnyAsync(x => x.Id == DriveGroup.EveryoneId, cancel)) throw;
+            }
+        }
+
+        var grants = db.Grants.Where(x => x.SiteId == siteId && x.GroupId == DriveGroup.EveryoneId);
+        if (await grants.ExecuteUpdateAsync(update => update.SetProperty(x => x.Permission, permission), cancel) != 0) return;
+
+        var grant = new DriveGrant { SiteId = siteId, GroupId = DriveGroup.EveryoneId, Permission = permission };
+        db.Grants.Add(grant);
+        try { await db.SaveChangesAsync(cancel); }
+        catch (DbUpdateException)
+        {
+            db.Entry(grant).State = EntityState.Detached;
+            if (await grants.ExecuteUpdateAsync(update => update.SetProperty(x => x.Permission, permission), cancel) == 0) throw;
+        }
     }
 
     public async Task<bool> CanAsync(Guid siteId, ClaimsPrincipal principal, DrivePermission required, CancellationToken cancel = default)

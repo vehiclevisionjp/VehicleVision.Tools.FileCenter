@@ -7,8 +7,20 @@ SPDX-License-Identifier: Apache-2.0
 <div class="drive-heading vv-page-head"><h1>@Model.Site.Name の共有・設定</h1><a class="uk-button uk-button-default" asp-action="Site" asp-route-id="@Model.Site.Id">ファイルへ戻る</a></div>
 <partial name="_DriveNotice" />
 <div class="uk-card uk-card-default app-card uk-margin-bottom">
-    <h2>ユーザー・グループと共有</h2><p class="uk-text-meta">サイト内のファイル・フォルダに権限を継承します。直接指定とグループ指定が重なる場合は、強い方の権限を適用します。</p>
+    <h2>ユーザー・グループと共有</h2>
+    <p class="uk-text-meta">サイト内のファイル・フォルダに権限を継承します。共有先が重なる場合は、最も強い権限を適用します。</p>
     <table class="uk-table uk-table-divider"><thead><tr><th>共有先</th><th>権限</th><th>操作</th></tr></thead><tbody><tr><td>所有者</td><td>共同管理</td><td>変更不可</td></tr>@foreach (var grant in Model.Grants) { <tr><td>@grant.Target</td><td>@grant.Permission.Label()</td><td><form asp-action="Revoke" asp-route-id="@Model.Site.Id" method="post"><input type="hidden" name="grantId" value="@grant.Id" /><button class="uk-button uk-button-default uk-button-small" type="submit">共有を解除</button></form></td></tr> }</tbody></table>
+    <p id="everyone-help" class="uk-text-meta">全員には、現在と今後の有効な vFileCenter アカウントが含まれます。</p>
+    <form asp-action="Grant" asp-route-id="@Model.Site.Id" method="post" class="drive-inline-form uk-margin" aria-describedby="everyone-help">
+        <input type="hidden" name="groupId" value="@DriveGroup.EveryoneId" />
+        <label class="uk-form-label" for="everyone-permission">全員の権限</label>
+        <select class="uk-select" id="everyone-permission" name="permission">
+            <option value="1" selected="@(Model.EveryonePermission is null or DrivePermission.Read)">閲覧・ダウンロード</option>
+            <option value="2" selected="@(Model.EveryonePermission == DrivePermission.Edit)">編集・アップロード</option>
+            <option value="3" selected="@(Model.EveryonePermission == DrivePermission.Manage)">共同管理</option>
+        </select>
+        <button class="uk-button uk-button-primary" type="submit">@(Model.EveryonePermission == null ? "全員に共有" : "全員の権限を更新")</button>
+    </form>
     <form asp-action="Grant" asp-route-id="@Model.Site.Id" method="post" class="drive-inline-form uk-margin">
         <label class="uk-form-label" for="share-user">ユーザー</label><select class="uk-select" id="share-user" name="userId" required><option value="">選択してください</option>@foreach (var user in Model.Users.Where(x => x.Id != Model.Site.OwnerId)) { <option value="@user.Id">@user.DisplayName（@user.UserName）</option> }</select>
         <label class="uk-hidden-visually" for="user-permission">ユーザーの権限</label><select class="uk-select" id="user-permission" name="permission"><option value="1">閲覧・ダウンロード</option><option value="2">編集・アップロード</option><option value="3">共同管理</option></select><button class="uk-button uk-button-primary" type="submit">共有する・権限更新</button>
