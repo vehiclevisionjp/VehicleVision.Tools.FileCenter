@@ -32,16 +32,18 @@ public class InboxController : Controller
     readonly Server server;
     readonly DriveDbContext driveDb;
     readonly DriveGuestLinks driveGuests;
+    readonly DriveAccess access;
 
     private readonly ILogger<InboxController> _logger;
 
-    public InboxController(ILogger<InboxController> logger, Server server, DriveDbContext driveDb, DriveGuestLinks driveGuests)
+    public InboxController(ILogger<InboxController> logger, Server server, DriveDbContext driveDb, DriveGuestLinks driveGuests, DriveAccess access)
     {
         _logger = logger;
 
         this.server = server;
         this.driveDb = driveDb;
         this.driveGuests = driveGuests;
+        this.access = access;
     }
 
     [HttpGet]
@@ -49,7 +51,8 @@ public class InboxController : Controller
     public async Task<IActionResult> UploadForm(string inboxid, string inboxpass, CancellationToken cancel)
     {
         Response.Headers["Referrer-Policy"] = "no-referrer";
-        if (!Server.MatchesInboxInvitation(await server.ReadActiveShareAsync(inboxid, cancel), inboxpass))
+        if (string.IsNullOrWhiteSpace(inboxid) || await access.IsLegacyInboxDeletedAsync(inboxid, cancel) ||
+            !Server.MatchesInboxInvitation(await server.ReadActiveShareAsync(inboxid, cancel), inboxpass))
             return NotFound();
 
         string baseUrl = Request.GetUrl()._ParseUrl()._CombineUrl("/").ToString();
@@ -70,6 +73,7 @@ public class InboxController : Controller
     public async Task<IActionResult> Invitation(string inboxid, [FromForm] string? code, CancellationToken cancel)
     {
         Response.Headers["Referrer-Policy"] = "no-referrer";
+        if (string.IsNullOrWhiteSpace(inboxid) || await access.IsLegacyInboxDeletedAsync(inboxid, cancel)) return NotFound();
         if (HttpMethods.IsPost(Request.Method))
         {
             code = code?.Trim();
@@ -141,12 +145,8 @@ public class InboxController : Controller
             Auth = true,
             Days = form.Days,
             Destination = "",
-            LogAccess = form.Log,
+            LogAccess = true,
             Once = form.Once,
-            UrlHint = form.UrlHint,
-            VeryShort = form.VeryShort,
-            Zip = false,
-            Email = form.Email,
             InboxForcePrefixYymmdd = form.InboxForcePrefixYymmdd,
             InboxIpAcl = EasyIpAcl.NormalizeRules(form.InboxIpAcl),
             PIN = this._EasyLoadCookie<string>("pin")._NonNullTrim(),
@@ -156,12 +156,6 @@ public class InboxController : Controller
 
         UploadFormCookies cookie = new UploadFormCookies
         {
-            Log = form.Log,
-            //Once = form.Once,
-            //Days = form.Days,
-            Zip = form.Zip,
-            Email = form.Email._NonNullTrim(),
-            VeryShort = form.VeryShort,
             InboxForcePrefixYymmdd = form.InboxForcePrefixYymmdd,
             InboxIpAcl = EasyIpAcl.NormalizeRules(form.InboxIpAcl),
         };
@@ -216,6 +210,7 @@ public class InboxController : Controller
         string inboxpass,
         CancellationToken cancel)
     {
+        if (string.IsNullOrWhiteSpace(inboxid) || await access.IsLegacyInboxDeletedAsync(inboxid, cancel)) return NotFound();
         var folderPolicy = await driveDb.Sites.Where(x => x.LegacyInboxId == inboxid && !x.IsDeleted).Select(x => (bool?)x.AllowFolderCreation).FirstOrDefaultAsync(cancel);
         if (folderPolicy == false && new[] { form.dirname_1, form.dirname_2, form.dirname_3, form.dirname_4, form.dirname_5, form.dirname_6, form.dirname_7, form.dirname_8, form.dirname_9, form.dirname_10 }.Any(x => !string.IsNullOrWhiteSpace(x)))
             return BadRequest("このゲスト領域ではフォルダを作成できません。");

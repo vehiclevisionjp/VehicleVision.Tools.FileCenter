@@ -1,0 +1,20 @@
+@model DeleteForm
+@{ Page.Title = "以前の URL を削除"; }
+
+<section class="drive-auth-card uk-card uk-card-default app-card vv-card">
+    <h1>@Page.Title</h1>
+    <p>URL 管理の導入前に発行した URL は、発行時の削除コードで停止できます。</p>
+    <partial name="_DriveNotice" />
+    <form asp-action="Code" method="post" data-confirm-submit="この URL を削除しますか？" data-submit-once>
+        <div class="uk-margin">
+            <label class="uk-form-label" for="url">URL</label>
+            <input class="uk-input" type="url" name="url" value="@Model.Url" id="url" required />
+        </div>
+        <div class="uk-margin">
+            <label class="uk-form-label" for="code">削除コード</label>
+            <input class="uk-input" type="password" name="code" id="code" required />
+        </div>
+        <button class="uk-button uk-button-danger" type="submit" data-submit-button>URL を削除</button>
+        <a class="uk-button uk-button-default" asp-action="Index">URL 管理へ戻る</a>
+    </form>
+</section>

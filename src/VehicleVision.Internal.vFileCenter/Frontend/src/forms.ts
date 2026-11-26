@@ -32,6 +32,14 @@ export function resetForms(): void {
         .forEach((button) => {
           button.classList.remove('is-submitting');
           button.removeAttribute('aria-disabled');
+          const label = button.querySelector<HTMLElement>(
+            '[data-submit-progress]',
+          );
+          if (label?.dataset.submitIdle !== undefined) {
+            label.textContent = label.dataset.submitIdle;
+            delete label.dataset.submitIdle;
+            if (button instanceof HTMLButtonElement) button.disabled = false;
+          }
         });
     });
   document
@@ -62,6 +70,14 @@ export function initializeForms(): void {
             button.classList.add('is-submitting');
             // Keep submitter values in the POST, while blocking repeated submits above.
             button.setAttribute('aria-disabled', 'true');
+            const label = button.querySelector<HTMLElement>(
+              '[data-submit-progress]',
+            );
+            if (label?.dataset.submitProgress) {
+              label.dataset.submitIdle = label.textContent ?? '';
+              label.textContent = label.dataset.submitProgress;
+              if (button instanceof HTMLButtonElement) button.disabled = true;
+            }
           });
       });
     });

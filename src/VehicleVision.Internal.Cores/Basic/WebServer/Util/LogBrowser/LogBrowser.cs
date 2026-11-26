@@ -172,6 +172,8 @@ public class LogBrowserOptions
     public bool RegardAllLogFilesUtf8 { get; }
     public IEnumerable<string> ExtsAsMimeTypeUtf8 { get; }
     public long LogFileMaxSizePerDir { get; }
+    public Func<HttpRequest, string, CancellationToken, Task<bool>>? IsSecureDirectoryBlockedAsync { get; init; }
+    public bool HideDeletedSecureDirectories { get; init; }
 
     public LogBrowserOptions(DirectoryPath rootDir,
         string systemTitle = Consts.Strings.LogBrowserDefaultSystemTitle,
@@ -491,6 +493,10 @@ public class LogBrowser : AsyncService
             {
                 // _secure.json ファイルの読み込みを試行する
                 string[] dirNames = PathParser.Linux.SplitAbsolutePathToElementsUnixStyle(physicalPath);
+                if (Options.IsSecureDirectoryBlockedAsync is { } isBlocked &&
+                    await isBlocked(request, dirNames[0], cancel))
+                    return new HttpStringResult("404 Not Found", statusCode: 404);
+
                 string firstDirName = "/" + dirNames[0];
                 zipDownloadRoot = "/" + dirNames[0];
 
@@ -506,6 +512,8 @@ public class LogBrowser : AsyncService
                 }
 
                 secureJson.Normalize();
+                if (Options.HideDeletedSecureDirectories && secureJson.IsDeleted)
+                    return new HttpStringResult("404 Not Found", statusCode: 404);
 
                 if (secureJson.DisableAccessLog == false)
                 {

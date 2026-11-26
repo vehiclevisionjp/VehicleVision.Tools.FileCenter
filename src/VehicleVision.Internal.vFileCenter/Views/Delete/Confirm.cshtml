@@ -1,0 +1,15 @@
+@model DriveManagedUrl
+@{ Page.Title = "URL の削除"; }
+
+<section class="drive-auth-card uk-card uk-card-default app-card vv-card" aria-labelledby="delete-url-title">
+    <h1 id="delete-url-title">URL を削除しますか？</h1>
+    <p>「@Model.Label」の招待 URL は使えなくなります。</p>
+    @if (Model.Kind == "receive")
+    {
+        <p>受け取り用の箱と届いたファイルにもアクセスできなくなります。</p>
+    }
+    <form asp-action="Remove" asp-route-kind="@Model.Kind" asp-route-id="@Model.Id" method="post" data-submit-once>
+        <button class="uk-button uk-button-danger" type="submit" name="confirmed" value="true" data-submit-button>URL を削除</button>
+        <a class="uk-button uk-button-default" asp-action="Index">キャンセル</a>
+    </form>
+</section>

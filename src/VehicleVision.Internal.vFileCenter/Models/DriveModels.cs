@@ -9,6 +9,7 @@ using VehicleVision.Internal.vFileCenter.Services;
 namespace VehicleVision.Internal.vFileCenter.Models;
 
 public sealed record DriveSiteListModel(IReadOnlyList<DriveSite> Sites);
+public sealed record DriveManagedUrl(Guid Id, string Kind, string Label, string Url, DateTime CreatedUtc);
 public sealed record DriveBreadcrumb(Guid? Id, string Name);
 public sealed record DriveFolderModel(Guid Id, string Name);
 public sealed record DriveExplorerModel(DriveSite Site, Guid? ParentId, IReadOnlyList<DriveNode> Nodes, IReadOnlyList<DriveBreadcrumb> Breadcrumbs, IReadOnlyList<DriveFolderModel> Folders, DrivePermission Permission, string Query, bool Trash, UploadResult? LegacyResult = null);

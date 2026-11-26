@@ -15,6 +15,17 @@ public sealed class DriveAccess(DriveDbContext db)
 {
     public const string Administrator = "Administrator";
 
+    public static bool CanDeleteSite(DriveSite site, ClaimsPrincipal principal) =>
+        principal.Identity?.IsAuthenticated == true &&
+        (site.OwnerId == principal.FindFirstValue(ClaimTypes.NameIdentifier) || principal.IsInRole(Administrator));
+
+    public Task<bool> IsLegacyInboxDeletedAsync(string? inboxId, CancellationToken cancel)
+    {
+        if (string.IsNullOrWhiteSpace(inboxId)) return Task.FromResult(false);
+        string id = inboxId.Trim().ToLowerInvariant();
+        return db.Sites.AnyAsync(x => x.LegacyInboxId == id && x.IsDeleted, cancel);
+    }
+
     public async Task<DrivePermission> GetPermissionAsync(Guid siteId, ClaimsPrincipal principal, CancellationToken cancel = default)
     {
         string? userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);

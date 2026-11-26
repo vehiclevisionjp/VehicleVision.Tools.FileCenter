@@ -1,88 +1,31 @@
-@*
-Modifications Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
-Modified for VehicleVision.Internal.vFileCenter. See NOTICE for attribution.
-SPDX-License-Identifier: Apache-2.0
-*@
-@model DeleteForm
-@{
-    Model._MarkNotNull();
-    Page.Title = "URL の緊急削除";
+@model IReadOnlyList<DriveManagedUrl>
+@{ Page.Title = "URL 管理"; }
 
-    var dbSnapshot = Server.DbSnapshot;
-
-}
-
-<h1>@Page.FullTitle</h1>
-
-<form data-submit-once enctype="multipart/form-data" method="post">
-    <div class="uk-card uk-card-default app-card vv-card">
-        <div class="app-content">
-
-            <p>
-                <b>現在公開中の URL を緊急削除します。</b>
-                <br>URL を削除すると、その URL の公開が停止され、ファイルをダウンロードすることができなくなります。<br>誤ってファイルをアップロードしてしまった場合や、誤った宛先にファイルを送信してしまった場合に、アップロードを取り消すために有益です。
-            </p>
-
-            <div class="form-field">
-                <label class="uk-form-label" for="url">削除したい URL:</label>
-                <div class="form-control with-leading-icon">
-                    <input class="uk-input" type="text" placeholder="削除したい URL を指定します。" name="url"  value="@Model.Url._NonNullTrim()" id="url">
-                    <span class="field-icon">
-                        <span class="material-symbols-rounded app-icon" aria-hidden="true">info</span>
-                    </span>
-                </div>
-                <p class="app-help">
-                    ここで指定された URL の公開が停止されます。
-                </p>
-            </div>
-
-            <div class="uk-margin-medium" aria-hidden="true"></div>
-
-            <div class="form-field">
-                <label class="uk-form-label" for="code">緊急削除用コード:</label>
-                <div class="form-control with-leading-icon">
-                    <input class="uk-input" type="text" placeholder="URL 作成時に発行された緊急削除用コードを指定します。" name="code"  value="@Model.Code._NonNullTrim()" id="code">
-                    <span class="field-icon">
-                        <span class="material-symbols-rounded app-icon" aria-hidden="true">lock</span>
-                    </span>
-                </div>
-                <p class="app-help">
-                    緊急削除用コードは、URL 作成時に画面に表示されており、控えておくように案内がされている数字 12 桁のコードです。
-                </p>
-            </div>
-            <div class="uk-margin-medium" aria-hidden="true"></div>
-            <p>以下は、特に必要がある場合のみ変更してください。</p>
-
-            <div class="form-field form-row">
-                <div class="form-label-column">
-                    <label class="uk-form-label">システム管理者特権で強制削除:</label>
-                </div>
-                <div class="form-field-body">
-                    <div class="form-field">
-                        <div class="form-control">
-                            <label class="">
-                                <input class="uk-checkbox" type="checkbox" name="force" value="true">
-                                <span class="material-symbols-rounded app-icon" aria-hidden="true">shield</span> このチェックボックスを有効にすると、「緊急用削除コード」が指定されていない場合でも URL を強制的に削除できます。<br>(あらかじめ、ページ上部の「システム設定」ボタンをクリックしてシステム管理者モードでログインしている必要があります。ログイン後、このページに戻って処理を行なうことができます。)
-                            </label>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="form-field">
-                <div class="form-control">
-                    <button class="uk-button uk-button-primary uk-text-bold" type="submit" data-submit-button>
-                        <span class="material-symbols-rounded app-icon" aria-hidden="true">delete</span>&nbsp;URL の緊急削除
-                    </button>
-                </div>
-                <p class="app-help">
-                    この削除ボタンは、1 回だけクリックしてください。何度もクリックしないでください。
-                </p>
-            </div>
-            <p><b>URL 削除機能で URL を削除すると、それ以降、当該 URL のファイルへのアクセスが不能になります。</b><br>URL が削除されたことがマークされますが、ファイルの物理的な実体は、誤った削除を復活することができるようにするため、サーバー上のディスクに保存されたままとなります。ディレクトリの _secure.json ファイルの IsDeleted 変数が true に設定されます。これを false に戻すと、ファイルへのアクセスを復活させることができます。</p>
-
-            <div class="uk-margin-medium" aria-hidden="true"></div>
+<div class="drive-heading vv-page-head"><h1>URL 管理</h1></div>
+<partial name="_DriveNotice" />
+<div class="uk-card uk-card-default app-card">
+    @if (Model.Count == 0)
+    {
+        <p>管理できる URL はありません。</p>
+    }
+    else
+    {
+        <div class="uk-overflow-auto">
+            <table class="uk-table uk-table-divider uk-table-middle">
+                <thead><tr><th>用途</th><th>招待 URL</th><th>作成日</th><th>操作</th></tr></thead>
+                <tbody>
+                @foreach (var entry in Model)
+                {
+                    <tr>
+                        <td>@(entry.Kind == "send" ? "送る" : "受け取る")</td>
+                        <td class="uk-text-break"><strong>@entry.Label</strong><br /><a href="@entry.Url" rel="noreferrer">@entry.Url</a></td>
+                        <td>@entry.CreatedUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</td>
+                        <td><a class="uk-button uk-button-default uk-button-small" asp-action="Confirm" asp-route-kind="@entry.Kind" asp-route-id="@entry.Id">削除</a></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
         </div>
-    </div>
-</form>
-
+    }
+    <p><a asp-action="Code">以前の URL を削除コードで停止</a></p>
+</div>

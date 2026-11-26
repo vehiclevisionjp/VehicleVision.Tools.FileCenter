@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
@@ -19,6 +20,7 @@ using System.Threading;
 using VehicleVision.Internal.Cores.Basic;
 using VehicleVision.Internal.Cores.Helper.Web;
 using Org.BouncyCastle.Crypto;
+using VehicleVision.Internal.vFileCenter.Services;
 
 namespace VehicleVision.Internal.vFileCenter.Controllers;
 
@@ -83,7 +85,7 @@ public class UploaderController : Controller
     [DisableRequestSizeLimit]
     [Authorize, HttpPost, ValidateAntiForgeryToken]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public async Task<IActionResult> UploadAsync(UploadFormRequest form,
+    public async Task<IActionResult> UploadAsync([FromServices] DriveSentUrls sentUrls, UploadFormRequest form,
         List<IFormFile> file,
         List<IFormFile> file_1,
         List<IFormFile> file_2,
@@ -120,28 +122,14 @@ public class UploaderController : Controller
             Auth = true,
             Days = form.Days,
             Destination = form.Recipient,
-            LogAccess = form.Log,
+            LogAccess = true,
             Once = form.Once,
-            UrlHint = form.UrlHint,
-            VeryShort = form.VeryShort,
-            Zip = form.Zip,
             PIN = this._EasyLoadCookie<string>("pin")._NonNullTrim(),
         };
 
         if (pin._IsFilled()) opt.PIN = pin;
 
         opt.Normalize();
-
-        UploadFormCookies cookie = new UploadFormCookies
-        {
-            Log = form.Log,
-            //Once = form.Once,
-            //Days = form.Days,
-            Zip = form.Zip,
-            VeryShort = form.VeryShort,
-        };
-
-        this._EasySaveCookie("uploadForm", cookie);
 
         try
         {
@@ -152,6 +140,7 @@ public class UploaderController : Controller
                 fl,
                 opt,
                 cancel);
+            await sentUrls.RegisterAsync(User.FindFirstValue(ClaimTypes.NameIdentifier)!, result, cancel);
 
             if (getfile)
             {

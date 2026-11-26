@@ -18,6 +18,7 @@ internal static class DriveNavigation
         "/AppSettings", "/AppSettings/Index", "/AccountImport", "/AccountImport/Index",
         "/Account/Authenticator", "/Account/Password", "/Passkey", "/Passkey/Index",
         "/u", "/Inbox", "/Inbox/Index", "/Uploader", "/Uploader/Index",
+        "/delete", "/delete/code",
     };
 
     public static bool IsBrowserGet(HttpRequest request) =>
@@ -35,7 +36,10 @@ internal static class DriveNavigation
         if (finalSlash <= 0 || !Guid.TryParse(path[(finalSlash + 1)..], out _)) return false;
         string prefix = path[..finalSlash];
         return prefix.Equals("/Explorer/Site", StringComparison.OrdinalIgnoreCase)
-            || prefix.Equals("/Explorer/Sharing", StringComparison.OrdinalIgnoreCase);
+            || prefix.Equals("/Explorer/Sharing", StringComparison.OrdinalIgnoreCase)
+            || prefix.Equals("/Explorer/DeleteSite", StringComparison.OrdinalIgnoreCase)
+            || prefix.Equals("/delete/send", StringComparison.OrdinalIgnoreCase)
+            || prefix.Equals("/delete/receive", StringComparison.OrdinalIgnoreCase);
     }
 
     public static string ReturnUrl(string? value)
