@@ -276,6 +276,10 @@ body:has(.app-login-card) .app-header {
   .app-theme-controls button {
     border-radius: 0;
     transition: none;
+
+    &[aria-pressed='true'] {
+      color: var(--color-primary);
+    }
   }
 }
 

@@ -134,6 +134,10 @@ try {
     const themeButton = loginThemes.locator(`[data-theme-set="${theme}"]`);
     await themeButton.click();
     assert.equal(await themeButton.getAttribute('aria-pressed'), 'true');
+    assert.equal(
+      await themeButton.evaluate((button) => getComputedStyle(button).color),
+      'rgb(23, 24, 75)',
+    );
     assert.deepEqual(
       await loginHeading.evaluate((heading) => {
         const style = getComputedStyle(heading);
