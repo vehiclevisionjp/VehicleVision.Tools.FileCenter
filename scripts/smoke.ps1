@@ -181,7 +181,7 @@ try {
     Assert-True ($uploadHtml.Contains('data-upload-input') -and $uploadHtml.Contains('data-upload-row hidden="hidden"')) 'Razor upload rows and hidden state rendered after login'
     Assert-True ($uploadHtml -notmatch 'name="(urlhint|zip|veryshort|log)"' -and $uploadHtml.Contains('data-submit-progress=')) 'Send form hides retired controls and prepares visible submission progress'
     $uploadToken = [Net.WebUtility]::HtmlDecode([regex]::Match($uploadHtml, 'name="__RequestVerificationToken"[^>]*value="([^"]+)"').Groups[1].Value)
-    foreach ($route in @('/u/', '/delete/', '/AppSettings/')) {
+    foreach ($route in @('/u/', '/urls', '/AppSettings/')) {
         $html = Get-Html $route
         Assert-True ($html.Contains('app-main')) "Route $route rendered with shared layout"
     }
@@ -251,9 +251,10 @@ try {
     Assert-True ([Text.Encoding]::UTF8.GetString($overwrittenBytes) -eq 'FileCenter frontend integration sample.') 'Legacy overwrite and history rotation preserve the uploaded file'
 
     [void]$http.GetStringAsync($result.GeneratedUrlDownloadInviteWithCode).GetAwaiter().GetResult()
-    $urlList = Get-Html '/delete/'
+    $urlList = Get-Html '/urls'
+    Assert-True ((Get-Html '/delete/').Contains('<h1>URL 管理</h1>')) 'Previous delete URL redirects to URL management'
     $ownedRow = [regex]::Matches([Net.WebUtility]::HtmlDecode($urlList), '<tr>[\s\S]*?</tr>') | Where-Object { $_.Value.Contains($result.GeneratedUrlDownloadInviteWithCode) } | Select-Object -First 1
-    $removePath = [regex]::Match($ownedRow.Value, '/delete/send/[a-f0-9-]+').Value
+    $removePath = [regex]::Match($ownedRow.Value, '/urls/send/[a-f0-9-]+').Value
     Assert-True ([bool]$removePath) 'URL management lists the send link for its signed-in owner'
     [void](Post-Form ($baseUrl + $removePath) @{ confirmed = 'true' } $false 400)
     $deleteForm = Get-Html $removePath
@@ -267,7 +268,7 @@ try {
     finally { $download.Dispose() }
     if (!$Serve) {
         $receiveRow = [regex]::Matches([Net.WebUtility]::HtmlDecode($deleted), '<tr>[\s\S]*?</tr>') | Where-Object { $_.Value.Contains($guest.GeneratedUrlUploadDir) } | Select-Object -First 1
-        $receiveRemove = [regex]::Match($receiveRow.Value, '/delete/receive/[a-f0-9-]+').Value
+        $receiveRemove = [regex]::Match($receiveRow.Value, '/urls/receive/[a-f0-9-]+').Value
         Assert-True ([bool]$receiveRemove) 'URL management lists the receive link for its owner'
         $receiveConfirmation = Get-Html $receiveRemove
         $receiveToken = [Net.WebUtility]::HtmlDecode([regex]::Match($receiveConfirmation, 'name="__RequestVerificationToken"[^>]*value="([^"]+)"').Groups[1].Value)
