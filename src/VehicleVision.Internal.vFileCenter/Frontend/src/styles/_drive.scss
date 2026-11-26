@@ -246,7 +246,7 @@
   }
 }
 
-.app-login-header {
+body:has(.app-login-card) .app-header {
   .app-navbar {
     max-width: none;
     flex-wrap: wrap;
@@ -264,9 +264,17 @@
     flex: 0 0 auto;
     margin-inline-start: auto;
   }
+
+  .app-menu:not(:has(.app-theme-controls)) {
+    display: none;
+  }
+
+  .app-navbar > .app-theme-controls {
+    margin-inline-start: auto;
+  }
 }
 
-.app-main.app-login-main {
+.app-main:has(.app-login-card) {
   padding: var(--space-12) var(--space-4);
 
   @media screen and (width <= 480px) {
