@@ -137,6 +137,6 @@ Blobの単体上書きにはETag条件を使い、古い書き込みが新しい
 
 DB、設定、Blobの `objects/` と `legacy/`、Data Protection証明書・秘密鍵を一組として保管します。Blobのメタデータも保存対象です。アプリを停止して書き込みを止め、DBとBlobの復元時点をそろえます。復元は別コンテナーと隔離DBで先に検証してください。
 
-Azureの論理削除・バージョン管理・バックアップは運用側で構成します。[Blob論理削除の仕様](https://learn.microsoft.com/en-us/azure/storage/blobs/soft-delete-blob-overview)を参照し、保管期間と復旧方法を決めてください。アプリのゴミ箱はDB上の論理削除であり、Azureの論理削除とは別機能です。Blobの世代だけを戻しても、DB・権限・設定は復元されません。
+Azureの論理削除・バージョン管理・バックアップは運用側で構成します。[Blob論理削除の仕様](https://learn.microsoft.com/en-us/azure/storage/blobs/soft-delete-blob-overview)を参照し、保管期間と復旧方法を決めてください。アプリのゴミ箱で完全削除すると、アプリのデータと対象 Blob が削除されます。Azure が保管する削除済み世代やバックアップには Azure 側の保存設定が適用されます。Blobの世代だけを戻しても、DB・権限・設定は復元されません。
 
 ZIP・書き込みキャッシュとRedisのログイン状態は永続ファイルのバックアップ対象ではありません。Redisを復元しない場合は再ログインします。既存データの復元手順と障害別の確認事項は[運用手順](operations.md)を参照してください。

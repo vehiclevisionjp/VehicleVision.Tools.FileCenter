@@ -194,6 +194,8 @@ public static class DriveAuthentication
         services.AddSingleton<DriveSamlReplayCache>();
         services.AddScoped<DriveAccess>();
         services.AddScoped<DriveStorage>();
+        services.AddSingleton(DriveTrashSettings.Load());
+        services.AddScoped<DriveTrash>();
         services.AddScoped<DriveGuestLinks>();
         services.AddScoped<DriveSentUrls>();
         services.AddScoped<DriveSaml>();

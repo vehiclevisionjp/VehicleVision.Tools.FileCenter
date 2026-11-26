@@ -299,6 +299,35 @@ try {
     [void](Read-Page $reader $ownerSend 404)
     [void](Send-Page $reader $ownerSend @{confirmed='true'} (Read-Page $reader '/Explorer') -Status 404)
 
+    $purgeSite = Send-Page $admin '/Explorer/CreateSite' @{name='ゴミ箱テスト'} (Read-Page $admin '/')
+    $purgeId = $purgeSite.Url.Split('/')[-1]
+    $purgeSiteRoute = "/Explorer/Site/$purgeId"
+    $purgeTrashRoute = "/Explorer/PurgeTrash/$purgeId"
+    $emptyTrashRoute = "/Explorer/EmptyTrash/$purgeId"
+    $purgeFiles = Send-Page $admin "/Explorer/Upload/$purgeId" @{} $purgeSite.Html @(
+        @{Field='files';Name='a.txt';Text='delete selected'},
+        @{Field='files';Name='b.txt';Text='empty trash'},
+        @{Field='files';Name='keep.txt';Text='keep active'}
+    )
+    $purgeFilesIds = Node-Ids $purgeFiles.Html
+    [void](Send-Page $admin "/Explorer/Delete/$purgeId" @{ids=@($purgeFilesIds[0], $purgeFilesIds[1])} $purgeFiles.Html)
+    $purgePage = Read-Page $admin "$($purgeSiteRoute)?trash=true"
+    Check ($purgePage.Contains($purgeTrashRoute) -and $purgePage.Contains($emptyTrashRoute) -and (Node-Ids $purgePage).Count -eq 2) 'Owners see selectable trash and both permanent deletion actions'
+    [void](Send-Page $admin $purgeTrashRoute @{ids=$purgeFilesIds[0]} $purgePage -Status 400)
+    [void](Send-Page $admin $emptyTrashRoute @{} $purgePage -Status 400)
+    [void](Send-Page $admin $purgeTrashRoute @{ids=$purgeFilesIds[2];confirmed='true'} $purgePage -Status 404)
+    $purgeSharing = Read-Page $admin "/Explorer/Sharing/$purgeId"
+    [void](Send-Page $admin "/Explorer/Grant/$purgeId" @{userId=$userId;permission='2'} $purgeSharing)
+    $editorTrash = Read-Page $reader "$($purgeSiteRoute)?trash=true"
+    Check (!$editorTrash.Contains($emptyTrashRoute) -and (Node-Ids $editorTrash).Count -eq 0) 'Editors can view and restore trash without permanent deletion controls'
+    [void](Send-Page $reader $purgeTrashRoute @{ids=$purgeFilesIds[0];confirmed='true'} $editorTrash -Status 404)
+    [void](Send-Page $reader $emptyTrashRoute @{confirmed='true'} $editorTrash -Status 404)
+    $purged = Send-Page $admin $purgeTrashRoute @{ids=$purgeFilesIds[0];confirmed='true'} $purgePage
+    Check ((Node-Ids $purged.Html).Count -eq 1 -and $purged.Html.Contains('data-node-name="b.txt"')) 'Selected permanent deletion preserves unselected trash'
+    [void](Send-Page $admin "/Explorer/Restore/$purgeId" @{nodeId=$purgeFilesIds[0]} $purged.Html -Status 404)
+    $emptied = Send-Page $admin $emptyTrashRoute @{confirmed='true'} $purged.Html
+    Check ((Node-Ids $emptied.Html).Count -eq 0 -and (Read-Page $admin "/Explorer/File/$($purgeFilesIds[2])") -eq 'keep active') 'Emptying the trash preserves active files'
+
     $signedOut = Send-Page $reader '/Account/Logout' @{} (Read-Page $reader '/Explorer')
     Check ($signedOut.Url -eq '/Account/Login' -and ([Net.WebUtility]::HtmlDecode($signedOut.Html)).Contains('id="login-title">ログイン')) 'Logout lands on the normal sign-in page'
     Check $true 'Authenticated HTTP workflow checks completed'

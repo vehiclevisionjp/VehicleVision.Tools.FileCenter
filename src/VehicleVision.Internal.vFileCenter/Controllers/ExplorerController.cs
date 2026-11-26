@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.IO;
 using System.Linq;
 using System.Security.Claims;
@@ -23,7 +24,7 @@ namespace VehicleVision.Internal.vFileCenter.Controllers;
 [Authorize, AutoValidateAntiforgeryToken]
 [DriveValidateInput]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class ExplorerController(DriveDbContext db, DriveAccess access, DriveStorage storage, DriveGuestLinks guests, Server server) : Controller
+public sealed class ExplorerController(DriveDbContext db, DriveAccess access, DriveStorage storage, DriveGuestLinks guests, Server server, DriveTrash trashService) : Controller
 {
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
@@ -86,7 +87,7 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
         }
         var legacy = site.ProtectedLegacyGuestResult == null ? null : JsonSerializer.Deserialize<UploadResult>(guests.ReadLegacyResult(site.ProtectedLegacyGuestResult));
         var share = sharing ? await LoadSharingAsync(site, folderId, q, legacy, cancel) : null;
-        return View(nameof(Site), new DriveExplorerModel(site, folderId, nodes, breadcrumbs, folders, permission, q ?? "", trash, legacy, share));
+        return View(nameof(Site), new DriveExplorerModel(site, folderId, nodes, breadcrumbs, folders, permission, q ?? "", trash, legacy, share, trashService.RetentionDays));
     }
 
     [HttpPost]
@@ -154,10 +155,12 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
     [HttpPost]
     public async Task<IActionResult> Delete(Guid id, Guid[] ids, Guid? folderId, CancellationToken cancel)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancel);
         var nodes = await Selected(id, ids, DrivePermission.Edit, cancel);
         if (nodes == null) return NotFound();
-        foreach (var node in nodes) node.IsDeleted = true;
+        await trashService.RecordTrashedAsync(nodes, cancel);
         await db.SaveChangesAsync(cancel);
+        await transaction.CommitAsync(cancel);
         TempData["DriveMessage"] = "選択した項目をゴミ箱に移動しました。";
         return RedirectToAction(nameof(Site), new { id, folderId });
     }
@@ -165,6 +168,7 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
     [HttpPost]
     public async Task<IActionResult> Restore(Guid id, Guid nodeId, CancellationToken cancel)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancel);
         if (!await access.CanAsync(id, User, DrivePermission.Edit, cancel)) return NotFound();
         var node = await db.Nodes.SingleOrDefaultAsync(x => x.Id == nodeId && x.SiteId == id && x.IsDeleted, cancel);
         if (node == null) return NotFound();
@@ -174,7 +178,29 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
             if (parent == null || !await access.IsReachableAsync(parent, cancel)) node.ParentId = null;
         }
         node.IsDeleted = false;
+        await trashService.ClearTrashTimeAsync(nodeId, cancel);
         await db.SaveChangesAsync(cancel);
+        await transaction.CommitAsync(cancel);
+        return RedirectToAction(nameof(Site), new { id, trash = true });
+    }
+
+    [HttpPost]
+    public Task<IActionResult> PurgeTrash(Guid id, Guid[] ids, bool confirmed, CancellationToken cancel) =>
+        ids.Length is 0 or > 1000 ? Task.FromResult<IActionResult>(BadRequest()) : PurgeTrashAsync(id, ids.Distinct().ToArray(), confirmed, cancel);
+
+    [HttpPost]
+    public Task<IActionResult> EmptyTrash(Guid id, bool confirmed, CancellationToken cancel) =>
+        PurgeTrashAsync(id, null, confirmed, cancel);
+
+    private async Task<IActionResult> PurgeTrashAsync(Guid id, Guid[]? ids, bool confirmed, CancellationToken cancel)
+    {
+        if (!await access.CanAsync(id, User, DrivePermission.Manage, cancel)) return NotFound();
+        if (!confirmed) return BadRequest();
+        var result = await trashService.PurgeAsync(id, ids, cancel);
+        if (result == null) return NotFound();
+        TempData["DriveMessage"] = result.ObjectsPending
+            ? "完全削除を受け付けました。残りのファイル本体はバックグラウンドで削除します。"
+            : result.RemovedItems == 0 ? "ゴミ箱に項目がありません。" : "項目を完全削除しました。";
         return RedirectToAction(nameof(Site), new { id, trash = true });
     }
 

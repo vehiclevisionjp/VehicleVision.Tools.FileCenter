@@ -63,6 +63,7 @@ DB権限は初期作成に必要な権限と通常運用時の権限を考慮し
 | `FILECENTER_REDIS_INSTANCE_NAME` | `RedisInstanceName` |
 | `FILECENTER_FILE_STORAGE_PATH` | `FileStoragePath`（Local方式） |
 | `FILECENTER_FILE_STORAGE_PROVIDER` | `FileStorageProvider` (`Local` / `AzureBlob`) |
+| `FILECENTER_TRASH_RETENTION_DAYS` | ゴミ箱の自動削除までの日数。既定は30日で、0は自動削除を無効にします。 |
 | `FILECENTER_BLOB_SERVICE_URI` | `BlobServiceUri` |
 | `FILECENTER_BLOB_CONTAINER_NAME` | `BlobContainerName`（既定 `filecenter`） |
 | `FILECENTER_BLOB_PREFIX` | `BlobPrefix`（既定は空文字） |

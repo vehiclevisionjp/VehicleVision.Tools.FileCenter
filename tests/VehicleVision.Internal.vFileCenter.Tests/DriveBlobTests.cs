@@ -7,6 +7,7 @@ using Azure;
 using Azure.Storage.Blobs.Models;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using VehicleVision.Internal.vFileCenter.Services;
 using Xunit;
 
@@ -66,6 +67,28 @@ public class DriveBlobTests
         using var zip = new ZipArchive(zipStream, ZipArchiveMode.Read, true);
         Assert.Equal(3, zip.Entries.Count); Assert.Equal(3, zip.Entries.Select(x => x.FullName).Distinct().Count());
         Assert.Equal(2, await f.Db.Nodes.CountAsync(x => !x.IsFolder));
+    }
+
+    [BlobFact]
+    public async Task PermanentlyDeletingTrashedFilesDeletesTheirBlobs()
+    {
+        await using var blob = await BlobFixture.Create();
+        await using var fixture = new DriveTestFixture();
+        var owner = await fixture.User("owner");
+        var site = await fixture.Site(owner);
+        var objects = new BlobDriveObjectStore(blob.Storage);
+        var storage = new DriveStorage(fixture.Db, fixture.Access, fixture.Paths, objects);
+        using var stream = new MemoryStream(new byte[] { 1, 2, 3 });
+        await storage.UploadAsync(site, null, new[] { new FormFile(stream, 0, 3, "files", "trash.bin") }, owner.Id, 10, 1, default);
+        var node = await fixture.Db.Nodes.SingleAsync();
+        var trash = new DriveTrash(fixture.Db, objects, new(30), TimeProvider.System, NullLogger<DriveTrash>.Instance);
+        await trash.RecordTrashedAsync(new[] { node }, default);
+        await fixture.Db.SaveChangesAsync();
+
+        Assert.True((await blob.Storage.Object(node.Id).ExistsAsync()).Value);
+        var result = Assert.IsType<DriveTrashResult>(await trash.PurgeAsync(site.Id, new[] { node.Id }, default));
+        Assert.False(result.ObjectsPending);
+        Assert.False((await blob.Storage.Object(node.Id).ExistsAsync()).Value);
     }
 
     [BlobFact]
