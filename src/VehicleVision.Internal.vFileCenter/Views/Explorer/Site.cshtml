@@ -18,7 +18,8 @@ SPDX-License-Identifier: Apache-2.0
     <section class="drive-content" data-drive-explorer>
         <div class="drive-heading vv-page-head">
             <h1>@(Model.Trash ? "ゴミ箱" : Model.Site.Name)</h1>
-            <div class="vv-page-actions">
+            <div class="vv-page-actions drive-heading-actions">
+                <a class="uk-button uk-button-default" asp-action="Index">サイト一覧</a>
                 @if (canManageSite)
                 {
                     <a class="uk-button uk-button-default" id="drive-share-trigger" asp-action="Sharing" asp-route-id="@Model.Site.Id" asp-route-folderId="@Model.ParentId" asp-route-q="@Model.Query" aria-haspopup="dialog">共有</a>
@@ -28,7 +29,10 @@ SPDX-License-Identifier: Apache-2.0
                         <a class="uk-button uk-button-default" asp-action="DeleteSite" asp-route-id="@Model.Site.Id" asp-route-folderId="@Model.ParentId">サイトを削除</a>
                     }
                 }
-                <a class="uk-button uk-button-default" asp-action="Index">サイト一覧</a>
+                @if (canEdit && !Model.Trash)
+                {
+                    <button class="vv-btn vv-btn-primary" type="button" data-uk-toggle="target: #drive-upload"><span class="material-symbols-rounded app-icon" aria-hidden="true">upload</span>アップロード</button>
+                }
             </div>
         </div>
         <partial name="_DriveNotice" />
@@ -40,7 +44,6 @@ SPDX-License-Identifier: Apache-2.0
             <nav aria-label="フォルダの階層"><ul class="uk-breadcrumb">@foreach (var crumb in Model.Breadcrumbs) { <li><a asp-action="Site" asp-route-id="@Model.Site.Id" asp-route-folderId="@crumb.Id">@crumb.Name</a></li> }</ul></nav>
             <div class="drive-toolbar vv-toolbar" role="toolbar" aria-label="ファイル操作">
                 @if (canEdit) {
-                    <button class="uk-button uk-button-primary" type="button" data-uk-toggle="target: #drive-upload"><span class="material-symbols-rounded app-icon" aria-hidden="true">upload</span> アップロード</button>
                     <button class="uk-button uk-button-default" type="button" data-uk-toggle="target: #drive-folder"><span class="material-symbols-rounded app-icon" aria-hidden="true">add</span> 新規フォルダ</button>
                 }
                 <button class="uk-button uk-button-default" type="submit" form="drive-actions" data-selection-min="1"><span class="material-symbols-rounded app-icon" aria-hidden="true">download</span> ダウンロード</button>
