@@ -24,11 +24,25 @@ namespace VehicleVision.Internal.vFileCenter.Controllers;
 public sealed class AccountController(UserManager<DriveUser> users, SignInManager<DriveUser> signIn, DriveAuthSettingsStore settings, DriveLocalPasswordAccess localPassword) : Controller
 {
     [HttpGet, AllowAnonymous]
-    public IActionResult Login(string? returnUrl = null) => View(new DriveLoginModel { ReturnUrl = DriveNavigation.ReturnUrl(returnUrl), SamlEnabled = settings.Current.SamlEnabled, LocalPasswordAllowed = localPassword.Allows(HttpContext), PasskeyEnabled = HttpContext.RequestServices.GetRequiredService<DrivePasskeySettings>().AllowsRequest(HttpContext) });
+    public IActionResult Login(string? returnUrl = null)
+    {
+        var destination = DriveNavigation.ReturnUrl(returnUrl);
+        if (User.Identity?.IsAuthenticated == true) return LocalRedirect(destination);
+
+        return View(new DriveLoginModel
+        {
+            ReturnUrl = destination,
+            SamlEnabled = settings.Current.SamlEnabled,
+            LocalPasswordAllowed = localPassword.Allows(HttpContext),
+            PasskeyEnabled = HttpContext.RequestServices.GetRequiredService<DrivePasskeySettings>().AllowsRequest(HttpContext),
+        });
+    }
 
     [HttpPost, AllowAnonymous]
     public async Task<IActionResult> Login(DriveLoginModel model)
     {
+        model.ReturnUrl = DriveNavigation.ReturnUrl(model.ReturnUrl);
+        ModelState.Remove(nameof(model.ReturnUrl));
         model.SamlEnabled = settings.Current.SamlEnabled;
         model.PasskeyEnabled = HttpContext.RequestServices.GetRequiredService<DrivePasskeySettings>().AllowsRequest(HttpContext);
         model.LocalPasswordAllowed = localPassword.Allows(HttpContext);
@@ -46,7 +60,7 @@ public sealed class AccountController(UserManager<DriveUser> users, SignInManage
             if (result.Succeeded)
             {
                 await signIn.SignInWithClaimsAsync(user!, false, new[] { AuthenticationMethod.Claim(AuthenticationMethod.LocalPassword) });
-                return LocalRedirect(DriveNavigation.ReturnUrl(model.ReturnUrl));
+                return LocalRedirect(model.ReturnUrl);
             }
             ModelState.AddModelError("", "ログインできませんでした。入力内容をご確認ください。試行が続いた場合は時間をおいて再試行してください。");
         }
@@ -89,7 +103,7 @@ public sealed class AccountController(UserManager<DriveUser> users, SignInManage
     public async Task<IActionResult> Logout()
     {
         await signIn.SignOutAsync();
-        return RedirectToAction("Index", "Uploader");
+        return RedirectToAction(nameof(Login));
     }
 
     [HttpGet, Authorize]

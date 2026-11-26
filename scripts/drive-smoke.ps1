@@ -63,19 +63,30 @@ function Zip-Names([byte[]]$Bytes) {
 $admin = New-Client; $reader = New-Client; $guest = New-Client
 try {
     $credentials = Get-Content -LiteralPath (Join-Path $RuntimeRoot 'Local/App_VehicleVision.Internal.FileCenter/Config/Identity/InitialAdministrator.json') -Raw | ConvertFrom-Json
-    foreach ($path in @('/', '/u/')) {
+    foreach ($path in @('/', '/u/', '/Explorer')) {
         $request = $guest.GetAsync($BaseUrl + $path + '?resume=transfer').GetAwaiter().GetResult()
         try {
             $redirect = [Uri]::new([Uri]$BaseUrl, $request.Headers.Location)
             Check ([int]$request.StatusCode -eq 302 -and $redirect.AbsolutePath -eq '/Account/Login' -and
                 [Uri]::UnescapeDataString($redirect.Query) -eq ('?ReturnUrl=' + $path + '?resume=transfer')) "Signed-out transfer page $path preserves the return URL"
         } finally { $request.Dispose() }
+        $html = [Net.WebUtility]::HtmlDecode((Read-Page $guest ($path + '?resume=transfer')))
+        Check ($html.Contains('id="login-title">vFileCenter にログイン') -and !$html.Contains('vv-header-account')) "Path $path uses the normal, focused vFileCenter sign-in"
+        $expectedNext = switch ($path) { '/' { 'ファイルを送る' } '/u/' { 'ファイルを受け取る' } }
+        if ($expectedNext) {
+            Check ($html.Contains("ログイン後に「$expectedNext」を開きます。")) "Sign-in identifies the transfer page opened from $path"
+        }
     }
     [void](Send-Page $guest '/u/Create' @{} '' -Status 401 -WithoutToken)
     [void](Send-Page $guest '/Uploader/Upload' @{} '' -Status 401 -WithoutToken)
     $login = Read-Page $admin '/Account/Login'
     $signed = Send-Page $admin '/Account/Login' @{ UserName = $credentials.UserName; Password = $credentials.Password; ReturnUrl = '/Explorer' } $login
     Check ($signed.Url -eq '/Explorer') 'Local administrator signs in with a server-side session'
+    $alreadySignedIn = $admin.GetAsync($BaseUrl + '/Account/Login?ReturnUrl=%2Fu%2F%3Fresume%3Dtransfer').GetAwaiter().GetResult()
+    try {
+        $destination = [Uri]::new([Uri]$BaseUrl, $alreadySignedIn.Headers.Location)
+        Check ([int]$alreadySignedIn.StatusCode -eq 302 -and $destination.PathAndQuery -eq '/u/?resume=transfer') 'An active session skips sign-in and keeps the transfer URL'
+    } finally { $alreadySignedIn.Dispose() }
     [void](Send-Page $admin '/Explorer/CreateSite' @{ name = 'csrf-rejected' } $signed.Html -Status 400 -WithoutToken)
     $site = Send-Page $admin '/Explorer/CreateSite' @{ name = 'プロジェクト共有'; allowFolderCreation = 'true' } $signed.Html
     $siteId = $site.Url.Split('/')[-1]; $siteRoute = '/Explorer/Site/' + $siteId
@@ -176,6 +187,7 @@ try {
     $legacyInvite = ([Uri]$legacyResult.GeneratedUrlUploadInvite).AbsolutePath
     $legacyCodeForm = Read-Page $guest $legacyInvite
     Check ($legacyCodeForm.Contains('id="invitation-code"') -and !$legacyCodeForm.Contains('data-upload-input')) 'Receive invitation without a code prompts the guest'
+    Check ($legacyCodeForm.Contains('id="invitation-title"') -and !$legacyCodeForm.Contains('vv-header-account') -and !$legacyCodeForm.Contains('id="login-title"')) 'The guest invite shows only its own access form'
     $wrongInvitation = Send-Page $guest $legacyInvite @{code='wrong-invite'} $legacyCodeForm
     Check (!$wrongInvitation.Html.Contains('data-upload-input')) 'Incorrect receive invitation does not unlock uploads'
     [void](Read-Page $guest ($legacyInvite + 'wrong-invite/') 404)
@@ -207,6 +219,7 @@ try {
     $settingsFields.PIN = ''
     [void](Send-Page $admin '/AppSettings' $settingsFields (Read-Page $admin '/AppSettings'))
 
-    [void](Send-Page $reader '/Account/Logout' @{} (Read-Page $reader '/Explorer'))
+    $signedOut = Send-Page $reader '/Account/Logout' @{} (Read-Page $reader '/Explorer')
+    Check ($signedOut.Url -eq '/Account/Login' -and ([Net.WebUtility]::HtmlDecode($signedOut.Html)).Contains('id="login-title">vFileCenter にログイン')) 'Logout lands on the normal sign-in page'
     Check $true 'Authenticated HTTP workflow checks completed'
 } finally { $admin.Dispose(); $reader.Dispose(); $guest.Dispose() }

@@ -1,19 +1,19 @@
 @{
     Page.Title = (string?)ViewData["InvitationTitle"] ?? "招待コード";
+    ViewData["AccessScreen"] = true;
 }
 
-<h1>@Page.FullTitle</h1>
-<form method="post" action="@ViewData["InvitationAction"]" asp-antiforgery="true" data-submit-once>
-    <div class="uk-card uk-card-default app-card vv-card">
-        <div class="app-content">
-            <div asp-validation-summary="ModelOnly" class="uk-text-danger" role="alert"></div>
-            <div class="form-field">
-                <label class="uk-form-label" for="invitation-code">招待コード</label>
-                <div class="form-control">
-                    <input id="invitation-code" class="uk-input" type="password" name="code" required maxlength="128" autofocus />
-                </div>
+<section class="drive-auth-card uk-card uk-card-default app-card vv-card" aria-labelledby="invitation-title">
+    <h1 id="invitation-title">@Page.Title</h1>
+    <p>依頼元から届いた招待コードを入力してください。</p>
+    <form method="post" action="@ViewData["InvitationAction"]" asp-antiforgery="true" data-submit-once>
+        <div asp-validation-summary="ModelOnly" class="uk-alert uk-alert-danger" role="alert"></div>
+        <div class="uk-margin">
+            <label class="uk-form-label" for="invitation-code">招待コード</label>
+            <div class="form-control">
+                <input id="invitation-code" class="uk-input" type="password" name="code" required maxlength="128" autofocus />
             </div>
-            <button class="uk-button uk-button-primary" type="submit" data-submit-button>開く</button>
         </div>
-    </div>
-</form>
+        <button class="uk-button uk-button-primary" type="submit" data-submit-button>招待を開く</button>
+    </form>
+</section>

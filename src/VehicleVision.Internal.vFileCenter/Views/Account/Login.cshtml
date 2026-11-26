@@ -5,10 +5,21 @@ SPDX-License-Identifier: Apache-2.0
 @model DriveLoginModel
 @{
     Page.Title = "ログイン";
+    ViewData["AccessScreen"] = true;
     bool preferLocal = Model.LocalPasswordAllowed && Context.Request.Method == "POST" && !ViewData.ModelState.IsValid;
+    string? afterLogin = Model.ReturnUrl?.Split('?', 2)[0].TrimEnd('/').ToLowerInvariant() switch
+    {
+        "" or "/uploader" or "/uploader/index" => "ファイルを送る",
+        "/u" or "/inbox" or "/inbox/index" => "ファイルを受け取る",
+        _ => null,
+    };
 }
-<div class="drive-auth-card uk-card uk-card-default app-card vv-card">
-    <h1>共有エクスプローラーにログイン</h1>
+<section class="drive-auth-card uk-card uk-card-default app-card vv-card" aria-labelledby="login-title">
+    <h1 id="login-title">vFileCenter にログイン</h1>
+    @if (afterLogin != null)
+    {
+        <p class="uk-text-meta">ログイン後に「@afterLogin」を開きます。</p>
+    }
     <partial name="_DriveNotice" />
     <div class="vv-login-methods" data-vv-login-tabs data-vv-login-selected="@(Model.SamlEnabled && !preferLocal ? "sso" : Model.LocalPasswordAllowed ? "local" : "passkey")">
         @if (Model.SamlEnabled)
@@ -16,7 +27,7 @@ SPDX-License-Identifier: Apache-2.0
             <section id="filecenter-login-sso" data-vv-login-panel="sso" data-vv-login-label="SSO">
                 <h2 class="uk-h4" data-vv-login-heading>Google Workspace</h2>
                 <p>組織のGoogle Workspaceアカウントを利用します。</p>
-                <a class="uk-button uk-button-primary" data-vv-login-action asp-controller="Saml" asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl">組織のアカウントでログイン（SAML）</a>
+                <a class="uk-button uk-button-primary" data-vv-login-action asp-controller="Saml" asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl">Google でログイン</a>
             </section>
         }
         @if (Model.LocalPasswordAllowed)
@@ -48,11 +59,10 @@ SPDX-License-Identifier: Apache-2.0
             </section>
         }
     </div>
-    @if (!Model.LocalPasswordAllowed)
+    @if (!Model.SamlEnabled && !Model.PasskeyEnabled && !Model.LocalPasswordAllowed)
     {
-        <p class="uk-text-meta">この接続元ではID・パスワードによるログインを利用できません。</p>
+        <p>この接続元で利用できるログイン方法がありません。システム管理者にお問い合わせください。</p>
     }
-    <p class="uk-text-meta uk-margin-top">アカウントが不明な場合はシステム管理者へお問い合わせください。</p>
-</div>
+</section>
 
 
