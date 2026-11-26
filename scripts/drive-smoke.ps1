@@ -39,18 +39,18 @@ function Token([string]$Html) {
     if (-not $value) { throw 'Missing CSRF token' }
     return $value
 }
-function Send-Page($Client, [string]$Route, [hashtable]$Fields, [string]$Html, [object[]]$Files = @(), [int]$Status = 200, [switch]$WithoutToken) {
+function Send-Page($Client, [string]$Route, [hashtable]$Fields, [string]$Html, [object[]]$Files = @(), [int]$Status = 200, [switch]$WithoutToken, [switch]$NoRedirect) {
     $form = [Net.Http.MultipartFormDataContent]::new()
     try {
         if (-not $WithoutToken) { $form.Add([Net.Http.StringContent]::new((Token $Html)), '__RequestVerificationToken') }
         foreach ($key in $Fields.Keys) { foreach ($value in @($Fields[$key])) { $form.Add([Net.Http.StringContent]::new([string]$value), $key) } }
         foreach ($file in $Files) { $form.Add([Net.Http.ByteArrayContent]::new([Text.Encoding]::UTF8.GetBytes($file.Text)), $file.Field, $file.Name) }
         $response = $Client.PostAsync($BaseUrl + $Route, $form).GetAwaiter().GetResult()
-        $response = Follow-Redirect $Client $response
+        if (!$NoRedirect) { $response = Follow-Redirect $Client $response }
         try {
             if ([int]$response.StatusCode -ne $Status) { throw "POST $($Route.Split('?')[0].Split('/')[1..2] -join '/') workflow returned $([int]$response.StatusCode), expected $Status" }
             $bytes = $response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
-            return @{ Html = [Text.Encoding]::UTF8.GetString($bytes); Bytes = $bytes; Url = $response.RequestMessage.RequestUri.AbsolutePath }
+            return @{ Html = [Text.Encoding]::UTF8.GetString($bytes); Bytes = $bytes; Url = $response.RequestMessage.RequestUri.AbsolutePath; Location = $response.Headers.Location }
         } finally { $response.Dispose() }
     } finally { $form.Dispose() }
 }
@@ -340,7 +340,13 @@ try {
     $emptied = Send-Page $admin $emptyTrashRoute @{confirmed='true'} $purged.Html
     Check ((Node-Ids $emptied.Html).Count -eq 0 -and (Read-Page $admin "/Explorer/File/$($purgeFilesIds[2])") -eq 'keep active') 'Emptying the trash preserves active files'
 
-    $signedOut = Send-Page $reader '/Account/Logout' @{} (Read-Page $reader '/Explorer')
-    Check ($signedOut.Url -eq '/Account/Login' -and ([Net.WebUtility]::HtmlDecode($signedOut.Html)).Contains('id="login-title">ログイン')) 'Logout lands on the normal sign-in page'
+    $logoutPage = Read-Page $reader '/Explorer'
+    [void](Send-Page $reader '/Account/Logout' @{} '' -Status 400 -WithoutToken -NoRedirect)
+    $signedOut = Send-Page $reader '/Account/Logout?returnUrl=%2FExplorer' @{} $logoutPage -Status 302 -NoRedirect
+    Check ($signedOut.Location.AbsoluteUri -eq 'https://vhub.vehiclevision.jp/') 'Logout redirects to the fixed vHub destination'
+    $afterLogout = $reader.GetAsync("$BaseUrl/Explorer").GetAwaiter().GetResult()
+    try {
+        Check ([int]$afterLogout.StatusCode -eq 302 -and $afterLogout.Headers.Location.OriginalString -match '/Account/Login\?') 'The signed-out session cannot open the explorer'
+    } finally { $afterLogout.Dispose() }
     Check $true 'Authenticated HTTP workflow checks completed'
 } finally { $admin.Dispose(); $reader.Dispose(); $guest.Dispose() }

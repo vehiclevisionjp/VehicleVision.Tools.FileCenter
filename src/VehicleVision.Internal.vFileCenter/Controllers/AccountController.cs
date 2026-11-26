@@ -103,7 +103,7 @@ public sealed class AccountController(UserManager<DriveUser> users, SignInManage
     public async Task<IActionResult> Logout()
     {
         await signIn.SignOutAsync();
-        return RedirectToAction(nameof(Login));
+        return Redirect("https://vhub.vehiclevision.jp/");
     }
 
     [HttpGet, Authorize]
