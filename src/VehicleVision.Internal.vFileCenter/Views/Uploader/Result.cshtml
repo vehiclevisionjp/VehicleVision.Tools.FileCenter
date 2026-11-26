@@ -21,8 +21,7 @@ SPDX-License-Identifier: Apache-2.0
         <p class="uk-text-lead uk-text-bold">1. 自動生成されたアップロード先 URL</p>
         <p class="uk-text-bold"><a href="@Model.GeneratedUrlDownloadInviteWithCode">@Model.GeneratedUrlDownloadInviteWithCode</a></p>
         <p>招待コードを別に渡す場合は、<a href="@Model.GeneratedUrlDownloadInvite">コード入力用 URL</a> と招待コード <strong>@Model.GeneratedPassword</strong> を共有してください。</p>
-        <p>この URL 用の緊急削除用コード: <b>@Model.DeleteCode</b><br>※ 「緊急削除用コード」は、<a href="/delete/">この URL を緊急的に削除する</a> 際に必要なコードです。将来この URL を緊急的に削除する可能性がある場合に備えて、控えておくことをお勧めします。</p>
-        <p>正しくアップロードできているか、意図しないファイルを誤ってアップロードしていないか等を、十分確認してください。誤ったファイルをアップロードした場合は、<a href="/delete/">この URL を緊急的に削除する</a> ことができます。</p>
+        <p>公開を停止するには、<a asp-controller="Delete" asp-action="Index">URL 管理</a>からこの URL を削除してください。</p>
         <div class="uk-margin-medium" aria-hidden="true"></div>
         <p class="uk-text-lead uk-text-bold">2. 以下の本文をメールに貼り付けて相手先に送信</p>
         <button class="uk-button uk-button-default uk-text-bold" type="button" data-copy-target="textbody"><span class="material-symbols-rounded app-icon" aria-hidden="true">content_copy</span>&nbsp;以下の本文をクリップボードにコピーする</button>

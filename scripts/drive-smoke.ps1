@@ -237,6 +237,46 @@ try {
     $settingsFields.PIN = ''
     [void](Send-Page $admin '/AppSettings' $settingsFields (Read-Page $admin '/AppSettings'))
 
+    $deleteLegacy = "/Explorer/DeleteSite/$legacySiteId"
+    $coManager = Read-Page $reader "/Explorer/Sharing/$legacySiteId"
+    Check (!$coManager.Contains($deleteLegacy)) 'Co-managers cannot see the site deletion control'
+    [void](Read-Page $reader $deleteLegacy 404)
+    [void](Send-Page $reader $deleteLegacy @{confirmed='true'} $coManager -Status 404)
+    $ownerSharing = Read-Page $admin "/Explorer/Sharing/$legacySiteId"
+    Check ($ownerSharing.Contains($deleteLegacy)) 'Site settings link to confirmation for a site owner'
+    $confirmation = [Net.WebUtility]::HtmlDecode((Read-Page $admin $deleteLegacy))
+    Check ($confirmation.Contains('id="delete-site-title"') -and $confirmation.Contains('共同管理ゲスト') -and $confirmation.Contains('キャンセル')) 'Site deletion confirms the exact site and offers cancellation'
+    [void](Send-Page $admin $deleteLegacy @{} $confirmation -Status 400)
+    [void](Send-Page $admin $deleteLegacy @{confirmed='true'} $confirmation -Status 400 -WithoutToken)
+    [void](Read-Page $guest $legacyRoute)
+    $legacyDownloadPath = ([Uri]$legacyResult.GeneratedUrlDir).AbsolutePath
+    [void](Read-Page $guest $legacyDownloadPath)
+    $closed = Send-Page $admin $deleteLegacy @{confirmed='true'} $confirmation
+    Check ($closed.Url -eq '/Explorer' -and !$closed.Html.Contains("/Explorer/Site/$legacySiteId")) 'Confirmed deletion returns to the site list and removes the site'
+    [void](Read-Page $reader "/Explorer/Site/$legacySiteId" 404)
+    [void](Read-Page $guest $legacyInvite 404)
+    [void](Read-Page $guest $legacyRoute 404)
+    [void](Send-Page $guest $legacyRoute @{} $legacyUploadForm @(@{Field='file_1';Name='closed.txt';Text='blocked'}) -Status 404)
+    [void](Read-Page $guest $legacyDownloadPath 404)
+    Check $true 'Deletion blocks old legacy invitations, uploads and downloads'
+
+    $shared = Send-Page $admin "/Explorer/GuestLink/$siteId" @{enable='true';days='1'} (Read-Page $admin "/Explorer/Sharing/$siteId")
+    $oldGuestLink = [regex]::Match($shared.Html, '/Guest/[a-f0-9-]+/[A-Za-z0-9]+').Value
+    $oldGuestForm = Read-Page $guest $oldGuestLink
+    $deleteShared = "/Explorer/DeleteSite/$siteId"
+    [void](Send-Page $admin $deleteShared @{confirmed='true'} (Read-Page $admin $deleteShared))
+    [void](Read-Page $admin $siteRoute 404)
+    [void](Read-Page $admin "/Explorer/File/$fileId" 404)
+    [void](Read-Page $guest $oldGuestLink 404)
+    [void](Send-Page $guest $oldGuestLink @{} $oldGuestForm @(@{Field='files';Name='closed.txt';Text='blocked'}) -Status 404)
+    Check $true 'Deleting a shared site blocks its direct files and active guest link'
+
+    $ownerUrls = Read-Page $admin '/delete/'
+    $ownerSend = [regex]::Match($ownerUrls, '/delete/send/[a-f0-9-]+').Value
+    Check ([bool]$ownerSend -and !((Read-Page $reader '/delete/').Contains($ownerSend))) 'URL management lists only transfers owned by the signed-in user'
+    [void](Read-Page $reader $ownerSend 404)
+    [void](Send-Page $reader $ownerSend @{confirmed='true'} (Read-Page $reader '/Explorer') -Status 404)
+
     $signedOut = Send-Page $reader '/Account/Logout' @{} (Read-Page $reader '/Explorer')
     Check ($signedOut.Url -eq '/Account/Login' -and ([Net.WebUtility]::HtmlDecode($signedOut.Html)).Contains('id="login-title">vFileCenter にログイン')) 'Logout lands on the normal sign-in page'
     Check $true 'Authenticated HTTP workflow checks completed'

@@ -54,6 +54,7 @@ using static VehicleVision.Internal.Cores.Globals.Web;
 
 using VehicleVision.Internal.vFileCenter;
 using VehicleVision.Internal.vFileCenter.Models;
+using VehicleVision.Internal.vFileCenter.Services;
 
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
@@ -658,7 +659,12 @@ public class Server : AsyncService
             Browser = new LogBrowser(new LogBrowserOptions(new DirectoryPath(this.RootDirectoryFullPath, Lfs),
                 systemTitle: this.DbSnapshot.WebSiteTitle,
                 stat: this.Stat,
-                flags: LogBrowserFlags.NoPreview | LogBrowserFlags.NoRootDirectory | LogBrowserFlags.SecureJson), FileCenterConsts.FileBrowserDownloadHttpDir);
+                flags: LogBrowserFlags.NoPreview | LogBrowserFlags.NoRootDirectory | LogBrowserFlags.SecureJson)
+            {
+                IsSecureDirectoryBlockedAsync = (request, id, token) =>
+                    request.HttpContext.RequestServices.GetRequiredService<DriveAccess>().IsLegacyInboxDeletedAsync(id, token),
+                HideDeletedSecureDirectories = true,
+            }, FileCenterConsts.FileBrowserDownloadHttpDir);
 
             this.HiveData.EventListener.RegisterCallback(async (caller, type, state, _) =>
             {
@@ -724,7 +730,8 @@ public class Server : AsyncService
             Encoding.UTF8.GetBytes(inbox.InboxUploadPassword), Encoding.UTF8.GetBytes(code));
 
     // URL 削除処理
-    public async Task DeleteAsync(DateTimeOffset timeStamp, string clientIpAddress, string url, string code, bool force, CancellationToken cancel = default)
+    public async Task DeleteAsync(DateTimeOffset timeStamp, string clientIpAddress, string url, string code, bool force,
+        CancellationToken cancel = default, bool missingOrDeletedIsSuccess = false)
     {
         // URL のパース
         var uri = url._ParseUrl();
@@ -748,6 +755,7 @@ public class Server : AsyncService
         if (await Lfs.IsDirectoryExistsAsync(dirFullPath, cancel) == false ||
             await Lfs.IsFileExistsAsync(secureJsonFullPath, cancel) == false)
         {
+            if (missingOrDeletedIsSuccess) return;
             throw new CoresException("Invalid Uploader URL. 指定された URL は存在しません。改行が自動的に挿入されてしまっている場合は、改行をまたいで URL を連結し、もう一度アクセスしてみてください。(1)");
         }
 
@@ -776,6 +784,7 @@ public class Server : AsyncService
         // すでに削除されているか?
         if (data.IsDeleted)
         {
+            if (missingOrDeletedIsSuccess) return;
             throw new CoresException($"Already deleted. 指定された URL は、すでに削除されています。削除日時: {data.DeletedTimeStamp._ToFullDateTimeStr()}, 削除要求元 IP アドレス: {data.DeleteIp}");
         }
 

@@ -37,6 +37,11 @@ SPDX-License-Identifier: Apache-2.0
         <p class="uk-text-meta">不許可にしても、既存フォルダの閲覧・ダウンロード・移動はできます。新しいフォルダの作成を制限します。</p>
         <button class="uk-button uk-button-primary" type="submit" data-submit-button>保存する</button>
     </form>
+    @if (DriveAccess.CanDeleteSite(Model.Site, User))
+    {
+        <hr />
+        <a class="uk-button uk-button-danger" asp-action="DeleteSite" asp-route-id="@Model.Site.Id">サイトを削除</a>
+    }
 </div>
 <div class="uk-card uk-card-default app-card uk-margin-bottom">
     <h2>ゲストアップロード受付</h2><p>受付リンクを知っている人は、このサイトへファイルをアップロードできます。既存ファイルの一覧やダウンロードは公開しません。共同管理者は受付リンクの更新・無効化ができます。</p>

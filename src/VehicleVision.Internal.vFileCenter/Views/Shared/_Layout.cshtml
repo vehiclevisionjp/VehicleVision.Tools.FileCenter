@@ -47,7 +47,7 @@ SPDX-License-Identifier: Apache-2.0
                     <a asp-controller="Explorer" asp-action="Index" aria-current="@(controller == "Explorer" ? "page" : null)"><span class="material-symbols-rounded app-icon" aria-hidden="true">grid_view</span>共有エクスプローラー</a>
                     <a asp-controller="Uploader" asp-action="Index" aria-current="@(controller == "Uploader" ? "page" : null)">ファイルを送る</a>
                     <a href="/u/" aria-current="@(controller == "Inbox" ? "page" : null)">ファイルを受け取る</a>
-                    <a href="/delete/" aria-current="@(controller == "Delete" ? "page" : null)">URL の緊急削除</a>
+                    <a asp-controller="Delete" asp-action="Index" aria-current="@(controller == "Delete" ? "page" : null)">URL 管理</a>
                 </div>
                 }
                 <div class="app-header-tools vv-header-tools">

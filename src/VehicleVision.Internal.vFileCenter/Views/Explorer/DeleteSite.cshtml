@@ -1,0 +1,16 @@
+@*
+Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+SPDX-License-Identifier: Apache-2.0
+*@
+@model DriveSite
+@{ Page.Title = "サイトの削除"; }
+
+<section class="drive-auth-card uk-card uk-card-default app-card vv-card" aria-labelledby="delete-site-title">
+    <h1 id="delete-site-title">サイトを削除しますか？</h1>
+    <p>「@Model.Name」のファイルとフォルダにアクセスできなくなり、共有とゲスト受付が停止します。</p>
+    <p>アプリの画面からは復元できません。</p>
+    <form asp-action="DeleteSite" asp-route-id="@Model.Id" method="post">
+        <button class="uk-button uk-button-danger" type="submit" name="confirmed" value="true">サイトを削除</button>
+        <a class="uk-button uk-button-default" asp-action="Sharing" asp-route-id="@Model.Id">キャンセル</a>
+    </form>
+</section>

@@ -4,6 +4,9 @@
 using System;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.DataProtection;
 using VehicleVision.Internal.vFileCenter.Data;
 
@@ -28,6 +31,20 @@ public sealed class DriveGuestLinks(IDataProtectionProvider protection)
         catch (FormatException) { return false; }
     }
     public void Disable(DriveSite site) { site.GuestTokenHash = null; site.ProtectedGuestToken = null; site.GuestExpiresUtc = null; }
+
+    public async Task DisableForSiteDeletionAsync(DriveSite site, Server server, string clientIp, CancellationToken cancel)
+    {
+        if (site.ProtectedLegacyGuestResult is { } protectedResult)
+        {
+            var inbox = JsonSerializer.Deserialize<UploadResult>(ReadLegacyResult(protectedResult))
+                ?? throw new InvalidOperationException("Legacy inbox data is invalid.");
+            await server.DeleteAsync(DateTimeOffset.Now, clientIp, inbox.GeneratedUrlDir, inbox.DeleteCode,
+                force: false, cancel: cancel, missingOrDeletedIsSuccess: true);
+        }
+
+        site.IsDeleted = true;
+        Disable(site);
+    }
     public string ProtectLegacyResult(string json) => Protector.Protect(json);
     public string ReadLegacyResult(string value) => Protector.Unprotect(value);
 }

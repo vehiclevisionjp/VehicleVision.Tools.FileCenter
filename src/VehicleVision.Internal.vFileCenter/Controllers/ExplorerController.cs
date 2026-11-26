@@ -247,6 +247,33 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
         return RedirectToAction(nameof(Sharing), new { id });
     }
 
+    [HttpGet]
+    public async Task<IActionResult> DeleteSite(Guid id, CancellationToken cancel)
+    {
+        var site = await SiteForDeletionAsync(id, cancel);
+        return site == null ? NotFound() : View(site);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> DeleteSite(Guid id, bool confirmed, CancellationToken cancel)
+    {
+        var site = await SiteForDeletionAsync(id, cancel);
+        if (site == null) return NotFound();
+        if (!confirmed) return BadRequest();
+
+        await guests.DisableForSiteDeletionAsync(site, server, HttpContext.Connection.RemoteIpAddress?.ToString() ?? "", cancel);
+        await db.SaveChangesAsync(cancel);
+        TempData["DriveMessage"] = "サイトを削除しました。";
+        return RedirectToAction(nameof(Index));
+    }
+
+    private async Task<DriveSite?> SiteForDeletionAsync(Guid id, CancellationToken cancel)
+    {
+        if (!await access.CanAsync(id, User, DrivePermission.Manage, cancel)) return null;
+        var site = await db.Sites.SingleOrDefaultAsync(x => x.Id == id && !x.IsDeleted, cancel);
+        return site != null && DriveAccess.CanDeleteSite(site, User) ? site : null;
+    }
+
     private async Task<List<DriveNode>?> Selected(Guid siteId, Guid[] ids, DrivePermission permission, CancellationToken cancel)
     {
         if (ids.Length is 0 or > 1000 || !await access.CanAsync(siteId, User, permission, cancel)) return null;
