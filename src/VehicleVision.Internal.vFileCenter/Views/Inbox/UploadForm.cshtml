@@ -5,7 +5,8 @@ SPDX-License-Identifier: Apache-2.0
 *@
 @model UploadFormCookies
 @{
-    Page.Title = "ファイルアップロード (送信) フォーム";
+    Page.Title = "ファイルのアップロード";
+    ViewData["AccessScreen"] = true;
 
     var dbSnapshot = Server.DbSnapshot;
 

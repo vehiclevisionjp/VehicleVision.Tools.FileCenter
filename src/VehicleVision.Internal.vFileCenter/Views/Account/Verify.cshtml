@@ -3,7 +3,10 @@ Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
 SPDX-License-Identifier: Apache-2.0
 *@
 @model DriveVerifyModel
-@{ Page.Title = "二要素認証"; }
+@{
+    Page.Title = "二要素認証";
+    ViewData["AccessScreen"] = true;
+}
 <div class="drive-auth-card uk-card uk-card-default app-card vv-card">
     <h1>二要素認証</h1>
     <p>認証アプリに表示されている6桁のコードを入力してください。</p>
