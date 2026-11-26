@@ -254,6 +254,13 @@ try {
   });
   const account = header.getByRole('button', { name: 'アカウントメニュー' });
   const themes = header.getByRole('group', { name: '表示テーマ' });
+  assert.deepEqual(
+    await account.evaluate((button) => {
+      const style = getComputedStyle(button);
+      return [style.borderTopWidth, style.fontSize, style.fontWeight];
+    }),
+    ['0px', '14px', '400'],
+  );
   for (const width of [1440, 320]) {
     await page.setViewportSize({ width, height: 900 });
     const narrow = width === 320;
@@ -276,7 +283,8 @@ try {
       await page.keyboard.press('Escape');
       await mainNav.waitFor({ state: 'hidden' });
     }
-    await account.click();
+    if (narrow) await account.press('Enter');
+    else await account.click();
     const accountLinks = header.locator('.app-account-menu');
     await accountLinks.getByRole('link', { name: '二要素認証' }).waitFor();
     assert.equal(
