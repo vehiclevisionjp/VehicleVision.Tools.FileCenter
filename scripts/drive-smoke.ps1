@@ -273,7 +273,7 @@ try {
 
     $ownerUrls = Read-Page $admin '/delete/'
     $ownerSend = [regex]::Match($ownerUrls, '/delete/send/[a-f0-9-]+').Value
-    Check ([bool]$ownerSend -and !((Read-Page $reader '/delete/').Contains($ownerSend))) 'URL management lists only the signed-in owner’s transfers'
+    Check ([bool]$ownerSend -and !((Read-Page $reader '/delete/').Contains($ownerSend))) 'URL management lists only transfers owned by the signed-in user'
     [void](Read-Page $reader $ownerSend 404)
     [void](Send-Page $reader $ownerSend @{confirmed='true'} (Read-Page $reader '/Explorer') -Status 404)
 

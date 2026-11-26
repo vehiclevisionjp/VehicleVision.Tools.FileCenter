@@ -254,21 +254,21 @@ try {
     $urlList = Get-Html '/delete/'
     $ownedRow = [regex]::Matches([Net.WebUtility]::HtmlDecode($urlList), '<tr>[\s\S]*?</tr>') | Where-Object { $_.Value.Contains($result.GeneratedUrlDownloadInviteWithCode) } | Select-Object -First 1
     $removePath = [regex]::Match($ownedRow.Value, '/delete/send/[a-f0-9-]+').Value
-    Assert-True ([bool]$removePath) 'URL management lists the signed-in owner’s send link'
+    Assert-True ([bool]$removePath) 'URL management lists the send link for its signed-in owner'
     [void](Post-Form ($baseUrl + $removePath) @{ confirmed = 'true' } $false 400)
     $deleteForm = Get-Html $removePath
     $token = [Net.WebUtility]::HtmlDecode([regex]::Match($deleteForm, 'name="__RequestVerificationToken"[^>]*value="([^"]+)"').Groups[1].Value)
     Assert-True (-not [string]::IsNullOrEmpty($token)) 'Delete form includes antiforgery token'
     [void](Post-Form ($baseUrl + $removePath) @{ __RequestVerificationToken = $token } $false 400)
     $deleted = Post-Form ($baseUrl + $removePath) @{ confirmed = 'true'; __RequestVerificationToken = $token }
-    Assert-True (!$deleted.Contains($removePath)) 'Confirmed deletion removes the owner’s link from URL management'
+    Assert-True (!$deleted.Contains($removePath)) 'Confirmed deletion removes the link from URL management'
     $download = $http.GetAsync($result.GeneratedUrlFirstFileDirect).GetAwaiter().GetResult()
     try { Assert-True (-not $download.IsSuccessStatusCode) 'Deleted URL rejects downloads' }
     finally { $download.Dispose() }
     if (!$Serve) {
         $receiveRow = [regex]::Matches([Net.WebUtility]::HtmlDecode($deleted), '<tr>[\s\S]*?</tr>') | Where-Object { $_.Value.Contains($guest.GeneratedUrlUploadDir) } | Select-Object -First 1
         $receiveRemove = [regex]::Match($receiveRow.Value, '/delete/receive/[a-f0-9-]+').Value
-        Assert-True ([bool]$receiveRemove) 'URL management lists the owner’s receive link'
+        Assert-True ([bool]$receiveRemove) 'URL management lists the receive link for its owner'
         $receiveConfirmation = Get-Html $receiveRemove
         $receiveToken = [Net.WebUtility]::HtmlDecode([regex]::Match($receiveConfirmation, 'name="__RequestVerificationToken"[^>]*value="([^"]+)"').Groups[1].Value)
         [void](Post-Form ($baseUrl + $receiveRemove) @{ confirmed='true'; __RequestVerificationToken=$receiveToken })
