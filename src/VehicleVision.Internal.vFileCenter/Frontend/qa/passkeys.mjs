@@ -313,6 +313,35 @@ try {
     path: path.join(output, 'header-authenticated-dark.png'),
     animations: 'disabled',
   });
+  await themes.getByRole('button', { name: 'ライト' }).click();
+  const settingsMenu = header.locator('.app-account-menu');
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await account.click();
+    await settingsMenu.waitFor({ state: 'visible' });
+    await page.mouse.move(0, 0);
+    const rows = await settingsMenu.getByRole('link').evaluateAll((links) =>
+      links.map((link) => {
+        const { x, y, width, height } = link.getBoundingClientRect();
+        return { name: link.textContent.trim(), x, y, width, height };
+      }),
+    );
+    assert.equal(rows.length, 6);
+    assert.ok(rows.every((row) => row.x >= 0 && row.x + row.width <= width));
+    assert.ok(
+      rows
+        .slice(1)
+        .every((row, index) => row.y >= rows[index].y + rows[index].height),
+    );
+    await page.screenshot({
+      path: path.join(output, `account-menu-open-${width}.png`),
+      animations: 'disabled',
+    });
+    console.log(JSON.stringify({ accountMenuViewport: width, rows }));
+    await page.keyboard.press('Escape');
+    await settingsMenu.waitFor({ state: 'hidden' });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByRole('button', { name: '新しいサイト', exact: true }).click();
   await page.getByLabel('サイト名', { exact: true }).fill('共有の確認');
   await page.getByRole('button', { name: '作成する', exact: true }).click();
