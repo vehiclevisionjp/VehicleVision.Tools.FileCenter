@@ -64,7 +64,6 @@ public class InboxController : Controller
 
         UploadFormCookies? cookie = new UploadFormCookies(); // dummy
 
-        ViewBag.AllowDirectory = driveDb.Sites.Where(x => x.LegacyInboxId == inboxid && !x.IsDeleted).Select(x => (bool?)x.AllowFolderCreation).FirstOrDefault() ?? true;
         return View(cookie);
     }
 
@@ -175,7 +174,7 @@ public class InboxController : Controller
             if (User.Identity?.IsAuthenticated == true && User.FindFirstValue(ClaimTypes.NameIdentifier) is string ownerId)
             {
                 var segments = new Uri(result.GeneratedUrlUploadDir).AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
-                driveDb.Sites.Add(new DriveSite { Name = "ゲスト領域 " + segments[1], OwnerId = ownerId, AllowFolderCreation = true, LegacyInboxId = segments[1], ProtectedLegacyGuestResult = driveGuests.ProtectLegacyResult(JsonSerializer.Serialize(result)) });
+                driveDb.Sites.Add(new DriveSite { Name = "ゲスト領域 " + segments[1], OwnerId = ownerId, LegacyInboxId = segments[1], ProtectedLegacyGuestResult = driveGuests.ProtectLegacyResult(JsonSerializer.Serialize(result)) });
                 await driveDb.SaveChangesAsync(cancel);
             }
             return View("ResultInboxCreate", result);
@@ -211,9 +210,6 @@ public class InboxController : Controller
         CancellationToken cancel)
     {
         if (string.IsNullOrWhiteSpace(inboxid) || await access.IsLegacyInboxDeletedAsync(inboxid, cancel)) return NotFound();
-        var folderPolicy = await driveDb.Sites.Where(x => x.LegacyInboxId == inboxid && !x.IsDeleted).Select(x => (bool?)x.AllowFolderCreation).FirstOrDefaultAsync(cancel);
-        if (folderPolicy == false && new[] { form.dirname_1, form.dirname_2, form.dirname_3, form.dirname_4, form.dirname_5, form.dirname_6, form.dirname_7, form.dirname_8, form.dirname_9, form.dirname_10 }.Any(x => !string.IsNullOrWhiteSpace(x)))
-            return BadRequest("このゲスト領域ではフォルダを作成できません。");
 
         using UploadFileList fl = new UploadFileList();
 
@@ -241,7 +237,6 @@ public class InboxController : Controller
             Zip = false,
             PIN = "",
             IsInboxUploadMode = true,
-            IsFlatInboxUpload = folderPolicy == false,
             InboxId = inboxid,
             InboxUploadPassword = inboxpass,
         };

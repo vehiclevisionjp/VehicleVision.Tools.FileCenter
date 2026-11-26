@@ -91,14 +91,22 @@ try {
         Check ([int]$alreadySignedIn.StatusCode -eq 302 -and $destination.PathAndQuery -eq '/u/?resume=transfer') 'An active session skips sign-in and keeps the transfer URL'
     } finally { $alreadySignedIn.Dispose() }
     [void](Send-Page $admin '/Explorer/CreateSite' @{ name = 'csrf-rejected' } $signed.Html -Status 400 -WithoutToken)
-    $site = Send-Page $admin '/Explorer/CreateSite' @{ name = 'プロジェクト共有'; allowFolderCreation = 'true' } $signed.Html
+    Check (!$signed.Html.Contains('name="allowFolderCreation"')) 'Create site has no folder creation option'
+    $site = Send-Page $admin '/Explorer/CreateSite' @{ name = 'プロジェクト共有' } $signed.Html
     $siteId = $site.Url.Split('/')[-1]; $siteRoute = '/Explorer/Site/' + $siteId
+    $renameSiteRoute = "/Explorer/RenameSite/$siteId"
+    Check ($site.Html.Contains('target: #drive-rename-site') -and $site.Html.Contains("/Explorer/DeleteSite/$siteId") -and $site.Html.Contains('id="drive-share-trigger"')) 'Site heading gives owners access to share, rename and delete'
     $site = Send-Page $admin "/Explorer/Folder/$siteId" @{ name = '設計資料' } $site.Html
     $folderId = (Node-Ids $site.Html)[0]
     $site = Send-Page $admin "/Explorer/Folder/$siteId" @{ name = '設計資料' } $site.Html
     Check ((Node-Ids $site.Html).Count -eq 2) 'Duplicate folder names have independent identities'
     $nested = Send-Page $admin "/Explorer/Upload/$siteId" @{ folderId = $folderId } $site.Html @(@{Field='files'; Name='sample.txt'; Text='Shared explorer integration sample.'})
     $fileId = (Node-Ids $nested.Html)[0]
+    $renamed = Send-Page $admin $renameSiteRoute @{name='名前変更済み';folderId=$folderId} $nested.Html
+    $renamedHtml = [Net.WebUtility]::HtmlDecode($renamed.Html)
+    Check ($renamed.Url -eq $siteRoute -and $renamedHtml.Contains('<h1>名前変更済み</h1>') -and $renamed.Html.Contains('data-node-name="sample.txt"')) 'Renaming a site returns to the open folder'
+    $folderConfirmation = Read-Page $admin "/Explorer/DeleteSite/${siteId}?folderId=$folderId"
+    Check ($folderConfirmation.Contains("${siteRoute}?folderId=$folderId")) 'Cancelling site deletion returns to the open folder'
     Check ((Read-Page $admin "/Explorer/File/$fileId") -eq 'Shared explorer integration sample.') 'Nested uploaded files download unchanged'
     $siteHtml = Read-Page $admin $siteRoute
     [void](Send-Page $admin "/Explorer/Upload/$siteId" @{folderId='invalid-guid'} $siteHtml @(@{Field='files';Name='invalid.txt';Text='blocked'}) -Status 400)
@@ -129,11 +137,18 @@ try {
     $userId = [regex]::Match($groups, '<option value="([^"]+)">[^<]*reader[^<]*</option>').Groups[1].Value
     $groupId = [regex]::Match($groups, 'name="groupId" value="([^"]+)"').Groups[1].Value
     Check ([bool]$userId -and [bool]$groupId) 'CSV application creates accounts and group membership'
-    $sharing = Read-Page $admin "/Explorer/Sharing/$siteId"
-    $sharing = Send-Page $admin "/Explorer/Grant/$siteId" @{ userId=$userId;permission='1' } $sharing
+    $sharing = Read-Page $admin "/Explorer/Sharing/${siteId}?folderId=$folderId&q=sample"
+    Check ($sharing.Contains('id="drive-sharing"') -and $sharing.Contains('data-node-name="sample.txt"')) 'Sharing opens over the current folder'
+    $sharing = Send-Page $admin "/Explorer/Grant/$siteId" @{ userId=$userId;permission='1';folderId=$folderId;q='sample' } $sharing
+    $sharedFolder = [Net.WebUtility]::HtmlDecode($sharing.Html)
+    Check ($sharing.Url -eq "/Explorer/Sharing/$siteId" -and $sharedFolder.Contains("data-drive-sharing-return=""${siteRoute}?folderId=$folderId&q=sample""") -and $sharing.Html.Contains('data-node-name="sample.txt"')) 'Saving sharing opens the modal again over the original folder and filter'
     $login = Read-Page $reader '/Account/Login'
     [void](Send-Page $reader '/Account/Login' @{ UserName='reader';Password=$password;ReturnUrl=$siteRoute } $login)
     $readerPage = Read-Page $reader $siteRoute
+    Check (!$readerPage.Contains('id="drive-folder"') -and !$readerPage.Contains($renameSiteRoute)) 'Read-only visitors do not see create or rename actions'
+    Check (!$readerPage.Contains('id="drive-share-trigger"')) 'Read-only visitors do not see the sharing action'
+    [void](Read-Page $reader "/Explorer/Sharing/$siteId" 404)
+    [void](Send-Page $reader $renameSiteRoute @{name='denied'} $readerPage -Status 404)
     [void](Send-Page $reader "/Explorer/Folder/$siteId" @{ name='denied' } $readerPage -Status 404)
     [void](Read-Page $reader '/Administration' 403)
     [void](Read-Page $reader '/AccountImport' 403)
@@ -174,18 +189,14 @@ try {
     $sharing = Send-Page $admin "/Explorer/GuestLink/$siteId" @{enable='true';days='1'} $sharing.Html
     [void](Read-Page $guest $guestRoute 404)
     $guestRoute = [regex]::Match($sharing.Html, '/Guest/[a-f0-9-]+/[A-Za-z0-9]+').Value
-    $sharing = Send-Page $admin "/Explorer/Settings/$siteId" @{name='プロジェクト共有';allowFolderCreation='false'} $sharing.Html
-    $siteHtml = Read-Page $admin $siteRoute
-    Check (-not $siteHtml.Contains('id="drive-folder"')) 'Site folder policy hides folder creation'
-    $deniedFolder = Send-Page $admin "/Explorer/Folder/$siteId" @{name='forbidden-folder'} $siteHtml
-    Check (-not $deniedFolder.Html.Contains('data-node-name="forbidden-folder"')) 'Site folder policy is enforced by the server'
+    Check (!$sharing.Html.Contains('name="allowFolderCreation"') -and $sharing.Html.Contains('id="drive-sharing-title"')) 'Sharing opens without a folder creation option'
     $guestPage = Read-Page $guest $guestRoute
-    $deniedGuest = Send-Page $guest $guestRoute @{folderName='forbidden-folder'} $guestPage @(@{Field='files';Name='denied.txt';Text='blocked'})
-    Check (-not (Read-Page $admin $siteRoute).Contains('denied.txt')) 'Guest folder creation obeys the site policy'
+    Check ($guestPage.Contains('name="folderName"')) 'The guest upload page offers an optional folder'
+    [void](Send-Page $guest $guestRoute @{folderName='guest-folder'} $guestPage @(@{Field='files';Name='guest.txt';Text='Guest contribution with a folder'}))
+    Check ((Read-Page $admin $siteRoute).Contains('data-node-name="guest-folder"')) 'A valid guest link can upload to a new folder'
     [void](Send-Page $admin "/Explorer/GuestLink/$siteId" @{enable='false';days='1'} $sharing.Html)
     [void](Read-Page $guest $guestRoute 404)
     Check $true 'Guest link rotation and revocation invalidate the old URL'
-    [void](Send-Page $admin "/Explorer/Settings/$siteId" @{name='プロジェクト共有';allowFolderCreation='true'} $sharing.Html)
 
     # A signed-in legacy inbox is also visible to the owner's co-managers.
     $siteLinkPattern = '/Explorer/Site/([a-f0-9-]+)'
@@ -201,7 +212,9 @@ try {
     [void](Send-Page $admin '/Administration/Member' @{groupId=$groupId;userId=$userId;remove='false'} (Read-Page $admin '/Administration/Groups'))
     $legacySharing = Send-Page $admin "/Explorer/Grant/$legacySiteId" @{groupId=$groupId;permission='3'} $legacySharing
     [void](Read-Page $reader "/Explorer/Sharing/$legacySiteId")
-    [void](Send-Page $admin "/Explorer/Settings/$legacySiteId" @{name='共同管理ゲスト';allowFolderCreation='false'} $legacySharing.Html)
+    $coManagedSite = Read-Page $reader "/Explorer/Site/$legacySiteId"
+    Check ($coManagedSite.Contains('target: #drive-rename-site')) 'Co-managers see the site rename action'
+    [void](Send-Page $reader "/Explorer/RenameSite/$legacySiteId" @{name='共同管理ゲスト'} $coManagedSite)
     $json = [regex]::Match($legacyCreated.Html, '<code class="language-json">([\s\S]*?)</code>').Groups[1].Value
     $legacyResult = [Net.WebUtility]::HtmlDecode($json) | ConvertFrom-Json
     $legacyRoute = ([Uri]$legacyResult.GeneratedUrlUploadDir).AbsolutePath
@@ -216,9 +229,9 @@ try {
     $authorizedInvitation = Send-Page $guest $legacyInvite @{code=$legacyResult.GeneratedInboxUploadPassword} $legacyCodeForm
     Check ($authorizedInvitation.Url -eq $legacyRoute -and $authorizedInvitation.Html.Contains('data-upload-input')) 'Correct separately entered receive invitation opens the guest upload form'
     $legacyUploadForm = Read-Page $guest $legacyRoute
-    [void](Send-Page $guest $legacyRoute @{dirname_1='blocked'} $legacyUploadForm @(@{Field='file_1';Name='legacy.txt';Text='blocked'}) -Status 400)
-    [void](Send-Page $guest $legacyRoute @{json='true';getdir='false';getfile='false'} $legacyUploadForm @(@{Field='file_1';Name='legacy.txt';Text='Legacy guest contribution'}))
-    Check $true 'Legacy guest areas support group co-management and enforce folder policy'
+    Check ($legacyUploadForm.Contains('name="dirname_1"')) 'The legacy guest upload page offers an optional folder'
+    [void](Send-Page $guest $legacyRoute @{dirname_1='legacy-folder';json='true';getdir='false';getfile='false'} $legacyUploadForm @(@{Field='file_1';Name='legacy.txt';Text='Legacy guest contribution'}))
+    Check $true 'Legacy guest areas support group co-management and folder uploads'
     $settingsHtml = Read-Page $admin '/AppSettings'
     $settingsForm = [regex]::Match($settingsHtml, '<form data-submit-once[\s\S]*?</form>').Value
     $settingsFields = @{}
@@ -241,12 +254,12 @@ try {
     [void](Send-Page $admin '/AppSettings' $settingsFields (Read-Page $admin '/AppSettings'))
 
     $deleteLegacy = "/Explorer/DeleteSite/$legacySiteId"
-    $coManager = Read-Page $reader "/Explorer/Sharing/$legacySiteId"
+    $coManager = Read-Page $reader "/Explorer/Site/$legacySiteId"
     Check (!$coManager.Contains($deleteLegacy)) 'Co-managers cannot see the site deletion control'
     [void](Read-Page $reader $deleteLegacy 404)
     [void](Send-Page $reader $deleteLegacy @{confirmed='true'} $coManager -Status 404)
-    $ownerSharing = Read-Page $admin "/Explorer/Sharing/$legacySiteId"
-    Check ($ownerSharing.Contains($deleteLegacy)) 'Site settings link to confirmation for a site owner'
+    $ownerSite = Read-Page $admin "/Explorer/Site/$legacySiteId"
+    Check ($ownerSite.Contains($deleteLegacy)) 'The site heading links to deletion confirmation for the owner'
     $confirmation = [Net.WebUtility]::HtmlDecode((Read-Page $admin $deleteLegacy))
     Check ($confirmation.Contains('id="delete-site-title"') -and $confirmation.Contains('共同管理ゲスト') -and $confirmation.Contains('キャンセル')) 'Site deletion confirms the exact site and offers cancellation'
     [void](Send-Page $admin $deleteLegacy @{} $confirmation -Status 400)

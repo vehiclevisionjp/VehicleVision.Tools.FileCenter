@@ -1,5 +1,5 @@
 import { initializePasskeys } from './passkeys';
-import 'uikit';
+import UIkit from 'uikit';
 import { initializeDrive } from './drive';
 import Prism from 'prismjs';
 import 'prismjs/components/prism-json';
@@ -11,6 +11,27 @@ initializeForms();
 initializeDrive();
 initializePasskeys();
 Prism.highlightAll();
+
+const sharing = document.querySelector<HTMLElement>(
+  '[data-drive-sharing-return]',
+);
+const sharingReturn = sharing?.dataset.driveSharingReturn;
+if (sharing && sharingReturn) {
+  sharing.addEventListener(
+    'hidden',
+    () => {
+      // UIkit releases the background focus trap during the hidden event.
+      queueMicrotask(() => {
+        history.replaceState(history.state, '', sharingReturn);
+        document
+          .getElementById('drive-share-trigger')
+          ?.focus({ preventScroll: true });
+      });
+    },
+    { once: true },
+  );
+  void UIkit.modal(sharing).show();
+}
 
 document
   .querySelectorAll<HTMLButtonElement>('[data-nav-toggle]')

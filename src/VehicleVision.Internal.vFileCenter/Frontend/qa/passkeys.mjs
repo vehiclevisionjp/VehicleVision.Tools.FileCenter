@@ -234,6 +234,33 @@ try {
   await local.getByLabel('パスワード', { exact: true }).fill(password);
   await local.getByRole('button', { name: 'ログイン', exact: true }).click();
   await page.waitForURL(origin + passwordDestination);
+  await page.getByRole('button', { name: '新しいサイト', exact: true }).click();
+  await page.getByLabel('サイト名', { exact: true }).fill('共有の確認');
+  await page.getByRole('button', { name: '作成する', exact: true }).click();
+  await page.waitForURL('**/Explorer/Site/*');
+  const siteUrl = page.url();
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const share = page.getByRole('link', { name: '共有', exact: true });
+    await share.click();
+    const sharingDialog = page.getByRole('dialog', {
+      name: '共有の確認 の共有',
+    });
+    await sharingDialog.waitFor({ state: 'visible' });
+    await sharingDialog
+      .getByRole('heading', { name: 'ゲストアップロード受付' })
+      .waitFor();
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await page.keyboard.press('Escape');
+    await sharingDialog.waitFor({ state: 'hidden' });
+    await page.waitForURL(siteUrl);
+    assert.ok(await share.evaluate((link) => document.activeElement === link));
+  }
+  await page.setViewportSize({ width: 1440, height: 1100 });
   await page.goto(origin + '/Passkey');
   await page.screenshot({
     path: path.join(output, 'manage-empty.png'),
@@ -306,6 +333,7 @@ try {
           'noJS',
           'custom404',
           'expiredPasswordSessionReturn',
+          'sharingDialogAndFocusReturn',
           'passkeyReturnUrl',
           'passwordFresh',
           'nativeVirtualAuthenticatorRegistration',
