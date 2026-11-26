@@ -25,6 +25,7 @@ body {
 
 .app-theme-controls {
   flex: none;
+  margin-inline-start: auto;
 }
 
 [hidden] {
@@ -86,35 +87,8 @@ textarea {
   height: 32px;
 }
 
-.app-brand strong,
-.app-brand small {
-  display: block;
-}
-
-.app-brand small {
-  font: var(--fs-xs) var(--font-sans);
-}
-
-.app-header-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-4);
-}
-
-.app-header .app-nav-links > button,
-.app-header .app-theme-controls button {
+.app-header .app-nav-links > button {
   color: var(--color-on-fill);
-}
-
-.app-header .app-theme-controls button {
-  background: transparent;
-  border-color: var(--color-on-fill);
-}
-
-.app-header .app-theme-controls button[aria-pressed='true'] {
-  color: var(--color-primary);
-  background: var(--color-on-fill);
 }
 
 .app-header .app-account-menu a,
@@ -125,6 +99,7 @@ textarea {
 .vv-header-account {
   min-width: 0;
   max-width: 100%;
+  margin-inline-start: auto;
 }
 
 .vv-header-account > button {
@@ -435,6 +410,7 @@ pre[class*='language-'] {
   .app-menu {
     display: none;
     flex-basis: 100%;
+    order: 1;
   }
 
   .app-menu.is-open {
