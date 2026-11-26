@@ -313,6 +313,13 @@ try {
     [void](Send-Page $admin "/Explorer/Delete/$purgeId" @{ids=@($purgeFilesIds[0], $purgeFilesIds[1])} $purgeFiles.Html)
     $purgePage = Read-Page $admin "$($purgeSiteRoute)?trash=true"
     Check ($purgePage.Contains($purgeTrashRoute) -and $purgePage.Contains($emptyTrashRoute) -and (Node-Ids $purgePage).Count -eq 2) 'Owners see selectable trash and both permanent deletion actions'
+    $trashDate = [regex]::Match($purgePage, 'data-trash-date[^>]*>\s*<time datetime="([0-9-]+)"').Groups[1].Value
+    $purgeDate = [regex]::Match($purgePage, 'data-trash-purge-date[^>]*>\s*<time datetime="([0-9-]+)"').Groups[1].Value
+    Check ($trashDate -and $purgeDate -and !$purgeFiles.Html.Contains('data-trash-purge-date')) 'Trash dates are rendered for the trash list only'
+    $dateCulture = [Globalization.CultureInfo]::InvariantCulture
+    $trashDay = [DateTime]::ParseExact($trashDate, 'yyyy-MM-dd', $dateCulture)
+    $purgeDay = [DateTime]::ParseExact($purgeDate, 'yyyy-MM-dd', $dateCulture)
+    Check (($purgeDay - $trashDay).Days -eq 30) 'Displayed auto-deletion date is 30 days after the trash date'
     [void](Send-Page $admin $purgeTrashRoute @{ids=$purgeFilesIds[0]} $purgePage -Status 400)
     [void](Send-Page $admin $emptyTrashRoute @{} $purgePage -Status 400)
     [void](Send-Page $admin $purgeTrashRoute @{ids=$purgeFilesIds[2];confirmed='true'} $purgePage -Status 404)

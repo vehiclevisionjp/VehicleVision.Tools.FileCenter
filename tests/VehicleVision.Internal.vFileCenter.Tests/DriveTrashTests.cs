@@ -61,6 +61,12 @@ public class DriveTrashTests
         legacy.IsDeleted = true;
         legacy.ModifiedUtc = clock.Now.UtcDateTime.AddYears(-1);
         await fixture.Db.SaveChangesAsync();
+        var recorded = await trash.GetDatesAsync(new[] { expired, legacy }, default);
+        Assert.Equal(clock.Now.UtcDateTime, recorded[expired.Id].TrashedUtc);
+        Assert.Equal(clock.Now.UtcDateTime.AddDays(30), recorded[expired.Id].ScheduledPurgeUtc);
+        Assert.False(recorded.ContainsKey(legacy.Id));
+        var disabled = new DriveTrash(fixture.Db, new LocalDriveObjectStore(fixture.Paths), new(0), clock, NullLogger<DriveTrash>.Instance);
+        Assert.Null((await disabled.GetDatesAsync(new[] { expired }, default))[expired.Id].ScheduledPurgeUtc);
 
         clock.Now = clock.Now.AddDays(30);
         await trash.RecordTrashedAsync(new[] { fresh }, default);
@@ -71,6 +77,9 @@ public class DriveTrashTests
         Assert.False(File.Exists(fixture.Storage.ObjectPath(expired.Id)));
         Assert.True(File.Exists(fixture.Storage.ObjectPath(fresh.Id)));
         Assert.True(File.Exists(fixture.Storage.ObjectPath(legacy.Id)));
+        var migrated = await trash.GetDatesAsync(new[] { legacy }, default);
+        Assert.Equal(clock.Now.UtcDateTime, migrated[legacy.Id].TrashedUtc);
+        Assert.Equal(clock.Now.UtcDateTime.AddDays(30), migrated[legacy.Id].ScheduledPurgeUtc);
 
         clock.Now = clock.Now.AddDays(30);
         await trash.PurgeExpiredAsync(default);
