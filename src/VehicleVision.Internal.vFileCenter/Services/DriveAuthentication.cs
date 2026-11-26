@@ -186,7 +186,7 @@ public static class DriveAuthentication
         if (!string.IsNullOrWhiteSpace(infrastructure.DataProtectionCertificatePath))
             protection.ProtectKeysWithCertificate(X509CertificateLoader.LoadPkcs12FromFile(infrastructure.DataProtectionCertificatePath, infrastructure.DataProtectionCertificatePassword));
         else if (!string.IsNullOrWhiteSpace(infrastructure.DataProtectionCertificateThumbprint))
-            protection.ProtectKeysWithCertificate(infrastructure.DataProtectionCertificateThumbprint.Replace(" ", ""));
+            protection.ProtectKeysWithCertificate(infrastructure.LoadDataProtectionCertificateFromStore());
         else if (OperatingSystem.IsWindows() && !infrastructure.SessionProvider.Equals("Redis", StringComparison.OrdinalIgnoreCase)) protection.ProtectKeysWithDpapi();
         services.AddSingleton<DriveTicketStore>();
         services.AddOptions<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme).Configure<DriveTicketStore>((options, store) => options.SessionStore = store);
