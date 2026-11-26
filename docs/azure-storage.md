@@ -119,7 +119,7 @@ Blobを使っても設定、ログ、ZIP、従来機能の書き込みキャッ�
 
 App Serviceではワーカーの入れ替えに備え、**Data Protection用の証明書を必須**にしています。省略すると起動に失敗します。HTTPSバインド用証明書が自動的にこの用途へ設定されるわけではありません。
 
-秘密鍵付きのPFXをApp Serviceへ追加し、`WEBSITE_LOAD_CERTIFICATES` と `FILECENTER_DATA_PROTECTION_CERTIFICATE_THUMBPRINT` にその拇印を指定します。Windowsでは `CurrentUser/My` の証明書ストアから利用します。[Microsoftのアプリコード向け証明書手順](https://learn.microsoft.com/en-us/azure/app-service/configure-ssl-certificate-in-code)を参照してください。証明書をアプリへ読み込む方式はApp Serviceプランの対応条件も確認します。
+秘密鍵付きのPFXをApp Serviceへ追加し、`WEBSITE_LOAD_CERTIFICATES` と `FILECENTER_DATA_PROTECTION_CERTIFICATE_THUMBPRINT` にその拇印を指定します。Windows では `CurrentUser/My` の証明書ストアを優先します。設定した拇印に一致し、有効期間内で RSA 秘密鍵を持つ証明書を使います。この用途には自己署名証明書も使えます。[Microsoftのアプリコード向け証明書手順](https://learn.microsoft.com/en-us/azure/app-service/configure-ssl-certificate-in-code)を参照してください。証明書をアプリへ読み込む方式はApp Serviceプランの対応条件も確認します。
 
 代わりに `FILECENTER_DATA_PROTECTION_CERTIFICATE_PATH` と `FILECENTER_DATA_PROTECTION_CERTIFICATE_PASSWORD` でPFXファイルを指定することもできます。ファイル方式と拇印方式は同時に指定できません。秘密鍵は配置用ZIPや `wwwroot` に含めず、実行アカウントに限定した場所で保管します。Data Protectionのキーリング自体はDBへ保存します。
 
