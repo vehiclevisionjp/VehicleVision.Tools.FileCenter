@@ -20,12 +20,15 @@ using VehicleVision.Internal.vFileCenter.Services;
 
 namespace VehicleVision.Internal.vFileCenter.Controllers;
 
-[Authorize, AutoValidateAntiforgeryToken, Route("delete")]
+[Authorize, AutoValidateAntiforgeryToken, Route("urls")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class DeleteController(Server server, DriveDbContext db, DriveGuestLinks guests, DriveSentUrls sentUrls) : Controller
 {
     private string OwnerId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
     private string ClientIp => HttpContext.Connection.RemoteIpAddress?._UnmapIPv4()?.ToString() ?? "";
+
+    [AllowAnonymous, HttpGet("/delete")]
+    public IActionResult PreviousUrl() => RedirectToAction(nameof(Index));
 
     [HttpGet("")]
     public async Task<IActionResult> Index(CancellationToken cancel)
