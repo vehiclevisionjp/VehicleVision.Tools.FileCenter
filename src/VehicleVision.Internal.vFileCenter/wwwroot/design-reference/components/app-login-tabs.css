@@ -1,7 +1,7 @@
 /* vHub PR80 Style211の2〜3等分タブを共通tokensへ接続。app-ui.cssの後に読む。 */
 .vv-login-methods { min-width: 0; }
 .vv-login-tabs { display: flex; margin-block: var(--space-6) 0; border-bottom: 1px solid var(--color-border); }
-.vv-login-tabs > button { flex: 1; min-width: 0; min-height: 44px; margin: 0; padding: var(--space-3) var(--space-2); border: 1px solid var(--color-border); border-bottom: 2px solid transparent; border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: var(--color-bg); color: var(--color-text); font: inherit; overflow-wrap: anywhere; cursor: pointer; }
+.vv-login-tabs > button { flex: 1; min-width: 0; min-height: 44px; margin: 0; padding: var(--space-3) var(--space-2); border: 1px solid var(--color-border); border-bottom: 2px solid transparent; border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: var(--color-bg); color: var(--color-text); font: inherit; font-size: var(--fs-sm); line-height: var(--leading-control); overflow-wrap: anywhere; cursor: pointer; }
 .vv-login-tabs > button[aria-selected="true"] { background: var(--color-surface); border-bottom-color: var(--color-primary-text); font-weight: 700; }
 .vv-login-tabs > button:focus-visible { outline: 2px solid var(--color-primary-text); outline-offset: -4px; }
 [data-vv-login-ready] > [data-vv-login-panel] { padding-block: var(--space-6) 0; }
@@ -9,4 +9,4 @@
 [data-vv-login-ready] > [data-vv-login-panel] > [data-vv-login-heading] { display: none; }
 
 /* 明示markerだけを全幅48pxへ揃え、タブや他の管理buttonを変更しない。 */
-.vv-login-methods [data-vv-login-action] { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; font-size: 13px; }
+.vv-login-methods [data-vv-login-action] { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; font-size: var(--fs-sm); line-height: var(--leading-control); }

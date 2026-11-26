@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const lock = JSON.parse(fs.readFileSync(path.join(root, 'vcommon.lock.json'), 'utf8'));
 if (lock.repository !== 'vehiclevisionjp/VehicleVision.Internal.vCommon' || !/^[0-9a-f]{40}$/.test(lock.commit)) throw Error('Invalid vCommon pin');
+const designToolsCommit = lock.designToolsCommit ?? lock.commit;
+if (!/^[0-9a-f]{40}$/.test(designToolsCommit)) throw Error('Invalid vCommon design tools pin');
 const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const lf = bytes => Buffer.from(bytes.toString('utf8').replaceAll('\r\n', '\n'));
 const safe = (base, relative) => {
@@ -24,7 +26,7 @@ for (const file of authSource.files) {
 }
 const tools = path.join(root, 'external/DesignTools');
 const toolsSource = JSON.parse(fs.readFileSync(path.join(tools, 'SOURCE.json'), 'utf8'));
-if (toolsSource.repository !== lock.repository || toolsSource.commit !== lock.commit) throw Error('Design tool pin differs');
+if (toolsSource.repository !== lock.repository || toolsSource.commit !== designToolsCommit) throw Error('Design tool pin differs');
 for (const file of toolsSource.files) if (hash(lf(fs.readFileSync(safe(tools, file.file)))) !== file.sha256) throw Error(`Shared design tool drift: ${file.file}`);
 const reference = JSON.parse(fs.readFileSync(path.join(tools, 'design/reference.json'), 'utf8'));
 if (reference.repository !== lock.designRepository || reference.commit !== lock.designCommit || reference.framework.version !== lock.uikitVersion) throw Error('DesignReference source pin differs');

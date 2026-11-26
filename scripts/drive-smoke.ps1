@@ -63,6 +63,9 @@ function Zip-Names([byte[]]$Bytes) {
 $admin = New-Client; $reader = New-Client; $guest = New-Client
 try {
     $credentials = Get-Content -LiteralPath (Join-Path $RuntimeRoot 'Local/App_VehicleVision.Internal.FileCenter/Config/Identity/InitialAdministrator.json') -Raw | ConvertFrom-Json
+    $notFound = [Net.WebUtility]::HtmlDecode((Read-Page $guest '/not-registered-for-ui-check' 404))
+    Check ($notFound.Contains('class="vv-state"') -and $notFound.Contains('ページが見つかりません') -and
+        $notFound.Contains('URLを確認するか、vFileCenter のトップから開き直してください。') -and $notFound.Contains('トップに戻る')) 'Unregistered URLs render the common 404 state'
     foreach ($path in @('/', '/u/', '/Explorer')) {
         $request = $guest.GetAsync($BaseUrl + $path + '?resume=transfer').GetAwaiter().GetResult()
         try {

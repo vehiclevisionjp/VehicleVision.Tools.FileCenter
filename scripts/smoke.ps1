@@ -147,6 +147,7 @@ try {
         Assert-True (-not $loginHtml.Contains('ゲスト・PINアクセスを利用する')) 'Login page does not offer a guest shortcut to transfer creation'
         if ($ssoAvailable) {
             Assert-True ($loginHtml.Contains('data-vv-login-selected="sso"')) 'Initial login prefers SSO'
+            Assert-True ($loginHtml.Contains('Google Workspace でログイン')) 'SSO uses the shared action label'
             Assert-True ($loginHtml.Contains('/Saml/Login?returnUrl=')) 'SSO retains its server authentication route and return URL'
         }
         if ($localAvailable) {

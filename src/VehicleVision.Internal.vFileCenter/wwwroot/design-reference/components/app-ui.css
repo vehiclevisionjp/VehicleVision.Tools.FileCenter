@@ -3,7 +3,7 @@
    クラス名は vv- 付き(Bootstrap などと衝突しない)。使い方・見本・チェックリストは、サイトの「Web UI(アプリ・管理画面)」。 */
 
 /* ---------- ボタン ---------- */
-.vv-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-h); padding: 0 var(--space-4); font: inherit; font-family: var(--font-heading); font-size: var(--fs-sm); font-weight: 700; line-height: 1.2; border: 1px solid transparent; border-radius: var(--radius-md); cursor: pointer; text-decoration: none; white-space: nowrap; transition: background-color .15s, border-color .15s, filter .15s; }
+.vv-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-h); padding: 0 var(--space-4); font: inherit; font-family: var(--font-heading); font-size: var(--fs-sm); font-weight: 700; line-height: var(--leading-control); border: 1px solid transparent; border-radius: var(--radius-md); cursor: pointer; text-decoration: none; white-space: nowrap; transition: background-color .15s, border-color .15s, filter .15s; }
 .vv-btn-primary { background: var(--color-primary); color: var(--color-on-fill); border-color: var(--color-primary-edge); }   /* 主要: 1 画面に 1 つが目安 */
 .vv-btn-primary:hover { background: var(--color-primary-hover); }
 .vv-btn-secondary { background: var(--color-surface); color: var(--color-primary-text); border-color: var(--color-primary-text); }   /* 副次 */
@@ -45,7 +45,7 @@
 
 /* ---------- 表 ---------- */
 .vv-table-wrap { overflow-x: auto; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
-.vv-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); color: var(--color-text); }
+.vv-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); line-height: var(--leading-body); color: var(--color-text); }
 .vv-table caption { padding: var(--space-3); text-align: left; font-weight: 700; }
 .vv-table th { padding: var(--space-3); text-align: left; font-family: var(--font-heading); font-weight: 700; }
 .vv-table thead th { white-space: nowrap; background: var(--color-primary); color: var(--color-on-fill); border-bottom: 1px solid var(--color-primary-edge); }   /* 列見出しだけを鉄紺・白文字にする */
@@ -82,7 +82,7 @@
 .vv-shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: calc(100vh - 56px); }
 .vv-sidebar { padding: var(--space-4) var(--space-3); background: var(--color-surface); border-right: 1px solid var(--color-border); }
 .vv-nav { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
-.vv-nav a { display: block; padding: var(--space-2) var(--space-3); font-size: var(--fs-sm); color: var(--color-text); text-decoration: none; border-radius: var(--radius-sm); }
+.vv-nav a { display: block; padding: var(--space-2) var(--space-3); font-size: var(--fs-sm); line-height: var(--leading-body); color: var(--color-text); text-decoration: none; border-radius: var(--radius-sm); }
 .vv-nav a:hover { background: var(--color-bg); }
 .vv-nav a[aria-current="page"] { font-weight: 700; color: var(--color-primary-text); background: var(--color-primary-subtle); box-shadow: inset 4px 0 0 var(--color-primary-text); }
 .vv-main { min-width: 0; padding: var(--space-6); }
