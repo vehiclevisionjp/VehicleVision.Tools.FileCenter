@@ -144,6 +144,24 @@ try {
     [void](Read-Page $reader $siteRoute 404)
     Check $true 'User revocation and group membership removal take effect immediately'
 
+    $everyoneForm = [regex]::Match($sharing.Html, '<form[^>]*aria-describedby="everyone-help"[\s\S]*?</form>').Value
+    $everyoneGroup = [regex]::Match($everyoneForm, 'name="groupId" value="([^"]+)"').Groups[1].Value
+    Check ([bool]$everyoneGroup) 'The sharing page offers everyone without selecting accounts'
+    $sharing = Send-Page $admin "/Explorer/Grant/$siteId" @{groupId=$everyoneGroup;permission='1'} $sharing
+    $readerPage = Read-Page $reader $siteRoute
+    [void](Send-Page $reader "/Explorer/Folder/$siteId" @{name='denied-by-everyone-read'} $readerPage -Status 404)
+    Check ((Read-Page $guest $siteRoute).Contains('name="UserName"')) 'Everyone does not grant anonymous access'
+    $sharing = Send-Page $admin "/Explorer/Grant/$siteId" @{groupId=$everyoneGroup;permission='2'} $sharing.Html
+    $readerPage = Read-Page $reader $siteRoute
+    $folderByEveryone = Send-Page $reader "/Explorer/Folder/$siteId" @{name='everyone-editor-folder'} $readerPage
+    Check ($folderByEveryone.Html.Contains('everyone-editor-folder')) 'Updated everyone permission lets an existing unassigned account edit'
+    $everyoneRow = [regex]::Match([Net.WebUtility]::HtmlDecode($sharing.Html), '<tr><td>全員</td>[\s\S]*?</tr>').Value
+    $everyoneGrant = [regex]::Match($everyoneRow, 'name="grantId" value="([^"]+)"').Groups[1].Value
+    Check ([bool]$everyoneGrant) 'Everyone shares use the normal revocation control'
+    $sharing = Send-Page $admin "/Explorer/Revoke/$siteId" @{grantId=$everyoneGrant} $sharing.Html
+    [void](Read-Page $reader $siteRoute 404)
+    Check $true 'Revoking everyone takes effect immediately'
+
     $sharing = Send-Page $admin "/Explorer/GuestLink/$siteId" @{enable='true';days='1'} $sharing.Html
     $guestRoute = [regex]::Match($sharing.Html, '/Guest/[a-f0-9-]+/[A-Za-z0-9]+').Value
     $guestPage = Read-Page $guest $guestRoute
