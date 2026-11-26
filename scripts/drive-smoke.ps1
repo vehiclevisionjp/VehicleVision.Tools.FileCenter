@@ -89,8 +89,8 @@ try {
     $login = Read-Page $admin '/Account/Login'
     $signed = Send-Page $admin '/Account/Login' @{ UserName = $credentials.UserName; Password = $credentials.Password; ReturnUrl = '/Explorer' } $login
     Check ($signed.Url -eq '/Explorer') 'Local administrator signs in with a server-side session'
-    $home = [Net.WebUtility]::HtmlDecode((Read-Page $admin '/'))
-    Check ($home.Contains('<h1>共有エクスプローラー</h1>') -and $home.Contains('href="/Uploader"')) 'The root opens the explorer and links to the separate send page'
+    $explorerHomeHtml = [Net.WebUtility]::HtmlDecode((Read-Page $admin '/'))
+    Check ($explorerHomeHtml.Contains('<h1>共有エクスプローラー</h1>') -and $explorerHomeHtml.Contains('href="/Uploader"')) 'The root opens the explorer and links to the separate send page'
     $alreadySignedIn = $admin.GetAsync($BaseUrl + '/Account/Login?ReturnUrl=%2Fu%2F%3Fresume%3Dtransfer').GetAwaiter().GetResult()
     try {
         $destination = [Uri]::new([Uri]$BaseUrl, $alreadySignedIn.Headers.Location)
