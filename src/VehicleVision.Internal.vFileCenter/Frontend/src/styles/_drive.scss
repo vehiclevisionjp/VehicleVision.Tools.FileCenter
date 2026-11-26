@@ -5,6 +5,51 @@
   max-width: 1500px;
 }
 
+.app-explorer {
+  .app-nav-links a,
+  .drive-sidebar > a,
+  .uk-breadcrumb > * > * {
+    font-size: var(--fs-sm);
+    line-height: var(--leading-body);
+  }
+
+  :is(.app-main, .uk-modal) {
+    h1 {
+      font-size: var(--fs-xl);
+      line-height: var(--leading-heading);
+    }
+
+    h2 {
+      font-size: var(--fs-lg);
+      line-height: var(--leading-heading);
+    }
+
+    .uk-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-1);
+      min-height: var(--control-h);
+      font-size: var(--fs-sm);
+      line-height: var(--leading-control);
+    }
+
+    .uk-button-small {
+      min-height: 32px;
+      font-size: var(--fs-xs);
+    }
+  }
+
+  .uk-table {
+    font-size: var(--fs-sm);
+    line-height: var(--leading-body);
+
+    th {
+      font-size: inherit;
+    }
+  }
+}
+
 .drive-shell {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
@@ -25,7 +70,6 @@
     padding: 0.85rem 1rem;
     border-radius: 0.6rem;
     color: var(--color-text-muted);
-    font-size: 0.9rem;
     text-decoration: none;
 
     &:hover {
@@ -87,7 +131,6 @@
 
   .uk-button {
     padding-inline: 0.9rem;
-    font-size: 0.8rem;
   }
 
   [data-selection-count] {
@@ -131,12 +174,10 @@
 
   th {
     color: var(--color-text-muted);
-    font-size: 0.8rem;
   }
 
   td {
     vertical-align: middle;
-    font-size: 0.85rem;
   }
 
   tr.is-selected {

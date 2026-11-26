@@ -32,7 +32,7 @@ SPDX-License-Identifier: Apache-2.0
     <script src="~/design-reference/components/app-theme.js" data-key="vv-vfilecenter-theme" asp-append-version="true" defer></script>
     <script src="~/design-reference/components/app-login-tabs.js" asp-append-version="true" defer></script>
 </head>
-<body>
+<body class="@(controller == "Explorer" ? "app-explorer" : null)">
     <a class="skip-link uk-button uk-button-primary" href="#main-content">本文へ移動</a>
     <header class="app-header vv-header vv-app-header">
         <nav class="app-navbar" aria-label="メインナビゲーション">
