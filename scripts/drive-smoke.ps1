@@ -322,7 +322,7 @@ try {
     $trashDay = [DateTime]::ParseExact($trashDate, 'yyyy-MM-dd', $dateCulture)
     $purgeDay = [DateTime]::ParseExact($purgeDate, 'yyyy-MM-dd', $dateCulture)
     Check (($purgeDay - $trashDay).Days -eq 30) 'Displayed auto-deletion date is 30 days after the trash date'
-    $countdown = [regex]::Match($purgePage, 'data-trash-purge-date[^>]*>\s*<time[^>]*>[^<]+</time>\s*<span[^>]*>（あと([0-9]+)日）</span>')
+    $countdown = [regex]::Match([Net.WebUtility]::HtmlDecode($purgePage), 'data-trash-purge-date[^>]*>\s*<time[^>]*>[^<]+</time>\s*<span[^>]*>（あと([0-9]+)日）</span>')
     Check ($countdown.Success -and ([int]$countdown.Groups[1].Value -in @(($purgeDay - $beforeRead).Days, ($purgeDay - $afterRead).Days))) 'Trash list shows the calendar days until the scheduled deletion date in Japan'
     [void](Send-Page $admin $purgeTrashRoute @{ids=$purgeFilesIds[0]} $purgePage -Status 400)
     [void](Send-Page $admin $emptyTrashRoute @{} $purgePage -Status 400)
