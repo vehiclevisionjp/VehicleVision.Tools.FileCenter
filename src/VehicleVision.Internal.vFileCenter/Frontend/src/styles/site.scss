@@ -89,8 +89,21 @@ textarea {
 
 .app-account-toggle {
   display: flex;
+  align-items: center;
   gap: var(--space-1);
+  min-height: var(--control-h);
   max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  .app-icon {
+    flex: none;
+    font-size: var(--fs-md);
+  }
 }
 
 .app-account-name {
@@ -98,6 +111,10 @@ textarea {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.app-account-toggle:hover .app-account-name {
+  text-decoration: underline;
 }
 
 .app-header .app-account-menu {
