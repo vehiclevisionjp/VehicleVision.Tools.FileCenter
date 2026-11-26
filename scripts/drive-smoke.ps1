@@ -71,7 +71,7 @@ try {
                 [Uri]::UnescapeDataString($redirect.Query) -eq ('?ReturnUrl=' + $path + '?resume=transfer')) "Signed-out transfer page $path preserves the return URL"
         } finally { $request.Dispose() }
         $html = [Net.WebUtility]::HtmlDecode((Read-Page $guest ($path + '?resume=transfer')))
-        Check ($html.Contains('id="login-title">vFileCenter にログイン') -and !$html.Contains('vv-header-account')) "Path $path uses the normal, focused vFileCenter sign-in"
+        Check ($html.Contains('id="login-title">ログイン') -and !$html.Contains('vv-header-account')) "Path $path uses the normal, focused vFileCenter sign-in"
         $expectedNext = switch ($path) { '/' { 'ファイルを送る' } '/u/' { 'ファイルを受け取る' } }
         if ($expectedNext) {
             Check ($html.Contains("ログイン後に「$expectedNext」を開きます。")) "Sign-in identifies the transfer page opened from $path"
@@ -278,6 +278,6 @@ try {
     [void](Send-Page $reader $ownerSend @{confirmed='true'} (Read-Page $reader '/Explorer') -Status 404)
 
     $signedOut = Send-Page $reader '/Account/Logout' @{} (Read-Page $reader '/Explorer')
-    Check ($signedOut.Url -eq '/Account/Login' -and ([Net.WebUtility]::HtmlDecode($signedOut.Html)).Contains('id="login-title">vFileCenter にログイン')) 'Logout lands on the normal sign-in page'
+    Check ($signedOut.Url -eq '/Account/Login' -and ([Net.WebUtility]::HtmlDecode($signedOut.Html)).Contains('id="login-title">ログイン')) 'Logout lands on the normal sign-in page'
     Check $true 'Authenticated HTTP workflow checks completed'
 } finally { $admin.Dispose(); $reader.Dispose(); $guest.Dispose() }

@@ -7,6 +7,7 @@ param(
     [string]$PublishPath,
     [switch]$BlobStorage,
     [switch]$ListenOnAllInterfaces,
+    [switch]$DesignReview,
     [string]$SyntheticSiteCidrs = '127.0.0.1/32,::1/128',
     [ValidateSet('', 'both', 'password', 'sso', 'none')][string]$LoginUiMode = ''
 )
@@ -277,6 +278,11 @@ try {
         finally { $closedReceipt.Dispose() }
     }
     & (Join-Path $PSScriptRoot 'drive-smoke.ps1') -BaseUrl $baseUrl -RuntimeRoot $runtimeRoot
+    if ($DesignReview) {
+        $capture = Join-Path $project 'Frontend/capture-design-review.mjs'
+        & node $capture $baseUrl $runtimeRoot (Join-Path $repoRoot 'TestResults/design-review')
+        if ($LASTEXITCODE -ne 0) { throw 'Authenticated design capture failed.' }
+    }
     if ($Serve) {
         @{ BaseUrl = $baseUrl; RuntimeRoot = $runtimeRoot; GuestUrl = $guest.GeneratedUrlUploadDir } | ConvertTo-Json | Set-Content (Join-Path $repoRoot 'TestResults/manual-session.json') -Encoding UTF8
         Write-Output "Demo server ready: $baseUrl (stop by creating TestResults/stop-manual)"

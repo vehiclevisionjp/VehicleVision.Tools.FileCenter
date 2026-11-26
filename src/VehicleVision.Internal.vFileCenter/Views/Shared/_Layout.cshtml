@@ -37,7 +37,17 @@ SPDX-License-Identifier: Apache-2.0
     <header class="app-header vv-header vv-app-header">
         <nav class="app-navbar" aria-label="メインナビゲーション">
             <div class="app-brand-group">
-                <a class="app-brand vv-brand" asp-controller="Explorer" asp-action="Index" aria-label="vFileCenter トップ"><img class="vv-brand-icon" src="~/images/vfilecenter/favicon.svg" width="32" height="32" alt="" asp-append-version="true" /><span><strong>vFileCenter</strong><small>VehicleVision</small></span></a>
+                <a class="app-brand vv-brand" asp-controller="Explorer" asp-action="Index" aria-label="vFileCenter トップ">
+                    <img class="vv-brand-icon" src="~/images/vfilecenter/favicon.svg" width="32" height="32" alt="" asp-append-version="true" />
+                    @if (ViewData["LoginBrand"] is true)
+                    {
+                        <strong>vFileCenter</strong>
+                    }
+                    else
+                    {
+                        <span><strong>vFileCenter</strong><small>VehicleVision</small></span>
+                    }
+                </a>
                 <button class="app-menu-toggle vv-icon-btn" type="button" data-nav-toggle aria-label="メニュー" aria-expanded="false" aria-controls="main-navigation"><span class="material-symbols-rounded app-icon" aria-hidden="true">menu</span></button>
             </div>
             <div class="app-menu" id="main-navigation">

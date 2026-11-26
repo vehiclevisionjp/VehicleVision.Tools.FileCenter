@@ -6,6 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 @{
     Page.Title = "ログイン";
     ViewData["AccessScreen"] = true;
+    ViewData["LoginBrand"] = true;
     bool preferLocal = Model.LocalPasswordAllowed && Context.Request.Method == "POST" && !ViewData.ModelState.IsValid;
     string? afterLogin = Model.ReturnUrl?.Split('?', 2)[0].TrimEnd('/').ToLowerInvariant() switch
     {
@@ -15,7 +16,7 @@ SPDX-License-Identifier: Apache-2.0
     };
 }
 <section class="drive-auth-card uk-card uk-card-default app-card vv-card" aria-labelledby="login-title">
-    <h1 id="login-title">vFileCenter にログイン</h1>
+    <h1 id="login-title">ログイン</h1>
     @if (afterLogin != null)
     {
         <p class="uk-text-meta">ログイン後に「@afterLogin」を開きます。</p>
@@ -27,7 +28,7 @@ SPDX-License-Identifier: Apache-2.0
             <section id="filecenter-login-sso" data-vv-login-panel="sso" data-vv-login-label="SSO">
                 <h2 class="uk-h4" data-vv-login-heading>Google Workspace</h2>
                 <p>組織のGoogle Workspaceアカウントを利用します。</p>
-                <a class="uk-button uk-button-primary" data-vv-login-action asp-controller="Saml" asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl">Google でログイン</a>
+                <a class="uk-button uk-button-primary" data-vv-login-action asp-controller="Saml" asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl">Google Workspace でログイン</a>
             </section>
         }
         @if (Model.LocalPasswordAllowed)
