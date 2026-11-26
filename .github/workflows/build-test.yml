@@ -92,24 +92,6 @@ jobs:
           foreach ($mode in @('both', 'password', 'sso', 'none')) {
             ./scripts/smoke.ps1 -Configuration Release -ManagedHost -PublishPath TestResults/publish -LoginUiMode $mode
           }
-      - name: Capture authenticated UI for the common design review
-        if: matrix.configuration == 'Release' && github.event_name == 'pull_request'
-        shell: pwsh
-        run: |
-          Push-Location src/VehicleVision.Internal.vFileCenter/Frontend
-          try {
-            npx playwright install chromium
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          } finally { Pop-Location }
-          ./scripts/smoke.ps1 -Configuration Release -ManagedHost -PublishPath TestResults/publish -DesignReview
-      - name: Save common design review captures
-        if: matrix.configuration == 'Release' && github.event_name == 'pull_request'
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: vfilecenter-common-ui
-          path: TestResults/design-review
-          if-no-files-found: error
-          retention-days: 7
       - name: Save unit test results
         if: always()
         uses: actions/upload-artifact@v7.0.2
