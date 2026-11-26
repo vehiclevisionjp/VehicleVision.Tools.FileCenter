@@ -3,6 +3,7 @@ Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
 SPDX-License-Identifier: Apache-2.0
 *@
 @using System.Globalization
+@inject TimeProvider Clock
 @model DriveExplorerModel
 @{
     Page.Title = Model.Site.Name;
@@ -10,6 +11,7 @@ SPDX-License-Identifier: Apache-2.0
     bool canManageSite = !Model.Trash && Model.Permission >= DrivePermission.Manage;
     bool canPurge = Model.Trash && Model.Permission >= DrivePermission.Manage;
     DateOnly TrashDate(DateTime utc) => DateOnly.FromDateTime(utc.AddHours(9));
+    var today = TrashDate(Clock.GetUtcNow().UtcDateTime);
 }
 <div class="drive-shell">
     <aside class="drive-sidebar" aria-label="サイトナビゲーション">
@@ -111,7 +113,10 @@ SPDX-License-Identifier: Apache-2.0
                                     @if (dates?.ScheduledPurgeUtc is DateTime scheduledUtc)
                                     {
                                         var date = TrashDate(scheduledUtc);
+                                        var remainingDays = date.DayNumber - today.DayNumber;
+                                        var remaining = remainingDays < 0 ? "削除処理待ち" : $"あと{remainingDays}日";
                                         <time datetime="@date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@date.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture)</time>
+                                        <span class="uk-text-meta">（@remaining）</span>
                                     }
                                     else { <span>@(Model.TrashRetentionDays > 0 ? "未確定" : "対象外")</span> }
                                 </td>
