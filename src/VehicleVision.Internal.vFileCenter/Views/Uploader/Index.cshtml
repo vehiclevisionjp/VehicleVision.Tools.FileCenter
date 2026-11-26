@@ -67,15 +67,12 @@ SPDX-License-Identifier: Apache-2.0
 
             <div class="form-field form-row">
                 <div class="form-label-column">
-                    <label class="uk-form-label">ユーザー認証の有効化:</label>
+                    <span class="uk-form-label">外部への共有</span>
                 </div>
                 <div class="form-field-body">
                     <div class="form-field">
                         <div class="form-control">
-                            <label class="">
-                                <input class="uk-checkbox" type="checkbox" name="auth" value="true" @Model.Auth._BoolToChecked()>
-                                <span class="material-symbols-rounded app-icon" aria-hidden="true">lock</span> ユーザー認証を有効にする (すべてのファイルがアップロード時に XTS-AES256 で強力に暗号化されサーバー上に格納されます。複雑なパスワードが乱数で自動生成されます。パスワードが暗号化の鍵としても使われます。パスワードを知らない限り、サーバー管理者やクラウド事業者であってもファイルの内容を解読することはできません)<br>※ ユーザー認証を無効にしている場合は、URL を知っている人は誰でもファイルにアクセスできます。
-                            </label>
+                            <p>受け取り相手には、招待コード入りの URL または URL と招待コードを別々に共有できます。</p>
                         </div>
                     </div>
                 </div>
@@ -188,18 +185,6 @@ SPDX-License-Identifier: Apache-2.0
             </div>
 
 
-            <div class="uk-margin-medium" aria-hidden="true"></div>
-            <hr>
-
-            <div class="form-field">
-                <label class="uk-form-label">コンピュータ技術者向け情報:</label>
-            </div>
-
-            <p>UNIX の curl コマンドを以下のように用いると、1 つまたは複数のファイルをコマンドラインからアップロードし、結果の JSON を受け取ることができ便利です。</p>
-            <button class="uk-button uk-button-default uk-text-bold" type="button" data-copy-target="textbody"><span class="material-symbols-rounded app-icon" aria-hidden="true">content_copy</span>&nbsp;以下のコマンドラインをクリップボードにコピーする</button>
-            <div class="form-control">
-                <textarea class="uk-textarea copy-text" id="textbody" readonly aria-label="共有用の本文またはコマンド">@ViewBag.curl</textarea>
-            </div>
         </div>
     </div>
 </form>

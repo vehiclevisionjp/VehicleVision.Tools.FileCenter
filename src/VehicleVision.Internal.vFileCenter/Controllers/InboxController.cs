@@ -4,6 +4,7 @@
 
 using System.Security.Claims;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using VehicleVision.Internal.vFileCenter.Data;
 using VehicleVision.Internal.vFileCenter.Services;
@@ -44,8 +45,13 @@ public class InboxController : Controller
     }
 
     [HttpGet]
-    public IActionResult UploadForm(PageContext page, string inboxid, string inboxpass)
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> UploadForm(string inboxid, string inboxpass, CancellationToken cancel)
     {
+        Response.Headers["Referrer-Policy"] = "no-referrer";
+        if (!Server.MatchesInboxInvitation(await server.ReadActiveShareAsync(inboxid, cancel), inboxpass))
+            return NotFound();
+
         string baseUrl = Request.GetUrl()._ParseUrl()._CombineUrl("/").ToString();
 
         string curlCmdLine =
@@ -59,6 +65,28 @@ public class InboxController : Controller
         return View(cookie);
     }
 
+    [HttpGet, HttpPost, AutoValidateAntiforgeryToken]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Invitation(string inboxid, [FromForm] string? code, CancellationToken cancel)
+    {
+        Response.Headers["Referrer-Policy"] = "no-referrer";
+        if (HttpMethods.IsPost(Request.Method))
+        {
+            code = code?.Trim();
+            if (Server.MatchesInboxInvitation(await server.ReadActiveShareAsync(inboxid, cancel), code))
+            {
+                string path = FileCenterConsts.FileBrowserUploadInboxHttpDir + "/" + inboxid + "/" + Uri.EscapeDataString(code!) + "/";
+                return LocalRedirect(Request.PathBase.Add(new PathString(path)).Value!);
+            }
+
+            ModelState.AddModelError(string.Empty, "受付リンクまたは招待コードが無効です。");
+        }
+        ViewData["InvitationTitle"] = "ファイルのアップロード";
+        ViewData["InvitationAction"] = Request.PathBase.Add(Request.Path).Value;
+        return View("~/Views/Shared/TransferInvitation.cshtml");
+    }
+
+    [Authorize, HttpGet]
     public IActionResult Index(PageContext page)
     {
         // PIN コードチェック
@@ -74,17 +102,11 @@ public class InboxController : Controller
 
         if (cookie == null) cookie = new UploadFormCookies();
 
-        string baseUrl = Request.GetUrl()._ParseUrl()._CombineUrl("/").ToString();
-
-        string curlCmdLine =
-            $"$ curl {baseUrl}Uploader/Upload -k -f -F \"pin={currentPin}\" -F \"json=true\" -F \"getfile=false\" -F \"getdir=false\" -F \"days=0\" -F \"auth=false\" -F \"log=true\" -F \"once=false\" -F \"urlhint=testfile\" -F \"zip=false\" -F \"file=@送信ファイル１\" -F \"file=@送信ファイル２\"";
-
-        ViewBag.curl = curlCmdLine;
-
         return View(cookie);
     }
 
-    public IActionResult PIN(PageContext page, string? pin)
+    [Authorize, HttpPost, ValidateAntiForgeryToken]
+    public IActionResult PIN(PageContext page, [FromForm] string? pin)
     {
         pin = pin._NonNullTrim();
         // 入力された PIN コードのチェック
@@ -107,7 +129,8 @@ public class InboxController : Controller
         return View();
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
+    [Authorize, HttpPost, ValidateAntiForgeryToken]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> CreateAsync(UploadFormRequest form, CancellationToken cancel)
     {
         using UploadFileList fl = new UploadFileList();
@@ -115,7 +138,7 @@ public class InboxController : Controller
         UploadOption opt = new UploadOption
         {
             IsInboxCreateMode = true,
-            Auth = form.Auth,
+            Auth = true,
             Days = form.Days,
             Destination = "",
             LogAccess = form.Log,
@@ -133,7 +156,6 @@ public class InboxController : Controller
 
         UploadFormCookies cookie = new UploadFormCookies
         {
-            Auth = form.Auth,
             Log = form.Log,
             //Once = form.Once,
             //Days = form.Days,
@@ -259,6 +281,10 @@ public class InboxController : Controller
             }
 
             return View("Result", result);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return NotFound();
         }
         catch (Exception ex)
         {
