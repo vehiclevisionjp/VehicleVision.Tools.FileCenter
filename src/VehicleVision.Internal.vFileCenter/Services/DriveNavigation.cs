@@ -17,6 +17,7 @@ internal static class DriveNavigation
         "/Administration", "/Administration/Index", "/Administration/Groups", "/Administration/Security",
         "/AppSettings", "/AppSettings/Index", "/AccountImport", "/AccountImport/Index",
         "/Account/Authenticator", "/Account/Password", "/Passkey", "/Passkey/Index",
+        "/u", "/Inbox", "/Inbox/Index", "/Uploader", "/Uploader/Index",
     };
 
     public static bool IsBrowserGet(HttpRequest request) =>
@@ -27,6 +28,7 @@ internal static class DriveNavigation
     public static bool IsPage(string? path)
     {
         if (string.IsNullOrEmpty(path)) return false;
+        if (path == "/") return true;
         if (path.EndsWith('/')) path = path[..^1];
         if (Pages.Contains(path)) return true;
         int finalSlash = path.LastIndexOf('/');

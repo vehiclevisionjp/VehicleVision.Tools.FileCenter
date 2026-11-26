@@ -8,6 +8,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Logging;
 using VehicleVision.Internal.vFileCenter.Models;
 using VehicleVision.Internal.vFileCenter.Context;
@@ -34,6 +35,7 @@ public class UploaderController : Controller
         this.server = server;
     }
 
+    [Authorize, HttpGet]
     public IActionResult Index(PageContext page)
     {
         // PIN コードチェック
@@ -49,17 +51,11 @@ public class UploaderController : Controller
 
         if (cookie == null) cookie = new UploadFormCookies();
 
-        string baseUrl = Request.GetUrl()._ParseUrl()._CombineUrl("/").ToString();
-
-        string curlCmdLine =
-            $"$ curl {baseUrl}Uploader/Upload -k -f -F \"pin={currentPin}\" -F \"json=true\" -F \"getfile=false\" -F \"getdir=false\" -F \"days=0\" -F \"auth=false\" -F \"log=true\" -F \"once=false\" -F \"urlhint=testfile\" -F \"zip=false\" -F \"file=@送信ファイル１\" -F \"file=@送信ファイル２\"";
-
-        ViewBag.curl = curlCmdLine;
-
         return View(cookie);
     }
 
-    public IActionResult PIN(PageContext page, string? pin)
+    [Authorize, HttpPost, ValidateAntiForgeryToken]
+    public IActionResult PIN(PageContext page, [FromForm] string? pin)
     {
         pin = pin._NonNullTrim();
         // 入力された PIN コードのチェック
@@ -85,7 +81,8 @@ public class UploaderController : Controller
     [RequestSizeLimit(FileCenterConsts.UploadSizeHardLimit)]
     [RequestFormLimits(MultipartBodyLengthLimit = FileCenterConsts.UploadSizeHardLimit)]
     [DisableRequestSizeLimit]
-    [HttpPost]
+    [Authorize, HttpPost, ValidateAntiForgeryToken]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> UploadAsync(UploadFormRequest form,
         List<IFormFile> file,
         List<IFormFile> file_1,
@@ -120,7 +117,7 @@ public class UploaderController : Controller
 
         UploadOption opt = new UploadOption
         {
-            Auth = form.Auth,
+            Auth = true,
             Days = form.Days,
             Destination = form.Recipient,
             LogAccess = form.Log,
@@ -137,7 +134,6 @@ public class UploaderController : Controller
 
         UploadFormCookies cookie = new UploadFormCookies
         {
-            Auth = form.Auth,
             Log = form.Log,
             //Once = form.Once,
             //Days = form.Days,

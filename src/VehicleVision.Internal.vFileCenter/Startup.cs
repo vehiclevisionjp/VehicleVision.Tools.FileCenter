@@ -163,6 +163,11 @@ public class Startup
                 defaults: new { controller = "Inbox", action = "Create" });
 
             endpoints.MapControllerRoute(
+                name: "upload_invite",
+                pattern: FileCenterConsts.FileBrowserUploadInboxHttpDir + "/{inboxid}/",
+                defaults: new { controller = "Inbox", action = "Invitation" });
+
+            endpoints.MapControllerRoute(
                 name: "upload_inbox",
                 pattern: FileCenterConsts.FileBrowserUploadInboxHttpDir + "/{inboxid}/{inboxpass}/",
                 defaults: new { controller = "Inbox", action = "UploadForm" });

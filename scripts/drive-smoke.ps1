@@ -63,6 +63,16 @@ function Zip-Names([byte[]]$Bytes) {
 $admin = New-Client; $reader = New-Client; $guest = New-Client
 try {
     $credentials = Get-Content -LiteralPath (Join-Path $RuntimeRoot 'Local/App_VehicleVision.Internal.FileCenter/Config/Identity/InitialAdministrator.json') -Raw | ConvertFrom-Json
+    foreach ($path in @('/', '/u/')) {
+        $request = $guest.GetAsync($BaseUrl + $path + '?resume=transfer').GetAwaiter().GetResult()
+        try {
+            $redirect = [Uri]::new([Uri]$BaseUrl, $request.Headers.Location)
+            Check ([int]$request.StatusCode -eq 302 -and $redirect.AbsolutePath -eq '/Account/Login' -and
+                [Uri]::UnescapeDataString($redirect.Query) -eq ('?ReturnUrl=' + $path + '?resume=transfer')) "Signed-out transfer page $path preserves the return URL"
+        } finally { $request.Dispose() }
+    }
+    [void](Send-Page $guest '/u/Create' @{} '' -Status 401 -WithoutToken)
+    [void](Send-Page $guest '/Uploader/Upload' @{} '' -Status 401 -WithoutToken)
     $login = Read-Page $admin '/Account/Login'
     $signed = Send-Page $admin '/Account/Login' @{ UserName = $credentials.UserName; Password = $credentials.Password; ReturnUrl = '/Explorer' } $login
     Check ($signed.Url -eq '/Explorer') 'Local administrator signs in with a server-side session'
@@ -159,6 +169,15 @@ try {
     $json = [regex]::Match($legacyCreated.Html, '<code class="language-json">([\s\S]*?)</code>').Groups[1].Value
     $legacyResult = [Net.WebUtility]::HtmlDecode($json) | ConvertFrom-Json
     $legacyRoute = ([Uri]$legacyResult.GeneratedUrlUploadDir).AbsolutePath
+    $legacyInvite = ([Uri]$legacyResult.GeneratedUrlUploadInvite).AbsolutePath
+    $legacyCodeForm = Read-Page $guest $legacyInvite
+    Check ($legacyCodeForm.Contains('id="invitation-code"') -and !$legacyCodeForm.Contains('data-upload-input')) 'Receive invitation without a code prompts the guest'
+    $wrongInvitation = Send-Page $guest $legacyInvite @{code='wrong-invite'} $legacyCodeForm
+    Check (!$wrongInvitation.Html.Contains('data-upload-input')) 'Incorrect receive invitation does not unlock uploads'
+    [void](Read-Page $guest ($legacyInvite + 'wrong-invite/') 404)
+    [void](Send-Page $guest ($legacyInvite + 'wrong-invite/') @{} '' @(@{Field='file';Name='blocked.txt';Text='blocked'}) -Status 404 -WithoutToken)
+    $authorizedInvitation = Send-Page $guest $legacyInvite @{code=$legacyResult.GeneratedInboxUploadPassword} $legacyCodeForm
+    Check ($authorizedInvitation.Url -eq $legacyRoute -and $authorizedInvitation.Html.Contains('data-upload-input')) 'Correct separately entered receive invitation opens the guest upload form'
     $legacyUploadForm = Read-Page $guest $legacyRoute
     [void](Send-Page $guest $legacyRoute @{dirname_1='blocked'} $legacyUploadForm @(@{Field='file_1';Name='legacy.txt';Text='blocked'}) -Status 400)
     [void](Send-Page $guest $legacyRoute @{json='true';getdir='false';getfile='false'} $legacyUploadForm @(@{Field='file_1';Name='legacy.txt';Text='Legacy guest contribution'}))
@@ -174,13 +193,13 @@ try {
     }
     $settingsFields.PIN = [Guid]::NewGuid().ToString('N')
     [void](Send-Page $admin '/AppSettings' $settingsFields $settingsHtml)
-    $pinForm = Read-Page $guest '/'
+    $pinForm = Read-Page $admin '/'
     Check ($pinForm.Contains('id="PIN"')) 'The original simple PIN gate remains active'
-    $wrongPin = Send-Page $guest '/Uploader/PIN' @{pin='wrong-pin'} $pinForm
+    $wrongPin = Send-Page $admin '/Uploader/PIN' @{pin='wrong-pin'} $pinForm
     Check (-not $wrongPin.Html.Contains('data-upload-input')) 'An incorrect PIN cannot open the uploader'
-    $rightPin = Send-Page $guest '/Uploader/PIN' @{pin=$settingsFields.PIN} $pinForm
-    Check ($rightPin.Html.Contains('data-upload-input') -and ((Read-Page $guest '/u/') -match 'action="/u/create/?"')) 'A correct PIN opens the uploader and guest-area creation'
-    Check ((Read-Page $guest '/Explorer').Contains('name="UserName"')) 'PIN access does not sign into the shared explorer'
+    $rightPin = Send-Page $admin '/Uploader/PIN' @{pin=$settingsFields.PIN} $pinForm
+    Check ($rightPin.Html.Contains('data-upload-input') -and ((Read-Page $admin '/u/') -match 'action="/u/create/?"')) 'A signed-in user with the correct PIN opens both transfer forms'
+    Check ((Read-Page $guest '/Explorer').Contains('name="UserName"')) 'Invitation access does not sign into the shared explorer'
     $settingsFields.PIN = ''
     [void](Send-Page $admin '/AppSettings' $settingsFields (Read-Page $admin '/AppSettings'))
 

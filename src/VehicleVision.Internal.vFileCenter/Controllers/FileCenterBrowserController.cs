@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.AspNetCore.Http;
@@ -38,7 +39,7 @@ namespace VehicleVision.Internal.vFileCenter.Controllers;
 [Route(FileCenterConsts.FileBrowserDownloadHttpDir + "/{*path}")]
 public class FileCenterBrowserController : Controller
 {
-    public async Task<IActionResult> Index([FromServices] Server server)
+    public async Task<IActionResult> Index([FromServices] Server server, [FromServices] IDataProtectionProvider protection)
     {
         string fullpath = Request._GetRequestPathAndQueryString();
 
@@ -48,6 +49,11 @@ public class FileCenterBrowserController : Controller
         }
         else
         {
+            string? id = path.Split('/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+            if (!Request.Headers.ContainsKey("Authorization") && id is { Length: > 0 } &&
+                DownloadInvitationController.ReadCredential(Request, protection, id) is string credential)
+                Request.Headers.Authorization = "Basic " + credential;
+
             HttpResult result = await server.ProcessFileBrowserRequestAsync(
                 HttpContext.Connection.RemoteIpAddress._UnmapIPv4()!,
                 HttpContext.Connection.RemotePort,
