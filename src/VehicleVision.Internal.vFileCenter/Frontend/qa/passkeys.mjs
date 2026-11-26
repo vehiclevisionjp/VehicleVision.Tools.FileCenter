@@ -218,7 +218,7 @@ try {
   });
   assert.equal(apiRequest.status(), 401);
 
-  const passwordDestination = '/Explorer?resume=password%20login';
+  const passwordDestination = '/?resume=password%20login';
   await context.addCookies([
     { name: 'VehicleVision.FileCenter', value: 'expired-ticket', url: origin },
   ]);

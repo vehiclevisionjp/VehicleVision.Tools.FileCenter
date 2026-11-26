@@ -178,7 +178,7 @@ try {
     $loginToken = [Net.WebUtility]::HtmlDecode([regex]::Match($loginPage, 'name="__RequestVerificationToken"[^>]*value="([^"]+)"').Groups[1].Value)
     $credentials = Get-Content -Raw (Join-Path $configRoot 'Identity/InitialAdministrator.json') | ConvertFrom-Json
     [void](Post-Form ($baseUrl + '/Account/Login') @{ UserName = $credentials.UserName; Password = $credentials.Password; ReturnUrl = '/'; __RequestVerificationToken = $loginToken })
-    $uploadHtml = Get-Html '/'
+    $uploadHtml = Get-Html '/Uploader'
     Assert-True ($uploadHtml.Contains('data-upload-input') -and $uploadHtml.Contains('data-upload-row hidden="hidden"')) 'Razor upload rows and hidden state rendered after login'
     Assert-True ($uploadHtml -notmatch 'name="(urlhint|zip|veryshort|log)"' -and $uploadHtml.Contains('data-submit-progress=')) 'Send form hides retired controls and prepares visible submission progress'
     $uploadToken = [Net.WebUtility]::HtmlDecode([regex]::Match($uploadHtml, 'name="__RequestVerificationToken"[^>]*value="([^"]+)"').Groups[1].Value)

@@ -10,7 +10,7 @@ namespace VehicleVision.Internal.vFileCenter.Services;
 
 internal static class DriveNavigation
 {
-    private const string DefaultPage = "/Explorer";
+    private const string DefaultPage = "/";
     private static readonly HashSet<string> Pages = new(StringComparer.OrdinalIgnoreCase)
     {
         "/Explorer", "/Explorer/Index", "/Explorer/Site", "/Explorer/Sharing",

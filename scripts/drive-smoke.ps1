@@ -66,7 +66,7 @@ try {
     $notFound = [Net.WebUtility]::HtmlDecode((Read-Page $guest '/not-registered-for-ui-check' 404))
     Check ($notFound.Contains('class="vv-state"') -and $notFound.Contains('ページが見つかりません') -and
         $notFound.Contains('URLを確認するか、vFileCenter のトップから開き直してください。') -and $notFound.Contains('トップに戻る')) 'Unregistered URLs render the common 404 state'
-    foreach ($path in @('/', '/u/', '/Explorer')) {
+    foreach ($path in @('/', '/u/', '/Explorer', '/Uploader')) {
         $request = $guest.GetAsync($BaseUrl + $path + '?resume=transfer').GetAwaiter().GetResult()
         try {
             $redirect = [Uri]::new([Uri]$BaseUrl, $request.Headers.Location)
@@ -75,7 +75,11 @@ try {
         } finally { $request.Dispose() }
         $html = [Net.WebUtility]::HtmlDecode((Read-Page $guest ($path + '?resume=transfer')))
         Check ($html.Contains('id="login-title">ログイン') -and !$html.Contains('vv-header-account')) "Path $path uses the normal, focused vFileCenter sign-in"
-        $expectedNext = switch ($path) { '/' { 'ファイルを送る' } '/u/' { 'ファイルを受け取る' } }
+        $expectedNext = switch ($path) {
+            { $_ -in '/', '/Explorer' } { '共有エクスプローラー' }
+            '/Uploader' { 'ファイルを送る' }
+            '/u/' { 'ファイルを受け取る' }
+        }
         if ($expectedNext) {
             Check ($html.Contains("ログイン後に「$expectedNext」を開きます。")) "Sign-in identifies the transfer page opened from $path"
         }
@@ -85,6 +89,8 @@ try {
     $login = Read-Page $admin '/Account/Login'
     $signed = Send-Page $admin '/Account/Login' @{ UserName = $credentials.UserName; Password = $credentials.Password; ReturnUrl = '/Explorer' } $login
     Check ($signed.Url -eq '/Explorer') 'Local administrator signs in with a server-side session'
+    $explorerHomeHtml = [Net.WebUtility]::HtmlDecode((Read-Page $admin '/'))
+    Check ($explorerHomeHtml.Contains('<h1>共有エクスプローラー</h1>') -and $explorerHomeHtml.Contains('href="/Uploader"')) 'The root opens the explorer and links to the separate send page'
     $alreadySignedIn = $admin.GetAsync($BaseUrl + '/Account/Login?ReturnUrl=%2Fu%2F%3Fresume%3Dtransfer').GetAwaiter().GetResult()
     try {
         $destination = [Uri]::new([Uri]$BaseUrl, $alreadySignedIn.Headers.Location)
@@ -243,12 +249,12 @@ try {
     }
     $settingsFields.PIN = [Guid]::NewGuid().ToString('N')
     [void](Send-Page $admin '/AppSettings' $settingsFields $settingsHtml)
-    $pinForm = Read-Page $admin '/'
+    $pinForm = Read-Page $admin '/Uploader'
     Check ($pinForm.Contains('id="PIN"')) 'The original simple PIN gate remains active'
     $wrongPin = Send-Page $admin '/Uploader/PIN' @{pin='wrong-pin'} $pinForm
     Check (-not $wrongPin.Html.Contains('data-upload-input')) 'An incorrect PIN cannot open the uploader'
     $rightPin = Send-Page $admin '/Uploader/PIN' @{pin=$settingsFields.PIN} $pinForm
-    Check ($rightPin.Html.Contains('data-upload-input') -and ((Read-Page $admin '/u/') -match 'action="/u/create/?"')) 'A signed-in user with the correct PIN opens both transfer forms'
+    Check ($rightPin.Url -eq '/Uploader' -and $rightPin.Html.Contains('data-upload-input') -and ((Read-Page $admin '/u/') -match 'action="/u/create/?"')) 'A signed-in user with the correct PIN returns to the send form and can open the receive form'
     Check ((Read-Page $guest '/Explorer').Contains('name="UserName"')) 'Invitation access does not sign into the shared explorer'
     $settingsFields.PIN = ''
     [void](Send-Page $admin '/AppSettings' $settingsFields (Read-Page $admin '/AppSettings'))
@@ -268,7 +274,7 @@ try {
     $legacyDownloadPath = ([Uri]$legacyResult.GeneratedUrlDir).AbsolutePath
     [void](Read-Page $guest $legacyDownloadPath)
     $closed = Send-Page $admin $deleteLegacy @{confirmed='true'} $confirmation
-    Check ($closed.Url -eq '/Explorer' -and !$closed.Html.Contains("/Explorer/Site/$legacySiteId")) 'Confirmed deletion returns to the site list and removes the site'
+    Check ($closed.Url -eq '/' -and !$closed.Html.Contains("/Explorer/Site/$legacySiteId")) 'Confirmed deletion returns to the site list and removes the site'
     [void](Read-Page $reader "/Explorer/Site/$legacySiteId" 404)
     [void](Read-Page $guest $legacyInvite 404)
     [void](Read-Page $guest $legacyRoute 404)

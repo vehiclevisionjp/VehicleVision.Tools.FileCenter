@@ -71,8 +71,7 @@ public class UploaderController : Controller
 
         this._EasySaveCookie("pin", pin);
 
-        // トップページに移動
-        return Redirect("/");
+        return RedirectToAction(nameof(Index));
     }
 
     public IActionResult Privacy()

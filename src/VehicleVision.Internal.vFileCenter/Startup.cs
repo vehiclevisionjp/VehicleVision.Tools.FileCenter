@@ -174,7 +174,7 @@ public class Startup
 
             endpoints.MapControllerRoute(
                 name: "default",
-                pattern: "{controller=Uploader}/{action=Index}/{id?}");
+                pattern: "{controller=Explorer}/{action=Index}/{id?}");
         });
 
         // クリーンアップ動作を定義
