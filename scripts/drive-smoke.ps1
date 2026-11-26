@@ -156,11 +156,15 @@ try {
     [void](Send-Page $admin "/Explorer/Settings/$siteId" @{name='プロジェクト共有';allowFolderCreation='true'} $sharing.Html)
 
     # A signed-in legacy inbox is also visible to the owner's co-managers.
+    $siteLinkPattern = '/Explorer/Site/([a-f0-9-]+)'
+    $existingSiteIds = @([regex]::Matches((Read-Page $admin '/Explorer'), $siteLinkPattern) | ForEach-Object { $_.Groups[1].Value })
     $legacyForm = Read-Page $admin '/u/'
     $legacyCreated = Send-Page $admin '/u/Create' @{auth='false';days='1';log='true';inboxForcePrefixYymmdd='true'} $legacyForm
     $sites = Read-Page $admin '/Explorer'
     Check ([Net.WebUtility]::HtmlDecode($sites).Contains('ゲスト領域 ')) 'Authenticated legacy guest areas are listed for shared management'
-    $legacySiteId = @([regex]::Matches($sites, '/Explorer/Site/([a-f0-9-]+)') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -ne $siteId })[0]
+    $newSiteIds = @([regex]::Matches($sites, $siteLinkPattern) | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -notin $existingSiteIds } | Select-Object -Unique)
+    Check ($newSiteIds.Count -eq 1) 'Inbox creation adds exactly one site for its owner'
+    $legacySiteId = $newSiteIds[0]
     $legacySharing = Read-Page $admin "/Explorer/Sharing/$legacySiteId"
     [void](Send-Page $admin '/Administration/Member' @{groupId=$groupId;userId=$userId;remove='false'} (Read-Page $admin '/Administration/Groups'))
     $legacySharing = Send-Page $admin "/Explorer/Grant/$legacySiteId" @{groupId=$groupId;permission='3'} $legacySharing
