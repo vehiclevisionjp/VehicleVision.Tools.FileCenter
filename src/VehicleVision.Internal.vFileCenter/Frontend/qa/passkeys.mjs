@@ -144,6 +144,7 @@ try {
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({
       path: path.join(output, `login-sso-${theme}.png`),
+      animations: 'disabled',
     });
     for (const width of [1440, 320]) {
       await page.setViewportSize({ width, height: 1100 });

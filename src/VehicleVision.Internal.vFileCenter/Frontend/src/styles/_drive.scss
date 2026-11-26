@@ -272,6 +272,11 @@ body:has(.app-login-card) .app-header {
   .app-navbar > .app-theme-controls {
     margin-inline-start: auto;
   }
+
+  .app-theme-controls button {
+    border-radius: 0;
+    transition: none;
+  }
 }
 
 .app-main:has(.app-login-card) {
