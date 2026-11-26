@@ -39,14 +39,7 @@ SPDX-License-Identifier: Apache-2.0
             <div class="app-brand-group">
                 <a class="app-brand vv-brand" asp-controller="Explorer" asp-action="Index" aria-label="vFileCenter トップ">
                     <img class="vv-brand-icon" src="~/images/vfilecenter/favicon.svg" width="32" height="32" alt="" asp-append-version="true" />
-                    @if (ViewData["LoginBrand"] is true)
-                    {
-                        <strong>vFileCenter</strong>
-                    }
-                    else
-                    {
-                        <span><strong>vFileCenter</strong><small>VehicleVision</small></span>
-                    }
+                    <span>vFileCenter</span>
                 </a>
                 <button class="app-menu-toggle vv-icon-btn" type="button" data-nav-toggle aria-label="メニュー" aria-expanded="false" aria-controls="main-navigation"><span class="material-symbols-rounded app-icon" aria-hidden="true">menu</span></button>
             </div>
@@ -60,12 +53,6 @@ SPDX-License-Identifier: Apache-2.0
                     <a asp-controller="Delete" asp-action="Index" aria-current="@(controller == "Delete" ? "page" : null)">URL 管理</a>
                 </div>
                 }
-                <div class="app-header-tools vv-header-tools">
-                <div class="app-theme-controls vv-segmented uk-button-group" role="group" aria-label="表示テーマ">
-                    <button class="uk-button uk-button-default uk-button-small" type="button" data-theme-set="light" aria-pressed="true">ライト</button>
-                    <button class="uk-button uk-button-default uk-button-small" type="button" data-theme-set="dark" aria-pressed="false">ダーク</button>
-                    <button class="uk-button uk-button-default uk-button-small" type="button" data-theme-set="auto" aria-pressed="false">システム</button>
-                </div>
                 @if (!accessScreen)
                 {
                 <div class="app-nav-links vv-header-account">
@@ -82,7 +69,11 @@ SPDX-License-Identifier: Apache-2.0
                     else { <a asp-controller="Account" asp-action="Login">ログイン</a> }
                 </div>
                 }
-                </div>
+            </div>
+            <div class="app-theme-controls vv-segmented" role="group" aria-label="表示テーマ">
+                <button type="button" data-theme-set="light" aria-pressed="true">ライト</button>
+                <button type="button" data-theme-set="dark" aria-pressed="false">ダーク</button>
+                <button type="button" data-theme-set="auto" aria-pressed="false">システム</button>
             </div>
         </nav>
     </header>

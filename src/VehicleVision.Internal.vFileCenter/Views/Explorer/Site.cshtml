@@ -13,7 +13,16 @@ SPDX-License-Identifier: Apache-2.0
         <p class="uk-text-meta">@Model.Permission.Label()<br />@(Model.Site.AllowFolderCreation ? "フォルダ作成可" : "フォルダ作成不可")</p>
     </aside>
     <section class="drive-content" data-drive-explorer>
-        <div class="drive-heading vv-page-head"><h1>@(Model.Trash ? "ゴミ箱" : Model.Site.Name)</h1><a class="uk-button uk-button-default" asp-action="Index">サイト一覧</a></div>
+        <div class="drive-heading vv-page-head">
+            <h1>@(Model.Trash ? "ゴミ箱" : Model.Site.Name)</h1>
+            <div class="vv-page-actions drive-heading-actions">
+                <a class="uk-button uk-button-default" asp-action="Index">サイト一覧</a>
+                @if (canEdit && !Model.Trash)
+                {
+                    <button class="vv-btn vv-btn-primary" type="button" data-uk-toggle="target: #drive-upload"><span class="material-symbols-rounded app-icon" aria-hidden="true">upload</span>アップロード</button>
+                }
+            </div>
+        </div>
         <partial name="_DriveNotice" />
         @if (Model.Site.ProtectedLegacyGuestResult != null) { <div class="uk-alert uk-alert-primary">このサイトには従来のゲスト領域が紐付いています。</div> }
         @if (Model.LegacyResult != null) {
@@ -23,7 +32,6 @@ SPDX-License-Identifier: Apache-2.0
             <nav aria-label="フォルダの階層"><ul class="uk-breadcrumb">@foreach (var crumb in Model.Breadcrumbs) { <li><a asp-action="Site" asp-route-id="@Model.Site.Id" asp-route-folderId="@crumb.Id">@crumb.Name</a></li> }</ul></nav>
             <div class="drive-toolbar vv-toolbar" role="toolbar" aria-label="ファイル操作">
                 @if (canEdit) {
-                    <button class="uk-button uk-button-primary" type="button" data-uk-toggle="target: #drive-upload"><span class="material-symbols-rounded app-icon" aria-hidden="true">upload</span> アップロード</button>
                     @if (Model.Site.AllowFolderCreation) { <button class="uk-button uk-button-default" type="button" data-uk-toggle="target: #drive-folder"><span class="material-symbols-rounded app-icon" aria-hidden="true">add</span> 新規フォルダ</button> }
                 }
                 <button class="uk-button uk-button-default" type="submit" form="drive-actions" data-selection-min="1"><span class="material-symbols-rounded app-icon" aria-hidden="true">download</span> ダウンロード</button>
