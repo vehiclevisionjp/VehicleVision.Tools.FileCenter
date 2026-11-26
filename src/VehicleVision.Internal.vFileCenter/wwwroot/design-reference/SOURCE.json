@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "repository": "vehiclevisionjp/VehicleVision.DesignReference",
-  "commit": "c5b20c35f205ad0f2ce16f39e1514c9295e181d1",
+  "commit": "942a73001bee2be3d3e3122967e098113e7252d2",
   "designReferenceVersion": "2.6",
   "framework": {
     "name": "uikit",
-    "version": "3.25.29"
+    "version": "3.25.31"
   },
   "theme": "explicit",
   "fontDelivery": "bundled",
@@ -45,7 +45,7 @@
     {
       "source": "components/app-layout.css",
       "destination": "components/app-layout.css",
-      "sha256": "52a085c08d7164ae78ce79afb77b7d38d38dd47884ba9e03d297632dacb366e5"
+      "sha256": "3ce0e57a5a08ad91c7d54f47f9709c5c484b05c83bfa4fc30db725979cc749e3"
     },
     {
       "source": "components/app-theme-init.js",
@@ -61,6 +61,16 @@
       "source": "components/app-login-tabs.js",
       "destination": "components/app-login-tabs.js",
       "sha256": "4ea38df34656f5ba0e780945e96e3893a262b025955648b1f4d2c95412675d8a"
+    },
+    {
+      "source": "components/app-period-picker.css",
+      "destination": "components/app-period-picker.css",
+      "sha256": "c71905923e9bcc32f2189a7bbab29dc96ecab8f9756a94d7936378c766854fe8"
+    },
+    {
+      "source": "components/app-period-picker.js",
+      "destination": "components/app-period-picker.js",
+      "sha256": "01f4249e5f58f71c50f026d4b5883f602f03005c2676c727eba19a132614fcb4"
     }
   ],
   "generated": [
@@ -114,7 +124,7 @@
     },
     {
       "path": "fonts/app/SOURCE.json",
-      "sha256": "a07d68dfb67d6ab770de3a99ab445d09a9e104bb6fc11fe130ebb9c574a6b7a9"
+      "sha256": "65a75e06ce2e5499160f6cc4d26778a9ec71c804111cc6e40d1721d7f6faf470"
     },
     {
       "path": "fonts/app/ZenKakuGothicNew-Bold.ext.woff2",

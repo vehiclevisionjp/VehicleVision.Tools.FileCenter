@@ -3,7 +3,10 @@
 .vv-app-header { flex-wrap: wrap; justify-content: space-between; gap: var(--space-2) var(--space-4); padding-block: var(--space-2); }
 .vv-app-header .vv-brand { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; min-height: var(--control-h); overflow-wrap: anywhere; }
 .vv-brand-icon { flex: none; width: var(--space-8); height: var(--space-8); object-fit: contain; }
-.vv-header-tools { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); min-width: 0; }
+.vv-global-nav { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); font-size: var(--fs-sm); }
+.vv-global-nav a { font-weight: 700; text-decoration: none; }
+.vv-global-nav a[aria-current="page"] { text-decoration: underline; text-underline-offset: .28em; }
+.vv-header-tools { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); min-width: 0; margin-inline-start: auto; }
 .vv-header-tools form { margin: 0; }
 .vv-header-account { max-width: 18rem; overflow-wrap: anywhere; font-size: var(--fs-sm); }
 .vv-header .vv-btn-secondary { color: var(--color-on-fill); background: transparent; border-color: var(--color-primary-edge); }
@@ -25,6 +28,7 @@
 .vv-page-head h1 { margin: 0; overflow-wrap: anywhere; }
 .vv-page-description { max-width: 72ch; margin: var(--space-2) 0 0; color: var(--color-text-muted); font-size: var(--fs-sm); }
 .vv-page-actions, .vv-toolbar-group, .vv-form-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.vv-page-actions { justify-content: flex-end; margin-inline-start: auto; }
 .vv-toolbar { display: flex; align-items: flex-end; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-4); }
 .vv-toolbar .vv-field { flex: 1 1 14rem; max-width: 28rem; margin: 0; }
 .vv-panel { padding: 0; margin-bottom: var(--space-6); }
