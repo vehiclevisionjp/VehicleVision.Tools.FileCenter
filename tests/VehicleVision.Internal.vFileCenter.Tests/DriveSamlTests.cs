@@ -31,6 +31,15 @@ namespace VehicleVision.Internal.vFileCenter.Tests;
 public class DriveSamlTests
 {
     [Fact]
+    public void JitDefaultsToTheOrganizationDomainAndRespectsExplicitDisable()
+    {
+        var defaults = JsonSerializer.Deserialize<DriveAuthSettings>("{}")!;
+        Assert.True(defaults.SamlJitEnabled);
+        Assert.Equal("vehiclevision.jp, develop.vehiclevision.jp", defaults.SamlJitDomain);
+        Assert.False(JsonSerializer.Deserialize<DriveAuthSettings>("""{"SamlJitEnabled":false}""")!.SamlJitEnabled);
+    }
+
+    [Fact]
     public async Task CorrelationIsBrowserBoundAndConsumedAcrossInstances()
     {
         await using var f = new DriveTestFixture();
@@ -70,13 +79,14 @@ public class DriveSamlTests
         Assert.Equal("subject-123", response.Saml2SecurityToken.Assertion.Subject.NameId.Value);
     }
 
-    [Fact]
-    public async Task SignedSamlLoginCreatesAStandardAccountOnceAndPreservesReturnUrl()
+    [Theory]
+    [InlineData("employee@example.test")]
+    [InlineData("employee@develop.example.test")]
+    public async Task SignedSamlLoginCreatesAStandardAccountOnceAndPreservesReturnUrl(string subject)
     {
         await using var f = new DriveTestFixture();
         using var certificate = Certificate();
         await using var app = await StartJitApp(f, certificate, enabled: true);
-        const string subject = "employee@example.test";
         const string destination = "/Explorer?q=some%20files";
         using var first = await SignIn(app, certificate, subject, destination);
         Assert.Equal(HttpStatusCode.Redirect, first.StatusCode);
@@ -165,7 +175,7 @@ public class DriveSamlTests
         {
             SamlEnabled = true,
             SamlJitEnabled = enabled,
-            SamlJitDomain = "example.test",
+            SamlJitDomain = "example.test, develop.example.test",
             SamlEntityId = "https://files.example.test/Saml/Metadata",
             SamlPublicBaseUrl = "https://files.example.test",
             SamlIdpIssuer = "https://idp.example.test",

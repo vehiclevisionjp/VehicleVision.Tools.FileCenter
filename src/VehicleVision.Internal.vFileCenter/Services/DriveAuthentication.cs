@@ -27,8 +27,8 @@ public sealed record DriveAuthSettings
 {
     public bool RequireTotp { get; init; }
     public bool SamlEnabled { get; init; }
-    public bool SamlJitEnabled { get; init; }
-    public string SamlJitDomain { get; init; } = "";
+    public bool SamlJitEnabled { get; init; } = true;
+    public string SamlJitDomain { get; init; } = "vehiclevision.jp, develop.vehiclevision.jp";
     public string SamlEntityId { get; init; } = "";
     public string SamlPublicBaseUrl { get; init; } = "";
     public string SamlIdpIssuer { get; init; } = "";
@@ -70,8 +70,8 @@ public sealed class DriveAuthSettingsStore
     }
     public void Save(DriveAuthSettings value)
     {
-        if (value.SamlJitEnabled && (!value.SamlEnabled || !DriveSamlProvisioning.IsValidDomain(value.SamlJitDomain)))
-            throw new ArgumentException("JITプロビジョニングにはSAMLログインと有効なメールドメインが必要です。");
+        if (value.SamlEnabled && value.SamlJitEnabled && DriveSamlProvisioning.ParseDomains(value.SamlJitDomain).Length == 0)
+            throw new ArgumentException("JITプロビジョニングには有効なメールドメインが必要です。");
         if (value.SamlEnabled && (!Uri.TryCreate(value.SamlSsoUrl, UriKind.Absolute, out var sso) || sso.Scheme != "https" || !Uri.TryCreate(value.SamlPublicBaseUrl, UriKind.Absolute, out var origin) || origin.Scheme != "https" || string.IsNullOrWhiteSpace(value.SamlEntityId) || string.IsNullOrWhiteSpace(value.SamlIdpIssuer) || string.IsNullOrWhiteSpace(value.SamlCertificatePem)))
             throw new ArgumentException("SAMLにはSP Entity ID、IdP Issuer、HTTPSのSSO URL、IdP署名証明書が必要です。");
         lock (sync)
@@ -140,7 +140,9 @@ public static class DriveAuthentication
             options.Events.OnRedirectToLogin = context =>
             {
                 var request = context.Request;
-                if (DriveNavigation.IsBrowserGet(request) && DriveNavigation.IsPage(request.Path))
+                if (DriveNavigation.IsBrowserLogout(request))
+                    context.Response.Redirect(DriveNavigation.VHubHome);
+                else if (DriveNavigation.IsBrowserGet(request) && DriveNavigation.IsPage(request.Path))
                     context.Response.Redirect(context.RedirectUri);
                 else
                     context.Response.StatusCode = StatusCodes.Status401Unauthorized;
