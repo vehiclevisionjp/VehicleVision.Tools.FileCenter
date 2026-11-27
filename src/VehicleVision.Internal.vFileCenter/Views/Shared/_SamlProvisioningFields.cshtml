@@ -1,0 +1,21 @@
+@*
+Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
+SPDX-License-Identifier: Apache-2.0
+*@
+@model System.ValueTuple<bool, string, bool>
+@{
+    var (jitEnabled, allowedDomains, editable) = Model;
+}
+<div class="uk-margin">
+    <label for="saml-jit-enabled">
+        <input id="saml-jit-enabled" class="uk-checkbox" type="checkbox" name="samlJitEnabled" value="true"
+               checked="@jitEnabled" disabled="@(!editable)" aria-describedby="saml-jit-help" />
+        初回SAMLログインでユーザーを作成する
+    </label>
+    <p id="saml-jit-help" class="uk-text-meta">IdPが送るNameIDにプライマリメールアドレスを使用します。</p>
+    <label for="saml-jit-domain" class="uk-form-label">許可メールドメイン</label>
+    <input id="saml-jit-domain" name="samlJitDomain" class="uk-input" value="@allowedDomains"
+           placeholder="vehiclevision.jp, develop.vehiclevision.jp" maxlength="2048" readonly="@(!editable)"
+           aria-describedby="saml-domain-help" />
+    <p id="saml-domain-help" class="uk-text-meta">複数のドメインはカンマで区切ります。指定した各ドメインとの完全一致で判定します。</p>
+</div>
