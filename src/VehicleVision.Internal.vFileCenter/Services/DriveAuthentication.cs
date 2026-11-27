@@ -27,6 +27,8 @@ public sealed record DriveAuthSettings
 {
     public bool RequireTotp { get; init; }
     public bool SamlEnabled { get; init; }
+    public bool SamlJitEnabled { get; init; }
+    public string SamlJitDomain { get; init; } = "";
     public string SamlEntityId { get; init; } = "";
     public string SamlPublicBaseUrl { get; init; } = "";
     public string SamlIdpIssuer { get; init; } = "";
@@ -68,6 +70,8 @@ public sealed class DriveAuthSettingsStore
     }
     public void Save(DriveAuthSettings value)
     {
+        if (value.SamlJitEnabled && (!value.SamlEnabled || !DriveSamlProvisioning.IsValidDomain(value.SamlJitDomain)))
+            throw new ArgumentException("JITプロビジョニングにはSAMLログインと有効なメールドメインが必要です。");
         if (value.SamlEnabled && (!Uri.TryCreate(value.SamlSsoUrl, UriKind.Absolute, out var sso) || sso.Scheme != "https" || !Uri.TryCreate(value.SamlPublicBaseUrl, UriKind.Absolute, out var origin) || origin.Scheme != "https" || string.IsNullOrWhiteSpace(value.SamlEntityId) || string.IsNullOrWhiteSpace(value.SamlIdpIssuer) || string.IsNullOrWhiteSpace(value.SamlCertificatePem)))
             throw new ArgumentException("SAMLにはSP Entity ID、IdP Issuer、HTTPSのSSO URL、IdP署名証明書が必要です。");
         lock (sync)
@@ -199,6 +203,7 @@ public static class DriveAuthentication
         services.AddScoped<DriveGuestLinks>();
         services.AddScoped<DriveSentUrls>();
         services.AddScoped<DriveSaml>();
+        services.AddScoped<DriveSamlProvisioning>();
         services.AddScoped<DriveAccountImport>();
         services.AddHostedService<DriveHousekeeping>();
     }

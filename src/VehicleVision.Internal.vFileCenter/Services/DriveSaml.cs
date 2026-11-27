@@ -75,7 +75,9 @@ public sealed class DriveSaml(DriveAuthSettingsStore store, DriveSamlReplayCache
     }
 
     public string Acs => new Uri(store.Current.SamlPublicBaseUrl.TrimEnd('/') + "/Saml/Acs").AbsoluteUri;
-    public string ProviderKey(string subject) => Hash(store.Current.SamlIdpIssuer + "|" + subject);
+    public string ProviderKey(string subject) => ProviderKey(store.Current.SamlIdpIssuer, subject);
+
+    public static string ProviderKey(string issuer, string subject) => Hash(issuer + "|" + subject);
 
     public string Begin(HttpResponse response, string requestId, string returnUrl)
     {

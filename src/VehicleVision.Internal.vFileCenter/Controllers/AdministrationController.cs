@@ -168,7 +168,7 @@ public sealed class AdministrationController(DriveDbContext db, UserManager<Driv
     public IActionResult Security() => View(settings.Current);
 
     [HttpPost]
-    public IActionResult Security(bool requireTotp, bool samlEnabled, string? samlEntityId, string? samlPublicBaseUrl, string? samlIdpIssuer, string? samlSsoUrl, string? samlCertificatePem)
+    public IActionResult Security(bool requireTotp, bool samlEnabled, string? samlEntityId, string? samlPublicBaseUrl, string? samlIdpIssuer, string? samlSsoUrl, string? samlCertificatePem, bool samlJitEnabled, string? samlJitDomain)
     {
         try
         {
@@ -177,13 +177,24 @@ public sealed class AdministrationController(DriveDbContext db, UserManager<Driv
                 using var certificate = X509Certificate2.CreateFromPem(samlCertificatePem ?? "");
                 if (certificate.NotAfter.ToUniversalTime() <= DateTime.UtcNow || certificate.NotBefore.ToUniversalTime() > DateTime.UtcNow) throw new ArgumentException("証明書の有効期間を確認してください。");
             }
-            settings.Save(settings.Current with { RequireTotp = requireTotp, SamlEnabled = samlEnabled, SamlEntityId = samlEntityId?.Trim() ?? "", SamlPublicBaseUrl = samlPublicBaseUrl?.Trim().TrimEnd('/') ?? "", SamlIdpIssuer = samlIdpIssuer?.Trim() ?? "", SamlSsoUrl = samlSsoUrl?.Trim() ?? "", SamlCertificatePem = samlCertificatePem ?? "" });
+            settings.Save(settings.Current with
+            {
+                RequireTotp = requireTotp,
+                SamlEnabled = samlEnabled,
+                SamlEntityId = samlEntityId?.Trim() ?? "",
+                SamlPublicBaseUrl = samlPublicBaseUrl?.Trim().TrimEnd('/') ?? "",
+                SamlIdpIssuer = samlIdpIssuer?.Trim() ?? "",
+                SamlSsoUrl = samlSsoUrl?.Trim() ?? "",
+                SamlCertificatePem = samlCertificatePem ?? "",
+                SamlJitEnabled = samlJitEnabled,
+                SamlJitDomain = samlJitDomain?.Trim().ToLowerInvariant() ?? ""
+            });
             TempData["DriveMessage"] = "認証設定を保存しました。";
             return RedirectToAction(nameof(Security));
         }
         catch (Exception ex) when (ex is ArgumentException or System.Security.Cryptography.CryptographicException)
         {
-            ModelState.AddModelError("", "認証設定を保存できませんでした。URL・証明書の内容と有効期間をご確認ください。");
+            ModelState.AddModelError("", "認証設定を保存できませんでした。URL・証明書と、JITを有効にする場合は許可メールドメインをご確認ください。");
             return View(settings.Current);
         }
     }
