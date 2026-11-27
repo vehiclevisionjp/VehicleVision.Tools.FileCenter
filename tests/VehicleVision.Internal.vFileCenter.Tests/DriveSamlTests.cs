@@ -7,6 +7,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using System.Text.Json;
 using ITfoxtec.Identity.Saml2;
 using ITfoxtec.Identity.Saml2.MvcCore;
 using ITfoxtec.Identity.Saml2.Schemas;
@@ -15,6 +16,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Primitives;
@@ -143,6 +145,15 @@ public class DriveSamlTests
 
     private static async Task<WebApplication> StartJitApp(DriveTestFixture f, X509Certificate2 certificate, bool enabled)
     {
+        Directory.CreateDirectory(f.Paths.IdentityDirectory);
+        var connection = new SqliteConnectionStringBuilder
+        {
+            DataSource = f.Paths.DatabaseFile,
+            Pooling = false,
+            ForeignKeys = true
+        };
+        File.WriteAllText(Path.Combine(f.Paths.IdentityDirectory, "Infrastructure.json"),
+            JsonSerializer.Serialize(new DriveInfrastructureSettings { DatabaseConnectionString = connection.ToString() }));
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Services.AddDriveServices(f.Paths);
