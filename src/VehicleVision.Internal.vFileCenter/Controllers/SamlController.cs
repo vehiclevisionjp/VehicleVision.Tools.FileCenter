@@ -21,7 +21,7 @@ namespace VehicleVision.Internal.vFileCenter.Controllers;
 
 [AllowAnonymous, Route("Saml")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class SamlController(DriveSaml saml, DriveAuthSettingsStore settings, SignInManager<DriveUser> signIn, UserManager<DriveUser> users, ILogger<SamlController> logger) : Controller
+public sealed class SamlController(DriveSaml saml, DriveAuthSettingsStore settings, DriveSamlProvisioning provisioning, SignInManager<DriveUser> signIn, UserManager<DriveUser> users, ILogger<SamlController> logger) : Controller
 {
     [HttpGet("Login")]
     public IActionResult Login(string? returnUrl = null)
@@ -51,9 +51,13 @@ public sealed class SamlController(DriveSaml saml, DriveAuthSettingsStore settin
             saml.ValidateResponse(response, pending);
             saml.Consume(Request.Form["RelayState"].ToString(), pending);
             var subject = response.Saml2SecurityToken.Assertion.Subject.NameId.Value;
-            var user = await users.FindByLoginAsync(DriveSaml.Provider, saml.ProviderKey(subject));
+            var auth = settings.Current;
+            if (!auth.SamlEnabled || auth.SamlIdpIssuer != pending.Issuer) return Forbid();
+            var key = DriveSaml.ProviderKey(pending.Issuer, subject);
+            var user = await users.FindByLoginAsync(DriveSaml.Provider, key)
+                ?? await provisioning.TryCreateAsync(auth, subject, HttpContext.RequestAborted);
             if (user == null || user.IsDisabled) return Forbid();
-            var result = await signIn.ExternalLoginSignInAsync(DriveSaml.Provider, saml.ProviderKey(subject), false, bypassTwoFactor: false);
+            var result = await signIn.ExternalLoginSignInAsync(DriveSaml.Provider, key, false, bypassTwoFactor: false);
             if (result.RequiresTwoFactor)
             {
                 await DriveSignInMethods.StampPendingAsync(HttpContext, user.Id, AuthenticationMethod.Saml, DriveSaml.Provider, pending.ReturnUrl);

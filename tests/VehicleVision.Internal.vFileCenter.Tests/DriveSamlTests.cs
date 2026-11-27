@@ -1,17 +1,28 @@
 // Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Net;
 using System.Security.Authentication;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using System.Text.Json;
 using ITfoxtec.Identity.Saml2;
 using ITfoxtec.Identity.Saml2.MvcCore;
 using ITfoxtec.Identity.Saml2.Schemas;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Primitives;
 using Microsoft.IdentityModel.Tokens.Saml2;
+using VehicleVision.Internal.vFileCenter.Controllers;
+using VehicleVision.Internal.vFileCenter.Data;
 using VehicleVision.Internal.vFileCenter.Services;
 using Xunit;
 
@@ -59,6 +70,52 @@ public class DriveSamlTests
         Assert.Equal("subject-123", response.Saml2SecurityToken.Assertion.Subject.NameId.Value);
     }
 
+    [Fact]
+    public async Task SignedSamlLoginCreatesAStandardAccountOnceAndPreservesReturnUrl()
+    {
+        await using var f = new DriveTestFixture();
+        using var certificate = Certificate();
+        await using var app = await StartJitApp(f, certificate, enabled: true);
+        const string subject = "employee@example.test";
+        const string destination = "/Explorer?q=some%20files";
+        using var first = await SignIn(app, certificate, subject, destination);
+        Assert.Equal(HttpStatusCode.Redirect, first.StatusCode);
+        Assert.Equal(destination, first.Headers.Location?.OriginalString);
+        Assert.Contains(first.Headers.GetValues("Set-Cookie"), cookie => cookie.StartsWith("VehicleVision.FileCenter="));
+
+        using var second = await SignIn(app, certificate, subject, destination);
+        Assert.Equal(HttpStatusCode.Redirect, second.StatusCode);
+        using var scope = app.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<DriveUser>>();
+        var user = Assert.Single(await users.Users.ToListAsync());
+        Assert.Equal(subject, user.Email);
+        Assert.Equal(subject, user.SamlSubject);
+        Assert.Null(user.PasswordHash);
+        Assert.Empty(await users.GetRolesAsync(user));
+        Assert.Single(await users.GetLoginsAsync(user));
+    }
+
+    [Theory]
+    [InlineData(false, "employee@example.test", false)]
+    [InlineData(true, "employee@other.test", false)]
+    [InlineData(true, "employee@sub.example.test", false)]
+    [InlineData(true, "employee@example.test", true)]
+    public async Task JitRejectsUnapprovedOrCollidingAccounts(bool enabled, string subject, bool existing)
+    {
+        await using var f = new DriveTestFixture();
+        using var certificate = Certificate();
+        await using var app = await StartJitApp(f, certificate, enabled);
+        using var scope = app.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<DriveUser>>();
+        if (existing)
+            DriveAuthentication.Ensure(await users.CreateAsync(new DriveUser { UserName = "pre-existing", Email = subject }));
+
+        using var response = await SignIn(app, certificate, subject, "/Explorer");
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(existing ? 1 : 0, await users.Users.CountAsync());
+        if (existing) Assert.Empty(await users.GetLoginsAsync((await users.FindByNameAsync("pre-existing"))!));
+    }
+
     [Theory]
     [InlineData("audience")]
     [InlineData("issuer")]
@@ -85,6 +142,60 @@ public class DriveSamlTests
         var factory = new TestDbFactory(f.Options);
         return new(settings, new(factory), factory);
     }
+
+    private static async Task<WebApplication> StartJitApp(DriveTestFixture f, X509Certificate2 certificate, bool enabled)
+    {
+        Directory.CreateDirectory(f.Paths.IdentityDirectory);
+        var connection = new SqliteConnectionStringBuilder
+        {
+            DataSource = f.Paths.DatabaseFile,
+            Pooling = false,
+            ForeignKeys = true
+        };
+        File.WriteAllText(Path.Combine(f.Paths.IdentityDirectory, "Infrastructure.json"),
+            JsonSerializer.Serialize(new DriveInfrastructureSettings { DatabaseConnectionString = connection.ToString() }));
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Services.AddDriveServices(f.Paths);
+        builder.Services.AddControllersWithViews().AddApplicationPart(typeof(SamlController).Assembly);
+        var app = builder.Build();
+        using (var scope = app.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<DriveDbContext>().Database.EnsureCreatedAsync();
+        app.Services.GetRequiredService<DriveAuthSettingsStore>().Save(new()
+        {
+            SamlEnabled = true,
+            SamlJitEnabled = enabled,
+            SamlJitDomain = "example.test",
+            SamlEntityId = "https://files.example.test/Saml/Metadata",
+            SamlPublicBaseUrl = "https://files.example.test",
+            SamlIdpIssuer = "https://idp.example.test",
+            SamlSsoUrl = "https://idp.example.test/login",
+            SamlCertificatePem = certificate.ExportCertificatePem()
+        });
+        app.UseSession();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapControllers();
+        await app.StartAsync();
+        return app;
+    }
+
+    private static async Task<HttpResponseMessage> SignIn(WebApplication app, X509Certificate2 certificate, string subject, string destination)
+    {
+        using var scope = app.Services.CreateScope();
+        var correlation = new DefaultHttpContext();
+        var requestId = "_" + Guid.NewGuid().ToString("N");
+        var state = scope.ServiceProvider.GetRequiredService<DriveSaml>().Begin(correlation.Response, requestId, destination);
+        using var post = new HttpRequestMessage(HttpMethod.Post, "https://files.example.test/Saml/Acs");
+        post.Headers.Add("Cookie", correlation.Response.Headers.SetCookie.ToString().Split(';')[0]);
+        post.Content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["RelayState"] = state,
+            ["SAMLResponse"] = EncodeResponse(certificate, subject: subject, requestId: requestId)
+        });
+        using var client = app.GetTestClient();
+        return await client.SendAsync(post);
+    }
     private static X509Certificate2 Certificate()
     {
         using var rsa = RSA.Create(2048);
@@ -93,27 +204,32 @@ public class DriveSamlTests
     }
     private static Saml2AuthnResponse Read(DriveSaml service, X509Certificate2 certificate, string mistake = "")
     {
-        var response = new Saml2AuthnResponse(new Saml2Configuration { Issuer = mistake == "issuer" ? "https://untrusted.example.test" : "https://idp.example.test", SigningCertificate = certificate })
-        {
-            Destination = new Uri(mistake == "destination" ? "https://elsewhere.example.test/Saml/Acs" : "https://files.example.test/Saml/Acs"),
-            InResponseTo = new Saml2Id(mistake == "request" ? "_different-request" : "_request"),
-            Status = Saml2StatusCodes.Success,
-            ClaimsIdentity = new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, "subject-123"), new Claim(ClaimTypes.Name, "Sample") }, "test")
-        };
-        response.CreateSecurityToken(mistake == "audience" ? "https://wrong-audience.example.test" : "https://files.example.test/Saml/Metadata", AuthnContextClassTypes.PasswordProtectedTransport, subjectConfirmationLifetime: mistake == "expired" ? -10 : 5, issuedTokenLifetime: 5);
-        var binding = new Saml2PostBinding();
-        binding.Bind(response);
         var context = new DefaultHttpContext();
         context.Request.Method = "POST";
         context.Request.Scheme = "https";
         context.Request.Host = new HostString("files.example.test");
         context.Request.Path = "/Saml/Acs";
         context.Request.ContentType = "application/x-www-form-urlencoded";
-        context.Request.Form = new FormCollection(new Dictionary<string, StringValues> { ["SAMLResponse"] = Convert.ToBase64String(Encoding.UTF8.GetBytes(response.XmlDocument.OuterXml)) });
+        context.Request.Form = new FormCollection(new Dictionary<string, StringValues> { ["SAMLResponse"] = EncodeResponse(certificate, mistake) });
         var generic = context.Request.ToGenericHttpRequest(validate: true);
         var parsed = new Saml2AuthnResponse(service.Configuration());
         new Saml2PostBinding().ReadSamlResponse(generic, parsed);
         new Saml2PostBinding().Unbind(generic, parsed);
         return parsed;
+    }
+
+    private static string EncodeResponse(X509Certificate2 certificate, string mistake = "", string subject = "subject-123", string requestId = "_request")
+    {
+        var response = new Saml2AuthnResponse(new Saml2Configuration { Issuer = mistake == "issuer" ? "https://untrusted.example.test" : "https://idp.example.test", SigningCertificate = certificate })
+        {
+            Destination = new Uri(mistake == "destination" ? "https://elsewhere.example.test/Saml/Acs" : "https://files.example.test/Saml/Acs"),
+            InResponseTo = new Saml2Id(mistake == "request" ? "_different-request" : requestId),
+            Status = Saml2StatusCodes.Success,
+            ClaimsIdentity = new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, subject), new Claim(ClaimTypes.Name, "Sample") }, "test")
+        };
+        response.CreateSecurityToken(mistake == "audience" ? "https://wrong-audience.example.test" : "https://files.example.test/Saml/Metadata", AuthnContextClassTypes.PasswordProtectedTransport, subjectConfirmationLifetime: mistake == "expired" ? -10 : 5, issuedTokenLifetime: 5);
+        var binding = new Saml2PostBinding();
+        binding.Bind(response);
+        return Convert.ToBase64String(Encoding.UTF8.GetBytes(response.XmlDocument.OuterXml));
     }
 }
