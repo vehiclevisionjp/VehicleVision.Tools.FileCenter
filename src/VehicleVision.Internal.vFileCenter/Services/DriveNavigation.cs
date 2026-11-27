@@ -11,6 +11,7 @@ namespace VehicleVision.Internal.vFileCenter.Services;
 internal static class DriveNavigation
 {
     private const string DefaultPage = "/";
+    internal const string VHubHome = "https://vhub.vehiclevision.jp/";
     private static readonly HashSet<string> Pages = new(StringComparer.OrdinalIgnoreCase)
     {
         "/Explorer", "/Explorer/Index", "/Explorer/Site", "/Explorer/Sharing",
@@ -25,6 +26,12 @@ internal static class DriveNavigation
         HttpMethods.IsGet(request.Method) &&
         !request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase) &&
         !request.Headers.Accept.Any(value => value?.Contains("json", StringComparison.OrdinalIgnoreCase) == true);
+
+    public static bool IsBrowserLogout(HttpRequest request) =>
+        HttpMethods.IsPost(request.Method) &&
+        string.Equals(request.Path.Value?.TrimEnd('/'), "/Account/Logout", StringComparison.OrdinalIgnoreCase) &&
+        request.Headers.Accept.Any(value => value?.Contains("text/html", StringComparison.OrdinalIgnoreCase) == true) &&
+        request.Headers["Sec-Fetch-Site"].All(value => string.Equals(value, "same-origin", StringComparison.OrdinalIgnoreCase));
 
     public static bool IsPage(string? path)
     {

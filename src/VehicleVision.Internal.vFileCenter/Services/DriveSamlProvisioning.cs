@@ -15,18 +15,25 @@ namespace VehicleVision.Internal.vFileCenter.Services;
 
 public sealed class DriveSamlProvisioning(DriveDbContext db, UserManager<DriveUser> users)
 {
-    public static bool IsValidDomain(string? domain) =>
-        domain is { Length: > 0 and <= 253 } && domain.Contains('.') && !domain.EndsWith('.') &&
-        domain.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-') &&
-        Uri.CheckHostName(domain) == UriHostNameType.Dns;
+    internal const int MaxDomainListLength = 2048;
+
+    internal static string[] ParseDomains(string? value)
+    {
+        if (value is not { Length: > 0 and <= MaxDomainListLength }) return [];
+        var domains = value.Split(',', StringSplitOptions.TrimEntries);
+        return domains.All(domain =>
+            domain.Length is > 0 and <= 253 && domain.Contains('.') && !domain.EndsWith('.') &&
+            domain.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-') &&
+            Uri.CheckHostName(domain) == UriHostNameType.Dns) ? domains : [];
+    }
 
     // Called only after validating and consuming the signed SAML response.
     public async Task<DriveUser?> TryCreateAsync(DriveAuthSettings settings, string subject, CancellationToken cancel)
     {
-        if (!settings.SamlEnabled || !settings.SamlJitEnabled || !IsValidDomain(settings.SamlJitDomain) ||
+        if (!settings.SamlEnabled || !settings.SamlJitEnabled ||
             subject.Length > 254 || subject.Any(char.IsWhiteSpace) ||
             !MailAddress.TryCreate(subject, out var address) || address.Address != subject || address.User.Length > 64 ||
-            !address.Host.Equals(settings.SamlJitDomain, StringComparison.OrdinalIgnoreCase))
+            !ParseDomains(settings.SamlJitDomain).Contains(address.Host, StringComparer.OrdinalIgnoreCase))
             return null;
 
         var key = DriveSaml.ProviderKey(settings.SamlIdpIssuer, subject);

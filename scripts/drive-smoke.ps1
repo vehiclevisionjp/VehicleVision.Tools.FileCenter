@@ -348,5 +348,15 @@ try {
     try {
         Check ([int]$afterLogout.StatusCode -eq 302 -and $afterLogout.Headers.Location.OriginalString -match '/Account/Login\?') 'The signed-out session cannot open the explorer'
     } finally { $afterLogout.Dispose() }
+    $staleLogout = [Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Post, "$BaseUrl/Account/Logout")
+    try {
+        $staleLogout.Headers.Accept.ParseAdd('text/html')
+        $staleLogout.Headers.Add('Sec-Fetch-Site', 'same-origin')
+        $staleResponse = $reader.SendAsync($staleLogout).GetAwaiter().GetResult()
+        try {
+            Check ([int]$staleResponse.StatusCode -eq 302 -and $staleResponse.Headers.Location.AbsoluteUri -eq 'https://vhub.vehiclevision.jp/') 'Browser logout after session loss redirects to vHub'
+        } finally { $staleResponse.Dispose() }
+    } finally { $staleLogout.Dispose() }
+    [void](Send-Page $reader '/Account/Logout' @{} '' -Status 401 -WithoutToken -NoRedirect)
     Check $true 'Authenticated HTTP workflow checks completed'
 } finally { $admin.Dispose(); $reader.Dispose(); $guest.Dispose() }
