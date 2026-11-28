@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repository": "vehiclevisionjp/VehicleVision.Internal.vCommon",
-  "commit": "6092c6c1baca337da8943cc7ede87b90f562b84e",
+  "commit": "f2bcfe77333d9650183dd31cf80493fcae818394",
   "files": [
     {
       "file": "scripts/design-sync.mjs",
@@ -9,7 +9,7 @@
     },
     {
       "file": "design/reference.json",
-      "sha256": "541e54d12c1b45cd268fe337f5ef6a06b54a3cf3b61db3489f75617403310ca1"
+      "sha256": "13670ba57172c595f181098ef27b209deff73ca736c3586fb71a62977b246b61"
     }
   ]
 }

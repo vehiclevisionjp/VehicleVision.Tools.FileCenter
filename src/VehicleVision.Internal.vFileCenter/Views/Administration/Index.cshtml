@@ -3,8 +3,9 @@ Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
 SPDX-License-Identifier: Apache-2.0
 *@
 @model DriveUserAdministrationModel
-@{ Page.Title = "ユーザー管理"; }
-<div class="drive-heading vv-page-head"><h1>ユーザー管理</h1><div class="drive-toolbar vv-toolbar"><a class="uk-button uk-button-default" asp-controller="AccountImport" asp-action="Index">CSV一括インポート</a><a class="uk-button uk-button-default" asp-action="Groups">グループ管理</a><a class="uk-button uk-button-default" asp-action="Security">認証設定</a><a class="uk-button uk-button-default" asp-controller="Explorer" asp-action="Index">サイト一覧</a></div></div>
+@{ Page.Title = "ユーザー管理"; ViewData["TextSize"] = true; }
+<section data-vv-text-content>
+<div class="drive-heading vv-page-head"><h1>ユーザー管理</h1><div class="drive-toolbar vv-toolbar"><a class="uk-button uk-button-default" asp-controller="AccountImport" asp-action="Index">CSV一括インポート</a><a class="uk-button uk-button-default" asp-action="Groups">グループ管理</a><a class="uk-button uk-button-default" asp-action="Security">認証設定</a><a class="uk-button uk-button-default" asp-controller="Explorer" asp-action="Index">サイト一覧</a><partial name="_TextSizeControls" /></div></div>
 <partial name="_DriveNotice" />
 <div class="uk-card uk-card-default app-card uk-margin-bottom"><h2>新しいユーザー</h2>
     <form asp-action="CreateUser" method="post" data-submit-once class="drive-admin-grid">
@@ -29,3 +30,4 @@ SPDX-License-Identifier: Apache-2.0
     <form asp-action="ResetTotp" method="post" data-confirm-submit="このユーザーの二要素認証をリセットしますか？"><input type="hidden" name="id" value="@user.Id" /><button class="uk-button uk-button-danger" type="submit">二要素認証をリセット</button></form>
 </details>
 }
+</section>

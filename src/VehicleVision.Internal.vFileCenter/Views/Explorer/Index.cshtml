@@ -3,7 +3,7 @@ Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
 SPDX-License-Identifier: Apache-2.0
 *@
 @model DriveSiteListModel
-@{ Page.Title = "共有エクスプローラー"; }
+@{ Page.Title = "共有エクスプローラー"; ViewData["TextSize"] = true; }
 <div class="drive-shell">
     <aside class="drive-sidebar" aria-label="エクスプローラーナビゲーション">
         <button class="uk-button uk-button-primary drive-new-button" type="button" data-uk-toggle="target: #create-site"><span class="material-symbols-rounded app-icon" aria-hidden="true">add</span> 新しいサイト</button>
@@ -12,8 +12,14 @@ SPDX-License-Identifier: Apache-2.0
         <a asp-controller="Account" asp-action="Authenticator"><span class="material-symbols-rounded app-icon" aria-hidden="true">lock</span> 二要素認証</a>
         @if (User.IsInRole(DriveAccess.Administrator)) { <a asp-controller="Administration" asp-action="Index"><span class="material-symbols-rounded app-icon" aria-hidden="true">group</span> ユーザー・グループ管理</a> }
     </aside>
-    <section class="drive-content">
-        <div class="drive-heading vv-page-head"><div><p class="drive-eyebrow">VehicleVision vFileCenter</p><h1>共有エクスプローラー</h1></div><span class="uk-text-meta">@Model.Sites.Count サイト</span></div>
+    <section class="drive-content" data-vv-text-content>
+        <div class="drive-heading vv-page-head">
+            <div><p class="drive-eyebrow">VehicleVision vFileCenter</p><h1>共有エクスプローラー</h1></div>
+            <div class="vv-page-actions drive-heading-actions">
+                <span class="uk-text-meta">@Model.Sites.Count サイト</span>
+                <partial name="_TextSizeControls" />
+            </div>
+        </div>
         <partial name="_DriveNotice" />
         @if (Model.Sites.Count == 0)
         {
@@ -27,7 +33,7 @@ SPDX-License-Identifier: Apache-2.0
         }
     </section>
 </div>
-<div id="create-site" data-uk-modal><div class="uk-modal-dialog uk-modal-body">
+<div id="create-site" data-uk-modal><div class="uk-modal-dialog uk-modal-body" data-vv-text-content>
     <button class="uk-modal-close-default" type="button" data-uk-close aria-label="閉じる"></button><h2>新しいサイト</h2>
     <form asp-action="CreateSite" method="post" data-submit-once>
         <div class="uk-margin"><label class="uk-form-label" for="site-name">サイト名</label><input class="uk-input" id="site-name" name="name" maxlength="200" required /></div>

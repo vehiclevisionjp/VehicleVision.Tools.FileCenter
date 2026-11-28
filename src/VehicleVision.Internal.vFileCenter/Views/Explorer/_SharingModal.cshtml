@@ -5,7 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 @model DriveSharingModel
 <div id="drive-sharing" class="uk-modal" data-uk-modal
      data-drive-sharing-return="@Url.Action("Site", new { id = Model.Site.Id, folderId = Model.ParentId, q = Model.Query })">
-    <div class="uk-modal-dialog uk-modal-body uk-width-2-3@@l" aria-labelledby="drive-sharing-title">
+    <div class="uk-modal-dialog uk-modal-body uk-width-2-3@@l" aria-labelledby="drive-sharing-title" data-vv-text-content>
         <button class="uk-modal-close-default" type="button" data-uk-close aria-label="閉じる"></button>
         <h2 id="drive-sharing-title">@Model.Site.Name の共有</h2>
         <section class="uk-margin-bottom">

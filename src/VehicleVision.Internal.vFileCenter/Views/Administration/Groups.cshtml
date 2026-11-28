@@ -3,8 +3,9 @@ Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
 SPDX-License-Identifier: Apache-2.0
 *@
 @model DriveGroupAdministrationModel
-@{ Page.Title = "グループ管理"; }
-<div class="drive-heading vv-page-head"><h1>グループ管理</h1><a class="uk-button uk-button-default" asp-action="Index">ユーザー管理</a></div><partial name="_DriveNotice" />
+@{ Page.Title = "グループ管理"; ViewData["TextSize"] = true; }
+<section data-vv-text-content>
+<div class="drive-heading vv-page-head"><h1>グループ管理</h1><div class="vv-page-actions"><a class="uk-button uk-button-default" asp-action="Index">ユーザー管理</a><partial name="_TextSizeControls" /></div></div><partial name="_DriveNotice" />
 <form asp-action="CreateGroup" method="post" class="drive-inline-form uk-card uk-card-default app-card uk-margin-bottom"><label class="uk-form-label" for="group-name">新しいグループ名</label><input class="uk-input" id="group-name" name="name" maxlength="200" required /><button class="uk-button uk-button-primary" type="submit">グループを作成</button></form>
 @foreach (var group in Model.Groups) {
 <div class="uk-card uk-card-default app-card uk-margin-bottom"><h2>@group.Name</h2><ul class="uk-list uk-list-divider">
@@ -12,3 +13,4 @@ SPDX-License-Identifier: Apache-2.0
 </ul><form asp-action="Member" method="post" class="drive-inline-form"><input type="hidden" name="groupId" value="@group.Id" /><label class="uk-form-label" for="member-@group.Id">追加するユーザー</label><select class="uk-select" id="member-@group.Id" name="userId" required>@foreach (var user in Model.Users) { <option value="@user.Id">@user.DisplayName（@user.UserName）</option> }</select><button class="uk-button uk-button-primary" type="submit">追加する</button></form>
 <form asp-action="DeleteGroup" method="post" class="uk-margin-top" data-confirm-submit="このグループとグループ宛の共有設定を削除しますか？"><input type="hidden" name="id" value="@group.Id" /><button class="uk-button uk-button-danger" type="submit">グループを削除</button></form></div>
 }
+</section>

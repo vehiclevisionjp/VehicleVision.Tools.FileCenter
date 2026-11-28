@@ -6,13 +6,15 @@ SPDX-License-Identifier: Apache-2.0
 @model UploadFormCookies
 @{
     Model._MarkNotNull();
+    ViewData["TextSize"] = true;
     Page.Title = "新しいゲストアップロード領域を作成";
 
     var dbSnapshot = Server.DbSnapshot;
 
 }
 
-<h1>@Page.FullTitle</h1>
+<section data-vv-text-content>
+<div class="vv-page-head app-text-page-head"><h1>@Page.FullTitle</h1><div class="vv-page-actions"><partial name="_TextSizeControls" /></div></div>
 
 <form data-submit-once asp-controller="Inbox" asp-action="Create" enctype="multipart/form-data" method="post">
     <div class="uk-card uk-card-default app-card vv-card">
@@ -131,3 +133,4 @@ SPDX-License-Identifier: Apache-2.0
         </div>
     </div>
 </form>
+</section>

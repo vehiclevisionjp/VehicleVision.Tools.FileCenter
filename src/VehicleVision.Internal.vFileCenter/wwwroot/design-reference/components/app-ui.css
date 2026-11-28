@@ -140,3 +140,28 @@
 .vv-segmented button:hover { background: var(--color-primary-subtle); }
 .vv-segmented button[aria-pressed="true"] { font-weight: 700; color: var(--color-on-fill); background: var(--color-primary); box-shadow: inset 0 0 0 1px var(--color-primary-edge); }
 .vv-segmented button:focus-visible { outline-offset: -3px; }
+
+
+/* 選択した本文とダイアログだけの文字サイズ。 */
+:root {
+  --vv-text-scale: 1;
+  --vv-text-base-xs: var(--fs-xs);
+  --vv-text-base-sm: var(--fs-sm);
+  --vv-text-base-md: var(--fs-md);
+  --vv-text-base-lg: var(--fs-lg);
+  --vv-text-base-xl: var(--fs-xl);
+  --vv-text-base-2xl: var(--fs-2xl);
+}
+:root[data-vv-text-size="small"] { --vv-text-scale: .875; }
+:root[data-vv-text-size="large"] { --vv-text-scale: 1.125; }
+:root:is([data-vv-text-size="small"], [data-vv-text-size="large"]) [data-vv-text-content] {
+  --fs-xs: calc(var(--vv-text-base-xs) * var(--vv-text-scale));
+  --fs-sm: calc(var(--vv-text-base-sm) * var(--vv-text-scale));
+  --fs-md: calc(var(--vv-text-base-md) * var(--vv-text-scale));
+  --fs-lg: calc(var(--vv-text-base-lg) * var(--vv-text-scale));
+  --fs-xl: calc(var(--vv-text-base-xl) * var(--vv-text-scale));
+  --fs-2xl: calc(var(--vv-text-base-2xl) * var(--vv-text-scale));
+  font-size: var(--fs-md);
+}
+.vv-text-size { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.vv-text-size, .vv-text-size .vv-segmented button { font-size: var(--vv-text-base-sm); }

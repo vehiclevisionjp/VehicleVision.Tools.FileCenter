@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repository": "vehiclevisionjp/VehicleVision.DesignReference",
-  "commit": "942a73001bee2be3d3e3122967e098113e7252d2",
+  "commit": "cbea7a2348cbd2709a5764cb1fc7a150fe9b3c32",
   "designReferenceVersion": "2.6",
   "framework": {
     "name": "uikit",
@@ -23,7 +23,7 @@
     {
       "source": "components/app-ui.css",
       "destination": "components/app-ui.css",
-      "sha256": "a595f5453fbd00e71be9b13f8fa963ad41726d92603d892bd87e737028c75f44"
+      "sha256": "dfeccab082e2247b7eb89df61795e480f317abbfde0fb8d2805f9f9a7098ebac"
     },
     {
       "source": "components/app-theme.js",
@@ -64,6 +64,11 @@
       "source": "components/app-period-picker.js",
       "destination": "components/app-period-picker.js",
       "sha256": "01f4249e5f58f71c50f026d4b5883f602f03005c2676c727eba19a132614fcb4"
+    },
+    {
+      "source": "components/app-text-size.js",
+      "destination": "components/app-text-size.js",
+      "sha256": "cf7b8c26b7f2cf12d0992209fa64e7cf458b8cfffceba81deb61e36a5583637e"
     }
   ],
   "fontContract": {

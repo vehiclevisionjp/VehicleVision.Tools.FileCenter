@@ -31,6 +31,10 @@ SPDX-License-Identifier: Apache-2.0
     <script src="~/dist/js/site.js" asp-append-version="true" defer></script>
     <script src="~/design-reference/components/app-theme.js" data-key="vv-vfilecenter-theme" asp-append-version="true" defer></script>
     <script src="~/design-reference/components/app-login-tabs.js" asp-append-version="true" defer></script>
+    @if (ViewData["TextSize"] is true)
+    {
+        <script src="~/design-reference/components/app-text-size.js" data-key="vv-vfilecenter-text-size" asp-append-version="true" defer></script>
+    }
 </head>
 <body class="@(controller == "Explorer" ? "app-explorer" : null)">
     <a class="skip-link uk-button uk-button-primary" href="#main-content">本文へ移動</a>

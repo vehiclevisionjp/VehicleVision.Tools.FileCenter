@@ -1,7 +1,7 @@
 @model DriveManagedUrl
-@{ Page.Title = "URL の削除"; }
+@{ Page.Title = "URL の削除"; ViewData["TextSize"] = true; }
 
-<section class="drive-auth-card uk-card uk-card-default app-card vv-card" aria-labelledby="delete-url-title">
+<section class="drive-auth-card uk-card uk-card-default app-card vv-card" aria-labelledby="delete-url-title" data-vv-text-content>
     <h1 id="delete-url-title">URL を削除しますか？</h1>
     <p>「@Model.Label」の招待 URL は使えなくなります。</p>
     @if (Model.Kind == "receive")
