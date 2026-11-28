@@ -376,6 +376,12 @@ try {
   const siteUrl = page.url();
   for (const width of [1440, 320]) {
     await page.setViewportSize({ width, height: 900 });
+    assert.equal(await sizeButton('大').getAttribute('aria-pressed'), 'true');
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
     const share = page.getByRole('link', { name: '共有', exact: true });
     await share.click();
     const sharingDialog = page.getByRole('dialog', {
@@ -475,6 +481,7 @@ try {
           'noJS',
           'custom404',
           'expiredPasswordSessionReturn',
+          'workTextSizeDefaultKeyboardLightDarkPersistenceAndNarrow',
           'sharingDialogAndFocusReturn',
           'passkeyReturnUrl',
           'passwordFresh',

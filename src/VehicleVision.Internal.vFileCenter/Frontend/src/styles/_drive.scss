@@ -247,7 +247,7 @@
   margin-inline: auto;
 
   h1 {
-    font-size: 1.5rem;
+    font-size: calc(1.5rem * var(--vv-text-scale, 1));
   }
 }
 
