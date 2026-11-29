@@ -6,6 +6,8 @@
 .vv-global-nav { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); font-size: var(--fs-sm); }
 .vv-global-nav a { font-weight: 700; text-decoration: none; }
 .vv-global-nav a[aria-current="page"] { text-decoration: underline; text-underline-offset: .28em; }
+.vv-header .vv-global-nav a:is(:hover, :focus-visible) { color: var(--color-on-fill); background-color: var(--color-primary-hover); border-radius: var(--radius-sm); }
+.vv-header .vv-global-nav a:is(:hover, :focus-visible):not([aria-current="page"]) { text-decoration: none; }
 .vv-header-tools { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); min-width: 0; margin-inline-start: auto; }
 .vv-header-tools form { margin: 0; }
 .vv-header-account { max-width: 18rem; overflow-wrap: anywhere; font-size: var(--fs-sm); }

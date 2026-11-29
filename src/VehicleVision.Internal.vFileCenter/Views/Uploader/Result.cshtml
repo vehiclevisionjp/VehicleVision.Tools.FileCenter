@@ -19,9 +19,9 @@ SPDX-License-Identifier: Apache-2.0
 <div class="uk-card uk-card-default app-card vv-card">
     <div class="app-content">
         <p class="uk-text-lead uk-text-bold">1. 自動生成されたアップロード先 URL</p>
-        <p class="uk-text-bold"><a href="@Model.GeneratedUrlDownloadInviteWithCode">@Model.GeneratedUrlDownloadInviteWithCode</a></p>
-        <p>招待コードを別に渡す場合は、<a href="@Model.GeneratedUrlDownloadInvite">コード入力用 URL</a> と招待コード <strong>@Model.GeneratedPassword</strong> を共有してください。</p>
-        <p>公開を停止するには、<a asp-controller="Delete" asp-action="Index">URL 管理</a>からこの URL を削除してください。</p>
+        <p class="uk-text-bold"><a class="vv-link" href="@Model.GeneratedUrlDownloadInviteWithCode">@Model.GeneratedUrlDownloadInviteWithCode</a></p>
+        <p>招待コードを別に渡す場合は、<a class="vv-link" href="@Model.GeneratedUrlDownloadInvite">コード入力用 URL</a> と招待コード <strong>@Model.GeneratedPassword</strong> を共有してください。</p>
+        <p>公開を停止するには、<a class="vv-link" asp-controller="Delete" asp-action="Index">URL 管理</a>からこの URL を削除してください。</p>
         <div class="uk-margin-medium" aria-hidden="true"></div>
         <p class="uk-text-lead uk-text-bold">2. 以下の本文をメールに貼り付けて相手先に送信</p>
         <button class="uk-button uk-button-default uk-text-bold" type="button" data-copy-target="textbody"><span class="material-symbols-rounded app-icon" aria-hidden="true">content_copy</span>&nbsp;以下の本文をクリップボードにコピーする</button>

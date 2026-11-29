@@ -105,6 +105,26 @@ try {
   }
   assert.ok(ready, `Synthetic server did not start: ${diagnostic}`);
   const page = await context.newPage();
+  const linkAppearance = (link) =>
+    link.evaluate((element) => {
+      const style = getComputedStyle(element);
+      const { width, height } = element.getBoundingClientRect();
+      return {
+        background: style.backgroundColor,
+        color: style.color,
+        decoration: style.textDecorationLine,
+        size: [width, height, style.fontSize, style.fontWeight],
+      };
+    });
+  const tokenColor = (token) =>
+    page.evaluate((name) => {
+      const sample = document.createElement('span');
+      sample.style.color = 'var(' + name + ')';
+      document.body.append(sample);
+      const color = getComputedStyle(sample).color;
+      sample.remove();
+      return color;
+    }, token);
   const client = await context.newCDPSession(page);
   await client.send('WebAuthn.enable');
   const { authenticatorId } = await client.send(
@@ -150,6 +170,70 @@ try {
       path: path.join(output, `login-sso-${theme}.png`),
       animations: 'disabled',
     });
+    for (const name of ['Google Workspace でログイン', 'ソースコード']) {
+      const link = page.getByRole('link', { name, exact: true });
+      await page.mouse.move(0, 0);
+      const before = await linkAppearance(link);
+      await link.hover();
+      const hovered = await linkAppearance(link);
+      assert.equal(hovered.decoration, 'none');
+      assert.deepEqual(hovered.size, before.size);
+      if (name === 'ソースコード') {
+        assert.equal(
+          hovered.background,
+          await tokenColor('--color-primary-subtle'),
+        );
+        assert.notEqual(hovered.background, before.background);
+      }
+    }
+    await page.getByRole('link', { name: 'ソースコード', exact: true }).focus();
+    await page.keyboard.press('Tab');
+    const terms = page.getByRole('link', { name: '使用条件', exact: true });
+    assert.ok(
+      await terms.evaluate(
+        (element) =>
+          element.matches(':focus-visible') &&
+          getComputedStyle(element).outlineStyle !== 'none',
+      ),
+      `${theme}: missing keyboard focus on the footer link`,
+    );
+    assert.equal(
+      (await linkAppearance(terms)).background,
+      await tokenColor('--color-primary-subtle'),
+    );
+    const alert = await page.evaluateHandle(() => {
+      const element = document.createElement('div');
+      element.className = 'uk-alert';
+      const anchor = document.createElement('a');
+      anchor.className = 'vv-link vv-link-underlined';
+      anchor.href = '#main-content';
+      anchor.textContent = '下線を維持する検証用リンク';
+      element.append(anchor);
+      document.querySelector('main').append(element);
+      return element;
+    });
+    const alertLink = page.getByRole('link', {
+      name: '下線を維持する検証用リンク',
+    });
+    assert.equal(
+      await alertLink.evaluate(
+        (element) => getComputedStyle(element).textDecorationLine,
+      ),
+      'underline',
+    );
+    await alertLink.hover();
+    assert.equal(
+      await alertLink.evaluate(
+        (element) => getComputedStyle(element).textDecorationLine,
+      ),
+      'underline',
+    );
+    assert.equal(
+      (await linkAppearance(alertLink)).background,
+      await tokenColor('--color-primary-subtle'),
+    );
+    await alert.evaluate((element) => element.remove());
+    await alert.dispose();
     for (const width of [1440, 320]) {
       await page.setViewportSize({ width, height: 1100 });
       assert.ok(
@@ -339,6 +423,19 @@ try {
   assert.equal(await sizeButton('中').getAttribute('aria-pressed'), 'true');
   for (const theme of ['ライト', 'ダーク']) {
     await themes.getByRole('button', { name: theme, exact: true }).click();
+    const current = mainNav.getByRole('link', { name: '共有エクスプローラー' });
+    const send = mainNav.getByRole('link', { name: 'ファイルを送る' });
+    const headerHover = await tokenColor('--color-primary-hover');
+    assert.equal(await current.getAttribute('aria-current'), 'page');
+    assert.equal((await linkAppearance(current)).background, headerHover);
+    const before = await linkAppearance(send);
+    await send.hover();
+    const hovered = await linkAppearance(send);
+    assert.equal(hovered.background, headerHover);
+    assert.equal(hovered.color, await tokenColor('--color-on-fill'));
+    assert.equal(hovered.decoration, 'none');
+    assert.deepEqual(hovered.size, before.size);
+    assert.equal((await linkAppearance(current)).background, headerHover);
     for (const [label, scale] of [
       ['小', 0.875],
       ['大', 1.125],
@@ -478,6 +575,7 @@ try {
           '3tabs',
           'light-dark-1440-320-no-overflow',
           'keyboard',
+          'sharedLinkHoverLightDarkAndKeyboard',
           'noJS',
           'custom404',
           'expiredPasswordSessionReturn',

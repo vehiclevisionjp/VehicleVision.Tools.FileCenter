@@ -43,7 +43,7 @@ SPDX-License-Identifier: Apache-2.0
             <form asp-action="GuestLink" asp-route-id="@Model.Site.Id" asp-route-folderId="@Model.ParentId" asp-route-q="@Model.Query" method="post" class="drive-inline-form uk-margin"><input type="hidden" name="enable" value="true" /><label class="uk-form-label" for="guest-days">有効日数</label><input class="uk-input uk-form-width-small" id="guest-days" name="days" type="number" min="1" max="365" value="7" required /><button class="uk-button uk-button-primary" type="submit">@(Model.GuestUrl == null ? "受付リンクを発行" : "リンクを更新して再発行")</button></form>
             @if (Model.GuestUrl != null) { <form asp-action="GuestLink" asp-route-id="@Model.Site.Id" asp-route-folderId="@Model.ParentId" asp-route-q="@Model.Query" method="post" data-confirm-submit="ゲスト受付リンクを無効にしますか？"><input type="hidden" name="enable" value="false" /><input type="hidden" name="days" value="1" /><button class="uk-button uk-button-danger" type="submit">受付を停止する</button></form> }
             @if (Model.LegacyResult != null) {
-                <hr /><h4>従来のゲスト領域</h4><p><a href="@Model.LegacyResult.GeneratedUrlUploadDir">従来のゲストアップロード画面を開く</a></p><p><a href="@Model.LegacyResult.GeneratedUrlDirAuthCredentialDirect">従来のダウンロード画面を開く</a></p><p class="uk-text-meta">従来の公開URLは、このサイトの受付リンクとは別です。</p>
+                <hr /><h4>従来のゲスト領域</h4><p><a class="vv-link" href="@Model.LegacyResult.GeneratedUrlUploadDir">従来のゲストアップロード画面を開く</a></p><p><a class="vv-link" href="@Model.LegacyResult.GeneratedUrlDirAuthCredentialDirect">従来のダウンロード画面を開く</a></p><p class="uk-text-meta">従来の公開URLは、このサイトの受付リンクとは別です。</p>
             }
         </section>
     </div>

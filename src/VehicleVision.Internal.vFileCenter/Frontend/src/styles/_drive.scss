@@ -72,9 +72,9 @@
     color: var(--color-text-muted);
     text-decoration: none;
 
-    &:hover {
+    &:is(:hover, :focus-visible) {
       color: var(--color-primary-text);
-      background: var(--color-bg);
+      background-color: var(--color-primary-subtle);
     }
 
     &.is-current,
@@ -225,9 +225,9 @@
   color: var(--color-text);
   overflow-wrap: anywhere;
 
-  &:hover {
-    color: var(--color-primary-hover);
-    background: var(--color-primary-subtle);
+  &:is(:hover, :focus-visible) {
+    color: var(--color-primary-text);
+    background-color: var(--color-primary-subtle);
     text-decoration: none;
   }
 }

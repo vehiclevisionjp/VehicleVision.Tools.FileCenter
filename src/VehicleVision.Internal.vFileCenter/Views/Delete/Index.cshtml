@@ -19,7 +19,7 @@
                 {
                     <tr>
                         <td>@(entry.Kind == "send" ? "送る" : "受け取る")</td>
-                        <td class="uk-text-break"><strong>@entry.Label</strong><br /><a href="@entry.Url" rel="noreferrer">@entry.Url</a></td>
+                        <td class="uk-text-break"><strong>@entry.Label</strong><br /><a class="vv-link" href="@entry.Url" rel="noreferrer">@entry.Url</a></td>
                         <td>@entry.CreatedUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</td>
                         <td><a class="uk-button uk-button-default uk-button-small" asp-action="Confirm" asp-route-kind="@entry.Kind" asp-route-id="@entry.Id">削除</a></td>
                     </tr>
@@ -28,6 +28,6 @@
             </table>
         </div>
     }
-    <p><a asp-action="Code">以前の URL を削除コードで停止</a></p>
+    <p><a class="vv-link" asp-action="Code">以前の URL を削除コードで停止</a></p>
 </div>
 </section>

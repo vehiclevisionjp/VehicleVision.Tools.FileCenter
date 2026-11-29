@@ -55,5 +55,5 @@
             <form asp-action="Change" method="post"><input type="hidden" name="grant" value="@Model.Grant" /><input type="hidden" name="operation" value="@Model.Operation" /><input type="hidden" name="target" value="@Model.Target" /><label for="confirmed-name">名前（削除時は変更しません）</label><input id="confirmed-name" class="uk-input" name="name" value="@Model.Name" maxlength="100" /><button type="submit" class="uk-button uk-button-primary">@(Model.Operation == "remove" ? "パスキーを削除する" : "名前を変更する")</button></form>
         }
     }
-    <a asp-controller="Explorer" asp-action="Index">共有エクスプローラーに戻る</a>
+    <a class="vv-link" asp-controller="Explorer" asp-action="Index">共有エクスプローラーに戻る</a>
 </div>
