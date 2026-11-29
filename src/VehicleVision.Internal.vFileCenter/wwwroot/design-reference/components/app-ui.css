@@ -18,6 +18,26 @@
 .vv-icon-btn:hover { background: var(--color-primary-subtle); }
 .vv-icon-btn > [class^="material-symbols-"] { font-size: 20px; }   /* アイコンフォント(app-icons.css)を使うとき。色は文字色(currentColor)を引き継ぐ */
 
+/* ---------- リンク ---------- */
+a.vv-link {
+  color: var(--color-primary-text);
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+}
+a.vv-link:is(:hover, :focus-visible) {
+  color: var(--color-primary-text);
+  background-color: var(--color-primary-subtle);
+  text-decoration: none;
+}
+a.vv-link.vv-link-underlined {
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+a.vv-btn:hover { text-decoration: none; }
+a:is(.vv-btn-primary, .vv-btn-danger):hover { color: var(--color-on-fill); }
+a.vv-btn-secondary:hover { color: var(--color-primary-text); }
+a.vv-btn-accent:hover { color: var(--color-on-accent); }
+
 /* ---------- フォーム ---------- */
 .vv-field { display: grid; gap: var(--space-1); margin: 0 0 var(--space-4); }
 .vv-label { font-size: var(--fs-sm); font-weight: 700; color: var(--color-text); }
@@ -83,7 +103,7 @@
 .vv-sidebar { padding: var(--space-4) var(--space-3); background: var(--color-surface); border-right: 1px solid var(--color-border); }
 .vv-nav { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
 .vv-nav a { display: block; padding: var(--space-2) var(--space-3); font-size: var(--fs-sm); line-height: var(--leading-body); color: var(--color-text); text-decoration: none; border-radius: var(--radius-sm); }
-.vv-nav a:hover { background: var(--color-bg); }
+.vv-nav a:is(:hover, :focus-visible) { color: var(--color-primary-text); background: var(--color-primary-subtle); text-decoration: none; }
 .vv-nav a[aria-current="page"] { font-weight: 700; color: var(--color-primary-text); background: var(--color-primary-subtle); box-shadow: inset 4px 0 0 var(--color-primary-text); }
 .vv-main { min-width: 0; padding: var(--space-6); }
 .vv-tabs { display: flex; gap: var(--space-1); margin: 0 0 var(--space-4); border-bottom: 1px solid var(--color-border); }

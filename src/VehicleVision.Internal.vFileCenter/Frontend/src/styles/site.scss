@@ -113,10 +113,6 @@ textarea {
   white-space: nowrap;
 }
 
-.app-account-toggle:hover .app-account-name {
-  text-decoration: underline;
-}
-
 .app-header .app-account-menu {
   width: min(15rem, calc(100vw - 2rem));
   padding: var(--space-2);
@@ -129,7 +125,8 @@ textarea {
     color: var(--color-text);
   }
 
-  a:focus-visible {
+  a:is(:hover, :focus-visible) {
+    color: var(--color-primary-text);
     outline-color: var(--color-primary-text);
   }
 }
@@ -153,9 +150,20 @@ textarea {
   text-decoration: none;
 }
 
-.app-header .app-nav-links a:hover,
+.app-header .app-navbar :is(.app-brand, .app-header-login, .app-nav-links a) {
+  color: var(--color-on-fill);
+}
+
+.app-header
+  .app-navbar
+  :is(.app-brand, .app-header-login, .app-nav-links a, .app-account-toggle):is(
+    :hover,
+    :focus-visible
+  ),
 .app-header .app-nav-links a[aria-current='page'] {
-  background: var(--color-primary-hover);
+  color: var(--color-on-fill);
+  background-color: var(--color-primary-hover);
+  border-radius: var(--radius-sm);
 }
 
 .app-header .app-menu-toggle {

@@ -21,13 +21,13 @@ SPDX-License-Identifier: Apache-2.0
 <div class="uk-card uk-card-default app-card vv-card">
     <div class="app-content">
         <p class="uk-text-lead uk-text-bold">1. 自動生成されたゲストアップロード領域 URL</p>
-        <p class="uk-text-bold"><a href="@Model.GeneratedUrlUploadDir">@Model.GeneratedUrlUploadDir</a></p>
+        <p class="uk-text-bold"><a class="vv-link" href="@Model.GeneratedUrlUploadDir">@Model.GeneratedUrlUploadDir</a></p>
         @if (!string.IsNullOrEmpty(Model.GeneratedUrlUploadInvite))
         {
-            <p>招待コードを別に渡す場合は、<a href="@Model.GeneratedUrlUploadInvite">コード入力用 URL</a> と招待コード <strong>@Model.GeneratedInboxUploadPassword</strong> を共有してください。</p>
+            <p>招待コードを別に渡す場合は、<a class="vv-link" href="@Model.GeneratedUrlUploadInvite">コード入力用 URL</a> と招待コード <strong>@Model.GeneratedInboxUploadPassword</strong> を共有してください。</p>
         }
         <p>上記の URL を、ファイルをアップロードしてもらいたい相手にメール等でお伝えください。以下の「本文」を利用すると便利です。</p>
-        <p>受付を終了するには、<a asp-controller="Delete" asp-action="Index">URL 管理</a>でこの URL を削除してください。</p>
+        <p>受付を終了するには、<a class="vv-link" asp-controller="Delete" asp-action="Index">URL 管理</a>でこの URL を削除してください。</p>
         <div class="uk-margin-medium" aria-hidden="true"></div>
         <p class="uk-text-lead uk-text-bold">2. 以下の本文をメールに貼り付けて、アップロードを依頼したい相手に送信します。</p>
         <button class="uk-button uk-button-default uk-text-bold" type="button" data-copy-target="textbody"><span class="material-symbols-rounded app-icon" aria-hidden="true">content_copy</span>&nbsp;以下の本文をクリップボードにコピーする</button>

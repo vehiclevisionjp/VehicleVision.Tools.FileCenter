@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 <section data-vv-text-content>
 <div class="drive-heading vv-page-head"><h1>CSVアカウント一括インポート</h1><div class="vv-page-actions"><a class="uk-button uk-button-default" asp-controller="Administration" asp-action="Index">ユーザー管理へ</a><partial name="_TextSizeControls" /></div></div><partial name="_DriveNotice" />
 <div class="uk-card uk-card-default app-card vv-card"><p>UTF-8のCSVを選択すると、取り込む前に内容とエラーを確認できます。1回5000行・2MB以内です。</p>
-    <p><a asp-action="Template">CSVテンプレートをダウンロード</a></p>
+    <p><a class="vv-link" asp-action="Template">CSVテンプレートをダウンロード</a></p>
     <form asp-action="Preview" method="post" enctype="multipart/form-data" data-submit-once>
         <div class="uk-margin"><label class="uk-form-label" for="account-csv">CSVファイル</label><input id="account-csv" name="csv" type="file" accept=".csv,text/csv" required /></div>
         <div class="uk-margin"><label><input class="uk-checkbox" type="checkbox" name="updateExisting" value="true" /> 同じユーザーIDの既存アカウントを更新する（管理者アカウントを除く）</label></div>

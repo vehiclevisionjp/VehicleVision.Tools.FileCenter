@@ -3,5 +3,9 @@
 // Do not define a second application palette or font stack here.
 
 @import 'uikit/src/scss/variables-theme';
+
+// Keep each link's decoration when UIkit applies its hover color.
+$base-link-hover-text-decoration: null;
+
 @import 'uikit/src/scss/mixins-theme';
 @import 'uikit/src/scss/uikit-theme';

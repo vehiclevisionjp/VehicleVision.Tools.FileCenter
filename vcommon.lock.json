@@ -3,8 +3,8 @@
   "repository": "vehiclevisionjp/VehicleVision.Internal.vCommon",
   "commit": "5e1e90afef6c96d5104383bc37f0d7b1fa59cdeb",
   "designRepository": "vehiclevisionjp/VehicleVision.DesignReference",
-  "designCommit": "cbea7a2348cbd2709a5764cb1fc7a150fe9b3c32",
+  "designCommit": "2f02f674c5f218d5070b3624feb3bb34d46c3f91",
   "uikitVersion": "3.25.31",
   "productDesignCommit": "9ad346286f11151d0114560e95d2a2c365c41a31",
-  "designToolsCommit": "f2bcfe77333d9650183dd31cf80493fcae818394"
+  "designToolsCommit": "eb53086aab643109ce6c5c59eb2a3f210afa7c03"
 }
