@@ -3,9 +3,9 @@ Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
 SPDX-License-Identifier: Apache-2.0
 *@
 @model DriveSite
-@{ Page.Title = "サイトの削除"; }
+@{ Page.Title = "サイトの削除"; ViewData["TextSize"] = true; }
 
-<section class="drive-auth-card uk-card uk-card-default app-card vv-card" aria-labelledby="delete-site-title">
+<section class="drive-auth-card uk-card uk-card-default app-card vv-card" aria-labelledby="delete-site-title" data-vv-text-content>
     <h1 id="delete-site-title">サイトを削除しますか？</h1>
     <p>「@Model.Name」のファイルとフォルダにアクセスできなくなり、共有とゲスト受付が停止します。</p>
     <p>アプリの画面からは復元できません。</p>

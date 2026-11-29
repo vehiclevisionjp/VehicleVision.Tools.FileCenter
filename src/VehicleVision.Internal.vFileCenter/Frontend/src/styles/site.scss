@@ -171,11 +171,26 @@ textarea {
   margin-inline: auto;
 }
 
-.app-main > h1 {
+.app-main > h1,
+.app-text-page-head > h1 {
   font-size: 1.5rem;
   line-height: 1.5;
   margin: 0 0 1.75rem;
   font-weight: 600;
+}
+
+.app-text-page-head {
+  margin-bottom: 1.75rem;
+
+  > h1 {
+    margin: 0;
+    font-size: calc(1.5rem * var(--vv-text-scale, 1));
+  }
+}
+
+[data-vv-text-content] .uk-text-meta,
+body:not(.app-explorer) [data-vv-text-content] .uk-table th {
+  font-size: calc(0.875rem * var(--vv-text-scale, 1));
 }
 
 .app-card {

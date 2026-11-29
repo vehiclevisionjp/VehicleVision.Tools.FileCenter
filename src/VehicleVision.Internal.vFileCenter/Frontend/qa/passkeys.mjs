@@ -229,6 +229,10 @@ try {
     passwordDestination,
   );
   assert.equal(
+    await page.getByRole('group', { name: '文字サイズ' }).count(),
+    0,
+  );
+  assert.equal(
     await page
       .getByText('ログイン後に「共有エクスプローラー」を開きます。')
       .count(),
@@ -308,6 +312,58 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 });
   await themes.getByRole('button', { name: 'ダーク' }).click();
   await page.evaluate(() => document.fonts.ready);
+  const textSize = page.getByRole('group', { name: '文字サイズ' });
+  const sizeButton = (name) =>
+    textSize.getByRole('button', { name, exact: true });
+  const fontSize = (locator) =>
+    locator.evaluate((element) =>
+      parseFloat(getComputedStyle(element).fontSize),
+    );
+  const explorerTitle = page.getByRole('heading', {
+    name: '共有エクスプローラー',
+  });
+  const bodyText = page.locator('.drive-empty p');
+  const sidebarLink = page.getByRole('link', {
+    name: 'サイト一覧',
+    exact: true,
+  });
+  const mediumSizes = await Promise.all([
+    fontSize(explorerTitle),
+    fontSize(bodyText),
+  ]);
+  const navSizes = await Promise.all([
+    fontSize(mainNav),
+    fontSize(sidebarLink),
+  ]);
+  assert.deepEqual(mediumSizes, [28, 16]);
+  assert.equal(await sizeButton('中').getAttribute('aria-pressed'), 'true');
+  for (const theme of ['ライト', 'ダーク']) {
+    await themes.getByRole('button', { name: theme, exact: true }).click();
+    for (const [label, scale] of [
+      ['小', 0.875],
+      ['大', 1.125],
+      ['中', 1],
+    ]) {
+      const button = sizeButton(label);
+      await button.press('Space');
+      assert.equal(await button.getAttribute('aria-pressed'), 'true');
+      assert.ok(
+        await button.evaluate((element) => document.activeElement === element),
+      );
+      assert.deepEqual(
+        await Promise.all([fontSize(explorerTitle), fontSize(bodyText)]),
+        mediumSizes.map((size) => size * scale),
+      );
+      assert.deepEqual(
+        await Promise.all([fontSize(mainNav), fontSize(sidebarLink)]),
+        navSizes,
+      );
+    }
+  }
+  await sizeButton('大').click();
+  await page.reload();
+  assert.equal(await sizeButton('大').getAttribute('aria-pressed'), 'true');
+  assert.equal(await fontSize(explorerTitle), 31.5);
   await page.evaluate(() => document.activeElement.blur());
   await page.screenshot({
     path: path.join(output, 'header-authenticated-dark.png'),
@@ -320,6 +376,12 @@ try {
   const siteUrl = page.url();
   for (const width of [1440, 320]) {
     await page.setViewportSize({ width, height: 900 });
+    assert.equal(await sizeButton('大').getAttribute('aria-pressed'), 'true');
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
     const share = page.getByRole('link', { name: '共有', exact: true });
     await share.click();
     const sharingDialog = page.getByRole('dialog', {
@@ -329,6 +391,13 @@ try {
     await sharingDialog
       .getByRole('heading', { name: 'ゲストアップロード受付' })
       .waitFor();
+    assert.equal(await fontSize(sharingDialog.locator('h2')), 22.5);
+    assert.equal(
+      await fontSize(
+        sharingDialog.getByRole('cell', { name: '所有者', exact: true }),
+      ),
+      15.75,
+    );
     assert.ok(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -412,6 +481,7 @@ try {
           'noJS',
           'custom404',
           'expiredPasswordSessionReturn',
+          'workTextSizeDefaultKeyboardLightDarkPersistenceAndNarrow',
           'sharingDialogAndFocusReturn',
           'passkeyReturnUrl',
           'passwordFresh',
