@@ -9,6 +9,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.ServiceModel.Security;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ITfoxtec.Identity.Saml2;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -41,7 +42,8 @@ public sealed class DriveSamlReplayCache(IDbContextFactory<DriveDbContext> facto
 public sealed class DriveSaml(DriveAuthSettingsStore store, DriveSamlReplayCache replay, IDbContextFactory<DriveDbContext> factory)
 {
     public const string Provider = "Saml2";
-    public sealed record PendingRequest(string RequestId, string CookieHash, string ReturnUrl, string Acs, string Issuer);
+    public sealed record PendingRequest(string RequestId, string CookieHash, string ReturnUrl, string Acs, string Issuer,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExpectedSubject = null);
 
     public Saml2Configuration Configuration()
     {
@@ -79,13 +81,13 @@ public sealed class DriveSaml(DriveAuthSettingsStore store, DriveSamlReplayCache
 
     public static string ProviderKey(string issuer, string subject) => Hash(issuer + "|" + subject);
 
-    public string Begin(HttpResponse response, string requestId, string returnUrl)
+    public string Begin(HttpResponse response, string requestId, string returnUrl, string? expectedSubject = null)
     {
         string key = Guid.NewGuid().ToString("N");
         string secret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         using var db = factory.CreateDbContext();
         db.SamlRequests.Where(x => x.ExpiresUtc <= DateTime.UtcNow).ExecuteDelete();
-        db.SamlRequests.Add(new DriveSamlRequestState { Id = key, StateJson = JsonSerializer.Serialize(new PendingRequest(requestId, Hash(secret), returnUrl, Acs, store.Current.SamlIdpIssuer)), ExpiresUtc = DateTime.UtcNow.AddMinutes(5) });
+        db.SamlRequests.Add(new DriveSamlRequestState { Id = key, StateJson = JsonSerializer.Serialize(new PendingRequest(requestId, Hash(secret), returnUrl, Acs, store.Current.SamlIdpIssuer, expectedSubject)), ExpiresUtc = DateTime.UtcNow.AddMinutes(5) });
         db.SaveChanges();
         response.Cookies.Append("VV.Saml." + key, secret, new CookieOptions { HttpOnly = true, Secure = true, SameSite = SameSiteMode.None, MaxAge = TimeSpan.FromMinutes(5), IsEssential = true, Path = "/Saml" });
         return key;
