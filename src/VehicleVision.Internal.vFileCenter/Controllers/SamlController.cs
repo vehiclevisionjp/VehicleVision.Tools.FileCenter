@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System;
+using System.Net.Mail;
 using System.Security.Authentication;
 using System.Text;
 using System.Threading.Tasks;
@@ -12,6 +13,7 @@ using ITfoxtec.Identity.Saml2.Schemas;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
 using VehicleVision.Internal.vFileCenter.Data;
 using VehicleVision.Internal.vFileCenter.Services;
@@ -39,7 +41,16 @@ public sealed class SamlController(DriveSaml saml, DriveSamlLauncher launcher, D
         var request = new Saml2AuthnRequest(config) { AssertionConsumerServiceUrl = new Uri(saml.Acs) };
         var state = saml.Begin(Response, request.IdAsString, returnUrl, expectedSubject);
         var binding = new Saml2RedirectBinding { RelayState = state };
-        return binding.Bind(request).ToActionResult();
+        var start = binding.Bind(request).ToActionResult();
+        // Google reuses the selected account's session when given its verified NameID.
+        // Append this hint after binding so the signed SAML parameters stay intact.
+        if (expectedSubject is not null && MailAddress.TryCreate(expectedSubject, out var account) && account.Address == expectedSubject &&
+            start is RedirectResult redirect && Uri.TryCreate(redirect.Url, UriKind.Absolute, out var destination) &&
+            destination.Scheme == Uri.UriSchemeHttps && destination.IsDefaultPort && destination.UserInfo.Length == 0 &&
+            destination.Host is "accounts.google.com" or "www.accounts.google.com" &&
+            destination.AbsolutePath == "/o/saml2/idp" && !QueryHelpers.ParseQuery(destination.Query).ContainsKey("login_hint"))
+            return Redirect(QueryHelpers.AddQueryString(redirect.Url, "login_hint", expectedSubject));
+        return start;
     }
 
     [HttpPost("Acs"), IgnoreAntiforgeryToken, RequestSizeLimit(1048576)]

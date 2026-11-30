@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.TestHost;
@@ -267,7 +268,37 @@ public class DriveSamlTests
         return new(settings, new(factory), factory);
     }
 
-    private static async Task<WebApplication> StartJitApp(DriveTestFixture f, X509Certificate2 certificate, bool enabled)
+    [Fact]
+    public async Task GoogleLauncherCarriesTheVerifiedAccountIntoTheSecondRequest()
+    {
+        const string subject = "launcher+test@example.test";
+        await using var f = new DriveTestFixture();
+        using var certificate = Certificate();
+        await using var app = await StartJitApp(f, certificate, enabled: true,
+            ssoUrl: "https://accounts.google.com/o/saml2/idp?idpid=fixture");
+        using var client = app.GetTestClient();
+        using var landing = await PostLauncher(client, EncodeResponse(certificate, subject: subject, requestId: null));
+        Assert.Equal(HttpStatusCode.OK, landing.StatusCode);
+        var launcher = Assert.Single(landing.Headers.GetValues("Set-Cookie"),
+            cookie => cookie.StartsWith("__Host-vfilecenter-saml-launch="));
+
+        using var start = await ContinueLauncher(client, launcher.Split(';')[0]);
+        Assert.Equal(HttpStatusCode.Redirect, start.StatusCode);
+        var destination = start.Headers.Location!;
+        Assert.Equal("accounts.google.com", destination.Host);
+        var query = QueryHelpers.ParseQuery(destination.Query);
+        Assert.Equal(subject, Assert.Single(query["login_hint"]));
+        Assert.Equal("fixture", Assert.Single(query["idpid"]));
+        Assert.NotEmpty(Assert.Single(query["SAMLRequest"])!);
+        Assert.NotEmpty(Assert.Single(query["RelayState"])!);
+
+        using var direct = await client.GetAsync("https://files.example.test/Saml/Login?returnUrl=%2FExplorer");
+        Assert.Equal(HttpStatusCode.Redirect, direct.StatusCode);
+        Assert.False(QueryHelpers.ParseQuery(direct.Headers.Location!.Query).ContainsKey("login_hint"));
+    }
+
+    private static async Task<WebApplication> StartJitApp(DriveTestFixture f, X509Certificate2 certificate, bool enabled,
+        string ssoUrl = "https://idp.example.test/login")
     {
         Directory.CreateDirectory(f.Paths.IdentityDirectory);
         var connection = new SqliteConnectionStringBuilder
@@ -294,7 +325,7 @@ public class DriveSamlTests
             SamlEntityId = "https://files.example.test/Saml/Metadata",
             SamlPublicBaseUrl = "https://files.example.test",
             SamlIdpIssuer = "https://idp.example.test",
-            SamlSsoUrl = "https://idp.example.test/login",
+            SamlSsoUrl = ssoUrl,
             SamlCertificatePem = certificate.ExportCertificatePem()
         });
         app.UseSession();
