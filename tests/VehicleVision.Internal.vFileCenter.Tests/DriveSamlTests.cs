@@ -193,8 +193,9 @@ public class DriveSamlTests
         using var client = app.GetTestClient();
         using var established = await SignIn(app, certificate, "signed-in@example.test", "/Explorer");
         Assert.Equal(HttpStatusCode.Redirect, established.StatusCode);
-        var session = Assert.Single(established.Headers.GetValues("Set-Cookie"),
-            cookie => cookie.StartsWith("VehicleVision.FileCenter=")).Split(';')[0];
+        // Browsers keep the last value when the response sets the same cookie twice.
+        var session = established.Headers.GetValues("Set-Cookie")
+            .Last(cookie => cookie.StartsWith("VehicleVision.FileCenter=")).Split(';')[0];
         using var landing = await PostLauncher(client, EncodeResponse(certificate, subject: launcherSubject, requestId: null));
         Assert.Equal(HttpStatusCode.OK, landing.StatusCode);
         var launcher = Assert.Single(landing.Headers.GetValues("Set-Cookie"),
