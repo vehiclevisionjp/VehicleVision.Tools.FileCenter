@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -106,6 +107,119 @@ public class DriveSamlTests
     }
 
     [Theory]
+    [InlineData("launcher@example.test", HttpStatusCode.Redirect)]
+    [InlineData("other@example.test", HttpStatusCode.BadRequest)]
+    public async Task LauncherStartsBrowserBoundSamlAndRequiresTheSameAccount(string callbackSubject, HttpStatusCode expected)
+    {
+        await using var f = new DriveTestFixture();
+        using var certificate = Certificate();
+        await using var app = await StartJitApp(f, certificate, enabled: true);
+        using var client = app.GetTestClient();
+        using var scope = app.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<DriveUser>>();
+        var signed = EncodeResponse(certificate, subject: "launcher@example.test", requestId: null);
+        using var landing = await PostLauncher(client, signed);
+        Assert.Equal(HttpStatusCode.SeeOther, landing.StatusCode);
+        Assert.Equal("/Saml/Confirm", landing.Headers.Location?.OriginalString);
+        Assert.Empty(await landing.Content.ReadAsStringAsync());
+        var cookies = landing.Headers.GetValues("Set-Cookie");
+        var launcher = Assert.Single(cookies, cookie => cookie.StartsWith("__Host-vfilecenter-saml-launch="));
+        Assert.Contains("samesite=lax", launcher, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(cookies, cookie => cookie.StartsWith("VehicleVision.FileCenter="));
+        Assert.Empty(await users.Users.ToListAsync());
+
+        using var otherBrowser = await client.GetAsync("https://files.example.test/Saml/Confirm");
+        Assert.Equal(HttpStatusCode.BadRequest, otherBrowser.StatusCode);
+        var browserCookie = launcher.Split(';')[0];
+        using var start = await ContinueLauncher(client, landing, browserCookie);
+        Assert.Equal(HttpStatusCode.Redirect, start.StatusCode);
+        Assert.Equal("idp.example.test", start.Headers.Location?.Host);
+        var correlation = Assert.Single(start.Headers.GetValues("Set-Cookie"), cookie => cookie.StartsWith("VV.Saml."));
+        Assert.DoesNotContain(start.Headers.GetValues("Set-Cookie"), cookie => cookie.StartsWith("VehicleVision.FileCenter="));
+        using var repeated = await ContinueLauncher(client, landing, browserCookie);
+        Assert.Equal(HttpStatusCode.BadRequest, repeated.StatusCode);
+        Assert.Empty(await users.Users.ToListAsync());
+
+        var correlationCookie = correlation.Split(';')[0];
+        var state = correlationCookie.Split('=')[0]["VV.Saml.".Length..];
+        var stored = await scope.ServiceProvider.GetRequiredService<DriveDbContext>().SamlRequests.FindAsync(state);
+        var pending = JsonSerializer.Deserialize<DriveSaml.PendingRequest>(Assert.IsType<DriveSamlRequestState>(stored).StateJson)!;
+        using var callback = new HttpRequestMessage(HttpMethod.Post, "https://files.example.test/Saml/Acs");
+        callback.Headers.Add("Cookie", correlationCookie);
+        callback.Content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["RelayState"] = state,
+            ["SAMLResponse"] = EncodeResponse(certificate, subject: callbackSubject, requestId: pending.RequestId)
+        });
+        using var completed = await client.SendAsync(callback);
+        Assert.Equal(expected, completed.StatusCode);
+        if (expected == HttpStatusCode.Redirect)
+        {
+            Assert.Equal("/Explorer", completed.Headers.Location?.OriginalString);
+            Assert.Contains(completed.Headers.GetValues("Set-Cookie"), cookie => cookie.StartsWith("VehicleVision.FileCenter="));
+            Assert.Empty(await users.GetRolesAsync(Assert.Single(await users.Users.ToListAsync())));
+        }
+        else
+        {
+            Assert.False(completed.Headers.Contains("Set-Cookie"));
+            Assert.Empty(await users.Users.ToListAsync());
+        }
+
+        using var repeatedResponse = await PostLauncher(client, signed);
+        Assert.Equal(HttpStatusCode.BadRequest, repeatedResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task LauncherRequiresThePinnedSigningCertificate()
+    {
+        await using var f = new DriveTestFixture();
+        using var certificate = Certificate();
+        using var otherCertificate = Certificate();
+        await using var app = await StartJitApp(f, certificate, enabled: true);
+        using var client = app.GetTestClient();
+        using var response = await PostLauncher(client, EncodeResponse(otherCertificate, requestId: null));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+    }
+
+    [Theory]
+    [InlineData("signed-in@example.test", true)]
+    [InlineData("other@example.test", false)]
+    public async Task LauncherReusesOnlyTheMatchingActiveSession(string launcherSubject, bool sameAccount)
+    {
+        await using var f = new DriveTestFixture();
+        using var certificate = Certificate();
+        await using var app = await StartJitApp(f, certificate, enabled: true);
+        using var client = app.GetTestClient();
+        using var established = await SignIn(app, certificate, "signed-in@example.test", "/Explorer");
+        Assert.Equal(HttpStatusCode.Redirect, established.StatusCode);
+        // Browsers keep the last value when the response sets the same cookie twice.
+        var session = established.Headers.GetValues("Set-Cookie")
+            .Last(cookie => cookie.StartsWith("VehicleVision.FileCenter=")).Split(';')[0];
+        using var landing = await PostLauncher(client, EncodeResponse(certificate, subject: launcherSubject, requestId: null));
+        Assert.Equal(HttpStatusCode.SeeOther, landing.StatusCode);
+        var launcher = Assert.Single(landing.Headers.GetValues("Set-Cookie"),
+            cookie => cookie.StartsWith("__Host-vfilecenter-saml-launch=")).Split(';')[0];
+        using var response = await ContinueLauncher(client, landing, session + "; " + launcher);
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.DoesNotContain(response.Headers.GetValues("Set-Cookie"),
+            cookie => cookie.StartsWith("VehicleVision.FileCenter="));
+        if (sameAccount)
+        {
+            Assert.Equal("/Explorer", response.Headers.Location?.OriginalString);
+            Assert.DoesNotContain(response.Headers.GetValues("Set-Cookie"), cookie => cookie.StartsWith("VV.Saml."));
+        }
+        else
+        {
+            Assert.Equal("idp.example.test", response.Headers.Location?.Host);
+            Assert.Contains(response.Headers.GetValues("Set-Cookie"), cookie => cookie.StartsWith("VV.Saml."));
+        }
+        using var scope = app.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<DriveUser>>();
+        Assert.Equal("signed-in@example.test", Assert.Single(await users.Users.ToListAsync()).Email);
+    }
+
+    [Theory]
     [InlineData(false, "employee@example.test", false)]
     [InlineData(true, "employee@other.test", false)]
     [InlineData(true, "employee@sub.example.test", false)]
@@ -153,7 +267,37 @@ public class DriveSamlTests
         return new(settings, new(factory), factory);
     }
 
-    private static async Task<WebApplication> StartJitApp(DriveTestFixture f, X509Certificate2 certificate, bool enabled)
+    [Fact]
+    public async Task GoogleLauncherCarriesTheVerifiedAccountIntoTheSecondRequest()
+    {
+        const string subject = "launcher+test@example.test";
+        await using var f = new DriveTestFixture();
+        using var certificate = Certificate();
+        await using var app = await StartJitApp(f, certificate, enabled: true,
+            ssoUrl: "https://accounts.google.com/o/saml2/idp?idpid=fixture");
+        using var client = app.GetTestClient();
+        using var landing = await PostLauncher(client, EncodeResponse(certificate, subject: subject, requestId: null));
+        Assert.Equal(HttpStatusCode.SeeOther, landing.StatusCode);
+        var launcher = Assert.Single(landing.Headers.GetValues("Set-Cookie"),
+            cookie => cookie.StartsWith("__Host-vfilecenter-saml-launch="));
+
+        using var start = await ContinueLauncher(client, landing, launcher.Split(';')[0]);
+        Assert.Equal(HttpStatusCode.Redirect, start.StatusCode);
+        var destination = start.Headers.Location!;
+        Assert.Equal("accounts.google.com", destination.Host);
+        var query = QueryHelpers.ParseQuery(destination.Query);
+        Assert.Equal(subject, Assert.Single(query["login_hint"]));
+        Assert.Equal("fixture", Assert.Single(query["idpid"]));
+        Assert.NotEmpty(Assert.Single(query["SAMLRequest"])!);
+        Assert.NotEmpty(Assert.Single(query["RelayState"])!);
+
+        using var direct = await client.GetAsync("https://files.example.test/Saml/Login?returnUrl=%2FExplorer");
+        Assert.Equal(HttpStatusCode.Redirect, direct.StatusCode);
+        Assert.False(QueryHelpers.ParseQuery(direct.Headers.Location!.Query).ContainsKey("login_hint"));
+    }
+
+    private static async Task<WebApplication> StartJitApp(DriveTestFixture f, X509Certificate2 certificate, bool enabled,
+        string ssoUrl = "https://idp.example.test/login")
     {
         Directory.CreateDirectory(f.Paths.IdentityDirectory);
         var connection = new SqliteConnectionStringBuilder
@@ -179,7 +323,7 @@ public class DriveSamlTests
             SamlEntityId = "https://files.example.test/Saml/Metadata",
             SamlPublicBaseUrl = "https://files.example.test",
             SamlIdpIssuer = "https://idp.example.test",
-            SamlSsoUrl = "https://idp.example.test/login",
+            SamlSsoUrl = ssoUrl,
             SamlCertificatePem = certificate.ExportCertificatePem()
         });
         app.UseSession();
@@ -228,12 +372,26 @@ public class DriveSamlTests
         return parsed;
     }
 
-    private static string EncodeResponse(X509Certificate2 certificate, string mistake = "", string subject = "subject-123", string requestId = "_request")
+    private static Task<HttpResponseMessage> PostLauncher(HttpClient client, string response) =>
+        client.PostAsync("https://files.example.test/Saml/Acs", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["RelayState"] = "https://idp.example.test/ignored",
+            ["SAMLResponse"] = response
+        }));
+
+    private static async Task<HttpResponseMessage> ContinueLauncher(HttpClient client, HttpResponseMessage landing, string cookies)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(new Uri("https://files.example.test"), landing.Headers.Location!));
+        request.Headers.Add("Cookie", cookies);
+        return await client.SendAsync(request);
+    }
+
+    private static string EncodeResponse(X509Certificate2 certificate, string mistake = "", string subject = "subject-123", string? requestId = "_request")
     {
         var response = new Saml2AuthnResponse(new Saml2Configuration { Issuer = mistake == "issuer" ? "https://untrusted.example.test" : "https://idp.example.test", SigningCertificate = certificate })
         {
             Destination = new Uri(mistake == "destination" ? "https://elsewhere.example.test/Saml/Acs" : "https://files.example.test/Saml/Acs"),
-            InResponseTo = new Saml2Id(mistake == "request" ? "_different-request" : requestId),
+            InResponseTo = requestId is null ? null : new Saml2Id(mistake == "request" ? "_different-request" : requestId),
             Status = Saml2StatusCodes.Success,
             ClaimsIdentity = new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, subject), new Claim(ClaimTypes.Name, "Sample") }, "test")
         };

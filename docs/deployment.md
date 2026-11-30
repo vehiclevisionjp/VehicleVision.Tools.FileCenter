@@ -99,7 +99,13 @@ Google WorkspaceにはカスタムSAMLアプリとして接続します。OIDC�
 
 SAML応答の署名、Issuer、Audience、ACS、要求ID、有効期限、ブラウザーとの対応、再利用を検証します。IdP証明書は管理者が設定した公開鍵に固定します。更新時は新しい証明書と有効期間を確認して設定を更新してください。IdP属性からの管理者権限・グループ自動付与は行いません。
 
-メタデータは `/Saml/Metadata` です。SP起点のログインを利用します。IdP起点の未要求応答は受け付けず、ログアウトはFileCenterのセッションのみを終了します。IdP全体のシングルログアウトは実装していません。
+メタデータは `/Saml/Metadata` です。vFileCenterから開始する通常ログインは、元のローカルURLとクエリへ戻ります。ログアウトはFileCenterのセッションのみを終了します。
+
+Google Workspaceのアプリランチャーも利用できます。Google管理コンソールのカスタムSAMLアプリで「署名付きの応答」をオンにし、既存のACS URL、SPエンティティIDとプライマリメールのNameIDを使います。ランチャーからの応答は、固定したIdP証明書による応答全体の署名、Issuer、Audience、ACS、アサーションの有効期限と再利用を検証します。
+
+署名検証後は案内画面を表示せず、HTTP 303でブラウザー照合へ移ります。同じGoogleアカウントに紐付く有効なvFileCenterセッションがあれば、ランチャーから共有エクスプローラーへ直接移動します。セッションがない場合や別のアカウントを選んだ場合は、同じブラウザーから通常のGoogle Workspace認証を自動で開始します。新しい認証要求との相関と、ランチャーで選んだアカウントとの一致を確認し、既存のアカウント紐付け、JIT許可ドメイン、二要素認証の設定を適用して共有エクスプローラーへ移動します。ランチャーの引き継ぎは同じブラウザーで2分間、一度だけ有効です。
+
+GoogleのSAML認証へ引き継ぐ際は、署名検証済みのメールアドレスを `login_hint` としてGoogleに渡します。選択済みのアカウントに有効なGoogleセッションがあれば、Googleはアカウント選択を省略できます。[Google Workspaceのログインヒント](https://knowledge.workspace.google.com/admin/apps/sso-sign-in-flow-when-using-login-hints)
 
 SP要求への署名や暗号化アサーション用のPFXが必要な場合は、各ノードの `Authentication.json` に `SamlSigningPfxPath` と `SamlSigningPfxPassword` を設定して再起動します。これらは管理画面・共有DBには保存しません。初期の一般認証設定はこのJSONからDBへ読み込み、その後のTOTPポリシーとSAML公開設定は管理画面から保存してノード間で共有します。初期化後にJSONを書き換えても、DB側の一般認証設定は上書きしません。
 
