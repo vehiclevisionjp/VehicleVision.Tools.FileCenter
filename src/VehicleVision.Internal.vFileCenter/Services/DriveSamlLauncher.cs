@@ -112,9 +112,14 @@ public sealed class DriveSamlLauncher(DriveSaml saml, DriveAuthSettingsStore set
 
     public bool Consume(HttpContext context, Confirmation pending, string? token)
     {
-        if (context.Request.Cookies[CookieName] is not { Length: 43 } nonce || token is not { Length: 43 } ||
-            !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(token), Encoding.UTF8.GetBytes(pending.Token)))
-            return false;
+        return token is { Length: 43 } &&
+            CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(token), Encoding.UTF8.GetBytes(pending.Token)) &&
+            Consume(context, pending);
+    }
+
+    public bool Consume(HttpContext context, Confirmation pending)
+    {
+        if (context.Request.Cookies[CookieName] is not { Length: 43 } nonce) return false;
         using var db = factory.CreateDbContext();
         var now = DateTime.UtcNow;
         var json = JsonSerializer.Serialize(pending);

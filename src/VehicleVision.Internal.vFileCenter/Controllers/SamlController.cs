@@ -72,11 +72,25 @@ public sealed class SamlController(DriveSaml saml, DriveSamlLauncher launcher, D
     }
 
     [HttpGet("Confirm")]
-    public IActionResult Confirm()
+    public async Task<IActionResult> Confirm()
     {
         Response.Headers["Referrer-Policy"] = "no-referrer";
-        if (!Request.IsHttps || !settings.Current.SamlEnabled) return BadRequest();
-        return launcher.Find(HttpContext) is { } pending ? View(pending) : ConfirmationExpired();
+        var auth = settings.Current;
+        if (!Request.IsHttps || !auth.SamlEnabled) return BadRequest();
+        var pending = launcher.Find(HttpContext);
+        if (pending is null || auth.SamlIdpIssuer != pending.Issuer) return ConfirmationExpired();
+
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            var linked = await users.FindByLoginAsync(DriveSaml.Provider, DriveSaml.ProviderKey(pending.Issuer, pending.NameId));
+            if (linked is { IsDisabled: false } && linked.Id == users.GetUserId(User))
+            {
+                // A launcher response can reuse this session without signing in again.
+                return launcher.Consume(HttpContext, pending) ? LocalRedirect(LauncherDestination) : ConfirmationExpired();
+            }
+        }
+
+        return View(pending);
     }
 
     [HttpPost("Confirm"), ValidateAntiForgeryToken]

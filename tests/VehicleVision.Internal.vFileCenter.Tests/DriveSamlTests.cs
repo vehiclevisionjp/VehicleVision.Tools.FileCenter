@@ -170,6 +170,47 @@ public class DriveSamlTests
     }
 
     [Theory]
+    [InlineData("signed-in@example.test", HttpStatusCode.Redirect)]
+    [InlineData("other@example.test", HttpStatusCode.OK)]
+    public async Task LauncherReusesOnlyTheMatchingActiveSession(string launcherSubject, HttpStatusCode expected)
+    {
+        await using var f = new DriveTestFixture();
+        using var certificate = Certificate();
+        await using var app = await StartJitApp(f, certificate, enabled: true);
+        using var client = app.GetTestClient();
+        using var established = await SignIn(app, certificate, "signed-in@example.test", "/Explorer");
+        Assert.Equal(HttpStatusCode.Redirect, established.StatusCode);
+        var session = Assert.Single(established.Headers.GetValues("Set-Cookie"),
+            cookie => cookie.StartsWith("VehicleVision.FileCenter=")).Split(';')[0];
+        using var landing = await PostLauncher(client, EncodeResponse(certificate, subject: launcherSubject, requestId: null));
+        Assert.Equal(HttpStatusCode.OK, landing.StatusCode);
+        var launcher = Assert.Single(landing.Headers.GetValues("Set-Cookie"),
+            cookie => cookie.StartsWith("__Host-vfilecenter-saml-launch=")).Split(';')[0];
+        using var request = new HttpRequestMessage(HttpMethod.Get, "https://files.example.test/Saml/Confirm");
+        request.Headers.Add("Cookie", session + "; " + launcher);
+        using var response = await client.SendAsync(request);
+        Assert.Equal(expected, response.StatusCode);
+        Assert.DoesNotContain(response.Headers.GetValues("Set-Cookie"),
+            cookie => cookie.StartsWith("VehicleVision.FileCenter="));
+        if (expected == HttpStatusCode.Redirect)
+        {
+            Assert.Equal("/Explorer", response.Headers.Location?.OriginalString);
+            using var repeated = new HttpRequestMessage(HttpMethod.Get, "https://files.example.test/Saml/Confirm");
+            repeated.Headers.Add("Cookie", session + "; " + launcher);
+            using var duplicate = await client.SendAsync(repeated);
+            Assert.Equal(HttpStatusCode.BadRequest, duplicate.StatusCode);
+        }
+        else
+        {
+            var page = JsonSerializer.Deserialize<ConfirmationFixture>(await response.Content.ReadAsStringAsync());
+            Assert.Equal(launcherSubject, page?.NameId);
+        }
+        using var scope = app.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<DriveUser>>();
+        Assert.Equal("signed-in@example.test", Assert.Single(await users.Users.ToListAsync()).Email);
+    }
+
+    [Theory]
     [InlineData(false, "employee@example.test", false)]
     [InlineData(true, "employee@other.test", false)]
     [InlineData(true, "employee@sub.example.test", false)]
