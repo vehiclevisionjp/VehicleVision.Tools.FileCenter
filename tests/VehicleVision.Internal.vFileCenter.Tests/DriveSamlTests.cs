@@ -12,7 +12,6 @@ using ITfoxtec.Identity.Saml2;
 using ITfoxtec.Identity.Saml2.MvcCore;
 using ITfoxtec.Identity.Saml2.Schemas;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -108,8 +107,10 @@ public class DriveSamlTests
         Assert.Single(await users.GetLoginsAsync(user));
     }
 
-    [Fact]
-    public async Task LauncherRequiresBrowserConfirmationThenUsesTheExplorerAndRejectsReplay()
+    [Theory]
+    [InlineData("launcher@example.test", HttpStatusCode.Redirect)]
+    [InlineData("other@example.test", HttpStatusCode.BadRequest)]
+    public async Task LauncherStartsBrowserBoundSamlAndRequiresTheSameAccount(string callbackSubject, HttpStatusCode expected)
     {
         await using var f = new DriveTestFixture();
         using var certificate = Certificate();
@@ -117,8 +118,7 @@ public class DriveSamlTests
         using var client = app.GetTestClient();
         using var scope = app.Services.CreateScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<DriveUser>>();
-        const string subject = "launcher@example.test";
-        var signed = EncodeResponse(certificate, subject: subject, requestId: null);
+        var signed = EncodeResponse(certificate, subject: "launcher@example.test", requestId: null);
         using var landing = await PostLauncher(client, signed);
         Assert.Equal(HttpStatusCode.OK, landing.StatusCode);
         Assert.Equal("LauncherLanding", await landing.Content.ReadAsStringAsync());
@@ -130,29 +130,42 @@ public class DriveSamlTests
 
         using var otherBrowser = await client.GetAsync("https://files.example.test/Saml/Confirm");
         Assert.Equal(HttpStatusCode.BadRequest, otherBrowser.StatusCode);
-
         var browserCookie = launcher.Split(';')[0];
-        using var get = new HttpRequestMessage(HttpMethod.Get, "https://files.example.test/Saml/Confirm");
-        get.Headers.Add("Cookie", browserCookie);
-        using var confirmation = await client.SendAsync(get);
-        Assert.Equal(HttpStatusCode.OK, confirmation.StatusCode);
-        var page = JsonSerializer.Deserialize<ConfirmationFixture>(await confirmation.Content.ReadAsStringAsync())!;
-        Assert.Equal(subject, page.NameId);
-        var csrfCookie = Assert.Single(confirmation.Headers.GetValues("Set-Cookie")).Split(';')[0];
-        var browserCookies = browserCookie + "; " + csrfCookie;
-
-        using var withoutCsrf = await ConfirmLauncher(client, browserCookies, page.Token, null);
-        Assert.Equal(HttpStatusCode.BadRequest, withoutCsrf.StatusCode);
+        using var start = await ContinueLauncher(client, browserCookie);
+        Assert.Equal(HttpStatusCode.Redirect, start.StatusCode);
+        Assert.Equal("idp.example.test", start.Headers.Location?.Host);
+        var correlation = Assert.Single(start.Headers.GetValues("Set-Cookie"), cookie => cookie.StartsWith("VV.Saml."));
+        Assert.DoesNotContain(start.Headers.GetValues("Set-Cookie"), cookie => cookie.StartsWith("VehicleVision.FileCenter="));
+        using var repeated = await ContinueLauncher(client, browserCookie);
+        Assert.Equal(HttpStatusCode.BadRequest, repeated.StatusCode);
         Assert.Empty(await users.Users.ToListAsync());
-        using var accepted = await ConfirmLauncher(client, browserCookies, page.Token, page.Antiforgery);
-        Assert.Equal(HttpStatusCode.Redirect, accepted.StatusCode);
-        Assert.Equal("/Explorer", accepted.Headers.Location?.OriginalString);
-        Assert.Contains(accepted.Headers.GetValues("Set-Cookie"), cookie => cookie.StartsWith("VehicleVision.FileCenter="));
-        Assert.Empty(await users.GetRolesAsync(Assert.Single(await users.Users.ToListAsync())));
 
-        using var duplicateConfirmation = await ConfirmLauncher(client, browserCookies, page.Token, page.Antiforgery);
+        var correlationCookie = correlation.Split(';')[0];
+        var state = correlationCookie.Split('=')[0]["VV.Saml.".Length..];
+        var stored = await scope.ServiceProvider.GetRequiredService<DriveDbContext>().SamlRequests.FindAsync(state);
+        var pending = JsonSerializer.Deserialize<DriveSaml.PendingRequest>(Assert.IsType<DriveSamlRequestState>(stored).StateJson)!;
+        using var callback = new HttpRequestMessage(HttpMethod.Post, "https://files.example.test/Saml/Acs");
+        callback.Headers.Add("Cookie", correlationCookie);
+        callback.Content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["RelayState"] = state,
+            ["SAMLResponse"] = EncodeResponse(certificate, subject: callbackSubject, requestId: pending.RequestId)
+        });
+        using var completed = await client.SendAsync(callback);
+        Assert.Equal(expected, completed.StatusCode);
+        if (expected == HttpStatusCode.Redirect)
+        {
+            Assert.Equal("/Explorer", completed.Headers.Location?.OriginalString);
+            Assert.Contains(completed.Headers.GetValues("Set-Cookie"), cookie => cookie.StartsWith("VehicleVision.FileCenter="));
+            Assert.Empty(await users.GetRolesAsync(Assert.Single(await users.Users.ToListAsync())));
+        }
+        else
+        {
+            Assert.False(completed.Headers.Contains("Set-Cookie"));
+            Assert.Empty(await users.Users.ToListAsync());
+        }
+
         using var repeatedResponse = await PostLauncher(client, signed);
-        Assert.Equal(HttpStatusCode.BadRequest, duplicateConfirmation.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, repeatedResponse.StatusCode);
     }
 
@@ -167,6 +180,43 @@ public class DriveSamlTests
         using var response = await PostLauncher(client, EncodeResponse(otherCertificate, requestId: null));
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.False(response.Headers.Contains("Set-Cookie"));
+    }
+
+    [Theory]
+    [InlineData("signed-in@example.test", true)]
+    [InlineData("other@example.test", false)]
+    public async Task LauncherReusesOnlyTheMatchingActiveSession(string launcherSubject, bool sameAccount)
+    {
+        await using var f = new DriveTestFixture();
+        using var certificate = Certificate();
+        await using var app = await StartJitApp(f, certificate, enabled: true);
+        using var client = app.GetTestClient();
+        using var established = await SignIn(app, certificate, "signed-in@example.test", "/Explorer");
+        Assert.Equal(HttpStatusCode.Redirect, established.StatusCode);
+        // Browsers keep the last value when the response sets the same cookie twice.
+        var session = established.Headers.GetValues("Set-Cookie")
+            .Last(cookie => cookie.StartsWith("VehicleVision.FileCenter=")).Split(';')[0];
+        using var landing = await PostLauncher(client, EncodeResponse(certificate, subject: launcherSubject, requestId: null));
+        Assert.Equal(HttpStatusCode.OK, landing.StatusCode);
+        var launcher = Assert.Single(landing.Headers.GetValues("Set-Cookie"),
+            cookie => cookie.StartsWith("__Host-vfilecenter-saml-launch=")).Split(';')[0];
+        using var response = await ContinueLauncher(client, session + "; " + launcher);
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.DoesNotContain(response.Headers.GetValues("Set-Cookie"),
+            cookie => cookie.StartsWith("VehicleVision.FileCenter="));
+        if (sameAccount)
+        {
+            Assert.Equal("/Explorer", response.Headers.Location?.OriginalString);
+            Assert.DoesNotContain(response.Headers.GetValues("Set-Cookie"), cookie => cookie.StartsWith("VV.Saml."));
+        }
+        else
+        {
+            Assert.Equal("idp.example.test", response.Headers.Location?.Host);
+            Assert.Contains(response.Headers.GetValues("Set-Cookie"), cookie => cookie.StartsWith("VV.Saml."));
+        }
+        using var scope = app.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<DriveUser>>();
+        Assert.Equal("signed-in@example.test", Assert.Single(await users.Users.ToListAsync()).Email);
     }
 
     [Theory]
@@ -300,29 +350,18 @@ public class DriveSamlTests
             ["SAMLResponse"] = response
         }));
 
-    private static async Task<HttpResponseMessage> ConfirmLauncher(HttpClient client, string cookies, string token, string? csrf)
+    private static async Task<HttpResponseMessage> ContinueLauncher(HttpClient client, string cookies)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, "https://files.example.test/Saml/Confirm");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "https://files.example.test/Saml/Confirm");
         request.Headers.Add("Cookie", cookies);
-        var fields = new Dictionary<string, string> { ["confirmationToken"] = token };
-        if (csrf is not null) fields["__RequestVerificationToken"] = csrf;
-        request.Content = new FormUrlEncodedContent(fields);
         return await client.SendAsync(request);
     }
 
-    private sealed record ConfirmationFixture(string NameId, string Token, string Antiforgery);
-
-    // Exercise the real controller and antiforgery filters without starting the legacy Razor site host.
-    private sealed class SamlViewFixture(IAntiforgery antiforgery) : IActionResultExecutor<ViewResult>
+    // Exercise the controller without starting the legacy Razor site host.
+    private sealed class SamlViewFixture : IActionResultExecutor<ViewResult>
     {
-        public Task ExecuteAsync(ActionContext context, ViewResult result)
-        {
-            var http = context.HttpContext;
-            if (result.Model is DriveSamlLauncher.Confirmation pending)
-                return http.Response.WriteAsync(JsonSerializer.Serialize(new ConfirmationFixture(
-                    pending.NameId, pending.Token, antiforgery.GetAndStoreTokens(http).RequestToken!)));
-            return http.Response.WriteAsync(result.ViewName ?? "");
-        }
+        public Task ExecuteAsync(ActionContext context, ViewResult result) =>
+            context.HttpContext.Response.WriteAsync(result.ViewName ?? "");
     }
 
     private static string EncodeResponse(X509Certificate2 certificate, string mistake = "", string subject = "subject-123", string? requestId = "_request")

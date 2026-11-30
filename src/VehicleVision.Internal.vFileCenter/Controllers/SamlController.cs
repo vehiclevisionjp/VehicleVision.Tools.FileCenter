@@ -30,9 +30,14 @@ public sealed class SamlController(DriveSaml saml, DriveSamlLauncher launcher, D
     {
         if (!settings.Current.SamlEnabled) return NotFound();
         if (!Request.IsHttps) return BadRequest("SAMLログインにはHTTPSの公開URLを使用してください。");
+        return BeginLogin(DriveNavigation.ReturnUrl(returnUrl));
+    }
+
+    private IActionResult BeginLogin(string returnUrl, string? expectedSubject = null)
+    {
         var config = saml.Configuration();
         var request = new Saml2AuthnRequest(config) { AssertionConsumerServiceUrl = new Uri(saml.Acs) };
-        var state = saml.Begin(Response, request.IdAsString, DriveNavigation.ReturnUrl(returnUrl));
+        var state = saml.Begin(Response, request.IdAsString, returnUrl, expectedSubject);
         var binding = new Saml2RedirectBinding { RelayState = state };
         return binding.Bind(request).ToActionResult();
     }
@@ -62,6 +67,8 @@ public sealed class SamlController(DriveSaml saml, DriveSamlLauncher launcher, D
             saml.ValidateResponse(response, pending);
             saml.Consume(form["RelayState"].ToString(), pending);
             var subject = response.Saml2SecurityToken.Assertion.Subject.NameId.Value;
+            if (pending.ExpectedSubject is { } expected && !string.Equals(subject, expected, StringComparison.Ordinal))
+                return BadRequest("アプリランチャーで選んだGoogleアカウントでログインしてください。");
             return await SignInWithSaml(subject, pending.Issuer, pending.ReturnUrl);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -72,22 +79,26 @@ public sealed class SamlController(DriveSaml saml, DriveSamlLauncher launcher, D
     }
 
     [HttpGet("Confirm")]
-    public IActionResult Confirm()
+    public async Task<IActionResult> Confirm()
     {
         Response.Headers["Referrer-Policy"] = "no-referrer";
-        if (!Request.IsHttps || !settings.Current.SamlEnabled) return BadRequest();
-        return launcher.Find(HttpContext) is { } pending ? View(pending) : ConfirmationExpired();
-    }
-
-    [HttpPost("Confirm"), ValidateAntiForgeryToken]
-    public async Task<IActionResult> Confirm(string? confirmationToken)
-    {
-        Response.Headers["Referrer-Policy"] = "no-referrer";
-        if (!Request.IsHttps || !settings.Current.SamlEnabled) return BadRequest();
+        var auth = settings.Current;
+        if (!Request.IsHttps || !auth.SamlEnabled) return BadRequest();
         var pending = launcher.Find(HttpContext);
-        if (pending is null || !launcher.Consume(HttpContext, pending, confirmationToken))
-            return ConfirmationExpired();
-        return await SignInWithSaml(pending.NameId, pending.Issuer, LauncherDestination);
+        if (pending is null || auth.SamlIdpIssuer != pending.Issuer) return ConfirmationExpired();
+        if (!launcher.Consume(HttpContext)) return ConfirmationExpired();
+
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            var linked = await users.FindByLoginAsync(DriveSaml.Provider, DriveSaml.ProviderKey(pending.Issuer, pending.NameId));
+            if (linked is { IsDisabled: false } && linked.Id == users.GetUserId(User))
+            {
+                // A launcher response can reuse this session without signing in again.
+                return LocalRedirect(LauncherDestination);
+            }
+        }
+
+        return BeginLogin(LauncherDestination, pending.NameId);
     }
 
     private BadRequestObjectResult ConfirmationExpired() =>
