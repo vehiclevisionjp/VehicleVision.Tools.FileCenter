@@ -105,6 +105,8 @@ Google Workspaceのアプリランチャーも利用できます。Google管理�
 
 同じGoogleアカウントに紐付く有効なvFileCenterセッションがあれば、ランチャーから共有エクスプローラーへ直接移動します。セッションがない場合や別のアカウントを選んだ場合は、同じブラウザーから通常のGoogle Workspace認証を自動で開始します。新しい認証要求との相関と、ランチャーで選んだアカウントとの一致を確認し、既存のアカウント紐付け、JIT許可ドメイン、二要素認証の設定を適用して共有エクスプローラーへ移動します。ランチャーの引き継ぎは同じブラウザーで2分間、一度だけ有効です。
 
+GoogleのSAML認証へ引き継ぐ際は、署名検証済みのメールアドレスを `login_hint` としてGoogleに渡します。選択済みのアカウントに有効なGoogleセッションがあれば、Googleはアカウント選択を省略できます。[Google Workspaceのログインヒント](https://knowledge.workspace.google.com/admin/apps/sso-sign-in-flow-when-using-login-hints)
+
 SP要求への署名や暗号化アサーション用のPFXが必要な場合は、各ノードの `Authentication.json` に `SamlSigningPfxPath` と `SamlSigningPfxPassword` を設定して再起動します。これらは管理画面・共有DBには保存しません。初期の一般認証設定はこのJSONからDBへ読み込み、その後のTOTPポリシーとSAML公開設定は管理画面から保存してノード間で共有します。初期化後にJSONを書き換えても、DB側の一般認証設定は上書きしません。
 
 リバースプロキシでTLSを終端する場合は、アプリがHTTPSを認識できるようにWebサーバー設定の `ReverseProxyOverride_Enable` と `ReverseProxyOverride_TrustedSubnets` を設定し、信頼するプロキシのアドレス範囲を限定します。`X-Forwarded-Proto: https` が転送され、公開ホストとSAMLのベースURLが一致することを確認してください。アプリを直接HTTPSで公開する構成でも利用できます。
