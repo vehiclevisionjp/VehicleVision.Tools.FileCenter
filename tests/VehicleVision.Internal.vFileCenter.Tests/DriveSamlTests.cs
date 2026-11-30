@@ -16,8 +16,6 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -121,8 +119,9 @@ public class DriveSamlTests
         var users = scope.ServiceProvider.GetRequiredService<UserManager<DriveUser>>();
         var signed = EncodeResponse(certificate, subject: "launcher@example.test", requestId: null);
         using var landing = await PostLauncher(client, signed);
-        Assert.Equal(HttpStatusCode.OK, landing.StatusCode);
-        Assert.Equal("LauncherLanding", await landing.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.SeeOther, landing.StatusCode);
+        Assert.Equal("/Saml/Confirm", landing.Headers.Location?.OriginalString);
+        Assert.Empty(await landing.Content.ReadAsStringAsync());
         var cookies = landing.Headers.GetValues("Set-Cookie");
         var launcher = Assert.Single(cookies, cookie => cookie.StartsWith("__Host-vfilecenter-saml-launch="));
         Assert.Contains("samesite=lax", launcher, StringComparison.OrdinalIgnoreCase);
@@ -132,12 +131,12 @@ public class DriveSamlTests
         using var otherBrowser = await client.GetAsync("https://files.example.test/Saml/Confirm");
         Assert.Equal(HttpStatusCode.BadRequest, otherBrowser.StatusCode);
         var browserCookie = launcher.Split(';')[0];
-        using var start = await ContinueLauncher(client, browserCookie);
+        using var start = await ContinueLauncher(client, landing, browserCookie);
         Assert.Equal(HttpStatusCode.Redirect, start.StatusCode);
         Assert.Equal("idp.example.test", start.Headers.Location?.Host);
         var correlation = Assert.Single(start.Headers.GetValues("Set-Cookie"), cookie => cookie.StartsWith("VV.Saml."));
         Assert.DoesNotContain(start.Headers.GetValues("Set-Cookie"), cookie => cookie.StartsWith("VehicleVision.FileCenter="));
-        using var repeated = await ContinueLauncher(client, browserCookie);
+        using var repeated = await ContinueLauncher(client, landing, browserCookie);
         Assert.Equal(HttpStatusCode.BadRequest, repeated.StatusCode);
         Assert.Empty(await users.Users.ToListAsync());
 
@@ -198,10 +197,10 @@ public class DriveSamlTests
         var session = established.Headers.GetValues("Set-Cookie")
             .Last(cookie => cookie.StartsWith("VehicleVision.FileCenter=")).Split(';')[0];
         using var landing = await PostLauncher(client, EncodeResponse(certificate, subject: launcherSubject, requestId: null));
-        Assert.Equal(HttpStatusCode.OK, landing.StatusCode);
+        Assert.Equal(HttpStatusCode.SeeOther, landing.StatusCode);
         var launcher = Assert.Single(landing.Headers.GetValues("Set-Cookie"),
             cookie => cookie.StartsWith("__Host-vfilecenter-saml-launch=")).Split(';')[0];
-        using var response = await ContinueLauncher(client, session + "; " + launcher);
+        using var response = await ContinueLauncher(client, landing, session + "; " + launcher);
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.DoesNotContain(response.Headers.GetValues("Set-Cookie"),
             cookie => cookie.StartsWith("VehicleVision.FileCenter="));
@@ -278,11 +277,11 @@ public class DriveSamlTests
             ssoUrl: "https://accounts.google.com/o/saml2/idp?idpid=fixture");
         using var client = app.GetTestClient();
         using var landing = await PostLauncher(client, EncodeResponse(certificate, subject: subject, requestId: null));
-        Assert.Equal(HttpStatusCode.OK, landing.StatusCode);
+        Assert.Equal(HttpStatusCode.SeeOther, landing.StatusCode);
         var launcher = Assert.Single(landing.Headers.GetValues("Set-Cookie"),
             cookie => cookie.StartsWith("__Host-vfilecenter-saml-launch="));
 
-        using var start = await ContinueLauncher(client, launcher.Split(';')[0]);
+        using var start = await ContinueLauncher(client, landing, launcher.Split(';')[0]);
         Assert.Equal(HttpStatusCode.Redirect, start.StatusCode);
         var destination = start.Headers.Location!;
         Assert.Equal("accounts.google.com", destination.Host);
@@ -313,7 +312,6 @@ public class DriveSamlTests
         builder.WebHost.UseTestServer();
         builder.Services.AddDriveServices(f.Paths);
         builder.Services.AddControllersWithViews().AddApplicationPart(typeof(SamlController).Assembly);
-        builder.Services.AddSingleton<IActionResultExecutor<ViewResult>, SamlViewFixture>();
         var app = builder.Build();
         using (var scope = app.Services.CreateScope())
             await scope.ServiceProvider.GetRequiredService<DriveDbContext>().Database.EnsureCreatedAsync();
@@ -381,18 +379,11 @@ public class DriveSamlTests
             ["SAMLResponse"] = response
         }));
 
-    private static async Task<HttpResponseMessage> ContinueLauncher(HttpClient client, string cookies)
+    private static async Task<HttpResponseMessage> ContinueLauncher(HttpClient client, HttpResponseMessage landing, string cookies)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, "https://files.example.test/Saml/Confirm");
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(new Uri("https://files.example.test"), landing.Headers.Location!));
         request.Headers.Add("Cookie", cookies);
         return await client.SendAsync(request);
-    }
-
-    // Exercise the controller without starting the legacy Razor site host.
-    private sealed class SamlViewFixture : IActionResultExecutor<ViewResult>
-    {
-        public Task ExecuteAsync(ActionContext context, ViewResult result) =>
-            context.HttpContext.Response.WriteAsync(result.ViewName ?? "");
     }
 
     private static string EncodeResponse(X509Certificate2 certificate, string mistake = "", string subject = "subject-123", string? requestId = "_request")

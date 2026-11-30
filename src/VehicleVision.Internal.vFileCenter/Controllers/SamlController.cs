@@ -11,6 +11,7 @@ using ITfoxtec.Identity.Saml2;
 using ITfoxtec.Identity.Saml2.MvcCore;
 using ITfoxtec.Identity.Saml2.Schemas;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
@@ -65,7 +66,8 @@ public sealed class SamlController(DriveSaml saml, DriveSamlLauncher launcher, D
             {
                 Response.Headers["Referrer-Policy"] = "no-referrer";
                 launcher.Begin(HttpContext);
-                return View("LauncherLanding");
+                Response.Headers.Location = Url.Action(nameof(Confirm));
+                return StatusCode(StatusCodes.Status303SeeOther);
             }
 
             var http = Request.ToGenericHttpRequest(validate: true);
