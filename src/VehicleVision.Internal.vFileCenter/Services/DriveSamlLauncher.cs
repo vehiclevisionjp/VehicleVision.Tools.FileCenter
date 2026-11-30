@@ -6,7 +6,6 @@ using System.IO;
 using System.Linq;
 using System.Security.Authentication;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Xml;
 using ITfoxtec.Identity.Saml2;
@@ -26,7 +25,7 @@ public sealed class DriveSamlLauncher(DriveSaml saml, DriveAuthSettingsStore set
     private const string StatePrefix = "launcher:";
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(2);
 
-    public sealed record Confirmation(string Issuer, string NameId, string Token);
+    public sealed record LaunchAccount(string Issuer, string NameId);
 
     public bool IsLauncherResponse(string? encoded)
     {
@@ -88,7 +87,7 @@ public sealed class DriveSamlLauncher(DriveSaml saml, DriveAuthSettingsStore set
             throw new AuthenticationException("Invalid or already used launcher subject.");
 
         var nonce = NewToken();
-        var pending = new Confirmation(current.SamlIdpIssuer, subject, NewToken());
+        var pending = new LaunchAccount(current.SamlIdpIssuer, subject);
         using var db = factory.CreateDbContext();
         db.SamlRequests.Where(x => x.ExpiresUtc <= now).ExecuteDelete();
         db.SamlRequests.Add(new DriveSamlRequestState
@@ -101,29 +100,21 @@ public sealed class DriveSamlLauncher(DriveSaml saml, DriveAuthSettingsStore set
         context.Response.Cookies.Append(CookieName, nonce, Cookie());
     }
 
-    public Confirmation? Find(HttpContext context)
+    public LaunchAccount? Find(HttpContext context)
     {
         if (context.Request.Cookies[CookieName] is not { Length: 43 } nonce) return null;
         using var db = factory.CreateDbContext();
         var now = DateTime.UtcNow;
         var state = db.SamlRequests.AsNoTracking().SingleOrDefault(x => x.Id == StatePrefix + nonce && x.ExpiresUtc > now);
-        return state is null ? null : JsonSerializer.Deserialize<Confirmation>(state.StateJson);
+        return state is null ? null : JsonSerializer.Deserialize<LaunchAccount>(state.StateJson);
     }
 
-    public bool Consume(HttpContext context, Confirmation pending, string? token)
-    {
-        return token is { Length: 43 } &&
-            CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(token), Encoding.UTF8.GetBytes(pending.Token)) &&
-            Consume(context, pending);
-    }
-
-    public bool Consume(HttpContext context, Confirmation pending)
+    public bool Consume(HttpContext context)
     {
         if (context.Request.Cookies[CookieName] is not { Length: 43 } nonce) return false;
         using var db = factory.CreateDbContext();
         var now = DateTime.UtcNow;
-        var json = JsonSerializer.Serialize(pending);
-        if (db.SamlRequests.Where(x => x.Id == StatePrefix + nonce && x.StateJson == json && x.ExpiresUtc > now).ExecuteDelete() != 1)
+        if (db.SamlRequests.Where(x => x.Id == StatePrefix + nonce && x.ExpiresUtc > now).ExecuteDelete() != 1)
             return false;
         context.Response.Cookies.Delete(CookieName, Cookie());
         return true;
