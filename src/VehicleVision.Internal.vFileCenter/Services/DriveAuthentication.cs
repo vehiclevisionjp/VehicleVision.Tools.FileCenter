@@ -205,6 +205,7 @@ public static class DriveAuthentication
         services.AddScoped<DriveGuestLinks>();
         services.AddScoped<DriveSentUrls>();
         services.AddScoped<DriveSaml>();
+        services.AddScoped<DriveSamlLauncher>();
         services.AddScoped<DriveSamlProvisioning>();
         services.AddScoped<DriveAccountImport>();
         services.AddHostedService<DriveHousekeeping>();

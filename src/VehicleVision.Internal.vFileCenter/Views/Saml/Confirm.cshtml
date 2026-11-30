@@ -1,0 +1,20 @@
+@model DriveSamlLauncher.Confirmation
+@{
+    Page.Title = "ログイン";
+    ViewData["AccessScreen"] = true;
+    ViewData["LoginBrand"] = true;
+}
+<section class="app-login-card vv-card" aria-labelledby="login-title">
+    <p class="app-login-brand vv-brand">
+        <img class="vv-brand-icon" src="~/images/vfilecenter/favicon.svg" asp-append-version="true" width="32" height="32" alt="" />
+        <span>vFileCenter</span>
+    </p>
+    <h1 id="login-title">ログイン</h1>
+    <p>次のGoogleアカウントでvFileCenterにログインします。</p>
+    <p class="vv-label uk-text-break">@Model.NameId</p>
+    <form asp-controller="Saml" asp-action="Confirm" method="post">
+        <input type="hidden" name="confirmationToken" value="@Model.Token" />
+        <button type="submit" class="vv-btn vv-btn-primary uk-width-1-1">ログイン</button>
+    </form>
+    <p><a class="vv-link" asp-controller="Account" asp-action="Login">別の方法でログインする</a></p>
+</section>

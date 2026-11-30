@@ -1,0 +1,20 @@
+@{
+    Layout = null;
+    var target = Url.Action(nameof(VehicleVision.Internal.vFileCenter.Controllers.SamlController.Confirm), "Saml");
+}
+<!doctype html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta http-equiv="refresh" content="@($"0;url={target}")" />
+    <title>Googleアカウントの確認 - vFileCenter</title>
+</head>
+<body>
+    <main>
+        <h1>Googleアカウントの確認</h1>
+        <p><a href="@target">アカウントを確認する</a></p>
+    </main>
+</body>
+</html>
