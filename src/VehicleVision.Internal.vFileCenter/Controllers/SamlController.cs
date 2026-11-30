@@ -21,8 +21,10 @@ namespace VehicleVision.Internal.vFileCenter.Controllers;
 
 [AllowAnonymous, Route("Saml")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class SamlController(DriveSaml saml, DriveAuthSettingsStore settings, DriveSamlProvisioning provisioning, SignInManager<DriveUser> signIn, UserManager<DriveUser> users, ILogger<SamlController> logger) : Controller
+public sealed class SamlController(DriveSaml saml, DriveSamlLauncher launcher, DriveAuthSettingsStore settings, DriveSamlProvisioning provisioning, SignInManager<DriveUser> signIn, UserManager<DriveUser> users, ILogger<SamlController> logger) : Controller
 {
+    private const string LauncherDestination = "/Explorer";
+
     [HttpGet("Login")]
     public IActionResult Login(string? returnUrl = null)
     {
@@ -41,37 +43,73 @@ public sealed class SamlController(DriveSaml saml, DriveAuthSettingsStore settin
         try
         {
             if (!settings.Current.SamlEnabled || !Request.IsHttps) return BadRequest();
+            var form = await Request.ReadFormAsync(HttpContext.RequestAborted);
+            var responses = form["SAMLResponse"];
+            if (responses.Count == 1 && launcher.IsLauncherResponse(responses[0]))
+            {
+                Response.Headers["Referrer-Policy"] = "no-referrer";
+                launcher.Begin(HttpContext);
+                return View("LauncherLanding");
+            }
+
             var http = Request.ToGenericHttpRequest(validate: true);
             var binding = new Saml2PostBinding();
-            var pending = saml.ValidateCorrelation(Request, Request.Form["RelayState"]);
+            var pending = saml.ValidateCorrelation(Request, form["RelayState"]);
             var response = new Saml2AuthnResponse(saml.Configuration());
             binding.ReadSamlResponse(http, response);
             if (response.Status != Saml2StatusCodes.Success) throw new AuthenticationException("SAML認証が拒否されました。");
             binding.Unbind(http, response);
             saml.ValidateResponse(response, pending);
-            saml.Consume(Request.Form["RelayState"].ToString(), pending);
+            saml.Consume(form["RelayState"].ToString(), pending);
             var subject = response.Saml2SecurityToken.Assertion.Subject.NameId.Value;
-            var auth = settings.Current;
-            if (!auth.SamlEnabled || auth.SamlIdpIssuer != pending.Issuer) return Forbid();
-            var key = DriveSaml.ProviderKey(pending.Issuer, subject);
-            var user = await users.FindByLoginAsync(DriveSaml.Provider, key)
-                ?? await provisioning.TryCreateAsync(auth, subject, HttpContext.RequestAborted);
-            if (user == null || user.IsDisabled) return Forbid();
-            var result = await signIn.ExternalLoginSignInAsync(DriveSaml.Provider, key, false, bypassTwoFactor: false);
-            if (result.RequiresTwoFactor)
-            {
-                await DriveSignInMethods.StampPendingAsync(HttpContext, user.Id, AuthenticationMethod.Saml, DriveSaml.Provider, pending.ReturnUrl);
-                return RedirectToAction("Verify", "Account");
-            }
-            if (!result.Succeeded) return Forbid();
-            await signIn.SignInWithClaimsAsync(user, false, new[] { AuthenticationMethod.Claim(AuthenticationMethod.Saml) });
-            return LocalRedirect(pending.ReturnUrl);
+            return await SignInWithSaml(subject, pending.Issuer, pending.ReturnUrl);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning("SAML response rejected ({ErrorType}).", ex.GetType().Name);
             return BadRequest("SAMLログインに失敗しました。ログイン画面からやり直してください。");
         }
+    }
+
+    [HttpGet("Confirm")]
+    public IActionResult Confirm()
+    {
+        Response.Headers["Referrer-Policy"] = "no-referrer";
+        if (!Request.IsHttps || !settings.Current.SamlEnabled) return BadRequest();
+        return launcher.Find(HttpContext) is { } pending ? View(pending) : ConfirmationExpired();
+    }
+
+    [HttpPost("Confirm"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Confirm(string? confirmationToken)
+    {
+        Response.Headers["Referrer-Policy"] = "no-referrer";
+        if (!Request.IsHttps || !settings.Current.SamlEnabled) return BadRequest();
+        var pending = launcher.Find(HttpContext);
+        if (pending is null || !launcher.Consume(HttpContext, pending, confirmationToken))
+            return ConfirmationExpired();
+        return await SignInWithSaml(pending.NameId, pending.Issuer, LauncherDestination);
+    }
+
+    private BadRequestObjectResult ConfirmationExpired() =>
+        BadRequest("ログインの確認が期限切れか無効です。Google Workspaceのアプリランチャーから開き直してください。");
+
+    private async Task<IActionResult> SignInWithSaml(string subject, string issuer, string returnUrl)
+    {
+        var auth = settings.Current;
+        if (!auth.SamlEnabled || auth.SamlIdpIssuer != issuer) return Forbid();
+        var key = DriveSaml.ProviderKey(issuer, subject);
+        var user = await users.FindByLoginAsync(DriveSaml.Provider, key)
+            ?? await provisioning.TryCreateAsync(auth, subject, HttpContext.RequestAborted);
+        if (user == null || user.IsDisabled) return Forbid();
+        var result = await signIn.ExternalLoginSignInAsync(DriveSaml.Provider, key, false, bypassTwoFactor: false);
+        if (result.RequiresTwoFactor)
+        {
+            await DriveSignInMethods.StampPendingAsync(HttpContext, user.Id, AuthenticationMethod.Saml, DriveSaml.Provider, returnUrl);
+            return RedirectToAction("Verify", "Account");
+        }
+        if (!result.Succeeded) return Forbid();
+        await signIn.SignInWithClaimsAsync(user, false, new[] { AuthenticationMethod.Claim(AuthenticationMethod.Saml) });
+        return LocalRedirect(returnUrl);
     }
 
     [HttpGet("Metadata")]
