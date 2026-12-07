@@ -92,7 +92,7 @@ Google WorkspaceにはカスタムSAMLアプリとして接続します。OIDC�
 1. vFileCenter を HTTPS で公開します。本番の Origin、SP Entity ID、ACS、開始 URL は [Azure 向け手順](azure-storage.md#本番の配置と命名) の値を使います。
 2. Google管理コンソールでカスタムSAMLアプリを作成し、GoogleのSSO URL・Entity ID・署名用公開証明書を取得します。
 3. FileCenterの「認証設定」に、SP Entity ID、公開ベースURL、GoogleのIdP Issuer / Entity ID、SSO URL、署名証明書PEMを設定します。
-4. Google側のACS URLを `https://公開ホスト/Saml/Acs`、Entity IDをFileCenterのSP Entity IDと一致させます。NameIDには対象ユーザーのプライマリメール等、安定した一意値を使います。
+4. Google側のACS URLを `https://公開ホスト/Saml/Acs`、Entity IDをFileCenterのSP Entity IDと一致させます。NameIDには対象ユーザーのプライマリメール等、安定した一意値を使います。ヘッダーにGoogle Workspaceの姓名を表示するには、名を `FirstName`、姓を `LastName` にマッピングします。姓名が揃ったSAMLログインでは姓・名の順に表示し、属性がない場合はアカウント名を表示します。
 5. FileCenterのユーザー管理またはCSVの `samlSubject` に、Googleが送るNameIDを完全一致で登録します。Google Workspaceで利用者を限定する場合は、SAMLアプリのアクセスも対象ユーザーに割り当てます。
 6. 初回SAMLログインでのユーザー作成は既定で有効で、許可ドメインは `vehiclevision.jp` と `develop.vehiclevision.jp` です。Google側のNameIDにプライマリメールアドレスを使用してください。JITの有効状態と許可ドメインはvFileCenterの「認証設定」で変更できます。明示的に無効にした設定は維持されます。複数の許可ドメインはカンマで区切り、個別に完全一致で判定します。既存アカウントとのメール重複は管理者が確認してからNameIDを紐付けます。自動作成では管理者ロールや個別のグループを付与しません。「全員」に共有済みのサイトには既存の共有設定が適用されます。
 6. Google側で対象ユーザーにアプリの利用を許可します。FileCenterのログイン画面から開始し、通常ユーザー・未登録ユーザー・TOTP必須ユーザーについて確認します。

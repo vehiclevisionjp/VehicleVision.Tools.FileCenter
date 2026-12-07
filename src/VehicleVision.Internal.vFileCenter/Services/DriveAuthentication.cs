@@ -175,15 +175,14 @@ public static class DriveAuthentication
             options.OnRefreshingPrincipal = context =>
             {
                 // Runs only after Identity validates the existing cookie's user/security stamp.
-                // Keep just the server-issued sign-in method and MFA result, never old roles or other claims.
+                // Keep server-issued session details while rebuilding roles from the account.
                 if (context.NewPrincipal is not { } refreshed) return Task.CompletedTask;
                 var current = context.CurrentPrincipal ?? new ClaimsPrincipal();
                 if (passkeys.Enabled) DrivePasskeySessions.Refresh(current, refreshed);
                 AuthenticationMethod.Stamp(refreshed, AuthenticationMethod.Get(current));
                 foreach (var identity in refreshed.Identities)
                     foreach (var claim in identity.FindAll("amr").ToArray()) identity.RemoveClaim(claim);
-                if (current.HasClaim("amr", "mfa"))
-                    ((ClaimsIdentity)refreshed.Identity!).AddClaim(new Claim("amr", "mfa"));
+                DriveSignInMethods.RefreshSessionClaims(current, refreshed);
                 return Task.CompletedTask;
             };
         });

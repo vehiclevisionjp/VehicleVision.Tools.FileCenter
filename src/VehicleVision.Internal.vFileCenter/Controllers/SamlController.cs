@@ -82,7 +82,8 @@ public sealed class SamlController(DriveSaml saml, DriveSamlLauncher launcher, D
             var subject = response.Saml2SecurityToken.Assertion.Subject.NameId.Value;
             if (pending.ExpectedSubject is { } expected && !string.Equals(subject, expected, StringComparison.Ordinal))
                 return BadRequest("アプリランチャーで選んだGoogleアカウントでログインしてください。");
-            return await SignInWithSaml(subject, pending.Issuer, pending.ReturnUrl);
+            return await SignInWithSaml(subject, pending.Issuer, pending.ReturnUrl,
+                DriveSaml.DisplayName(response.Saml2SecurityToken.Assertion));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -117,7 +118,7 @@ public sealed class SamlController(DriveSaml saml, DriveSamlLauncher launcher, D
     private BadRequestObjectResult ConfirmationExpired() =>
         BadRequest("ログインの確認が期限切れか無効です。Google Workspaceのアプリランチャーから開き直してください。");
 
-    private async Task<IActionResult> SignInWithSaml(string subject, string issuer, string returnUrl)
+    private async Task<IActionResult> SignInWithSaml(string subject, string issuer, string returnUrl, string? displayName)
     {
         var auth = settings.Current;
         if (!auth.SamlEnabled || auth.SamlIdpIssuer != issuer) return Forbid();
@@ -128,11 +129,11 @@ public sealed class SamlController(DriveSaml saml, DriveSamlLauncher launcher, D
         var result = await signIn.ExternalLoginSignInAsync(DriveSaml.Provider, key, false, bypassTwoFactor: false);
         if (result.RequiresTwoFactor)
         {
-            await DriveSignInMethods.StampPendingAsync(HttpContext, user.Id, AuthenticationMethod.Saml, DriveSaml.Provider, returnUrl);
+            await DriveSignInMethods.StampPendingAsync(HttpContext, user.Id, AuthenticationMethod.Saml, DriveSaml.Provider, returnUrl, displayName);
             return RedirectToAction("Verify", "Account");
         }
         if (!result.Succeeded) return Forbid();
-        await signIn.SignInWithClaimsAsync(user, false, new[] { AuthenticationMethod.Claim(AuthenticationMethod.Saml) });
+        await signIn.SignInWithClaimsAsync(user, false, DriveSignInMethods.Claims(AuthenticationMethod.Saml, displayName));
         return LocalRedirect(returnUrl);
     }
 

@@ -14,6 +14,7 @@ using ITfoxtec.Identity.Saml2;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.IdentityModel.Tokens.Saml2;
 using VehicleVision.Internal.vFileCenter.Data;
 
 namespace VehicleVision.Internal.vFileCenter.Services;
@@ -78,6 +79,22 @@ public sealed class DriveSaml(DriveAuthSettingsStore store, DriveSamlReplayCache
 
     public string Acs => new Uri(store.Current.SamlPublicBaseUrl.TrimEnd('/') + "/Saml/Acs").AbsoluteUri;
     public string ProviderKey(string subject) => ProviderKey(store.Current.SamlIdpIssuer, subject);
+
+    public static string? DisplayName(Saml2Assertion assertion)
+    {
+        var attributes = assertion.Statements.OfType<Saml2AttributeStatement>()
+            .SelectMany(statement => statement.Attributes).ToLookup(attribute => attribute.Name, StringComparer.Ordinal);
+        var first = Value("FirstName");
+        var last = Value("LastName");
+        return first is not null && last is not null ? $"{last} {first}" : null;
+
+        string? Value(string key)
+        {
+            var values = attributes[key].SelectMany(attribute => attribute.Values).Take(2).ToArray();
+            var value = values.Length == 1 ? values[0]?.Trim() : null;
+            return value is { Length: > 0 and <= 128 } && !value.Any(char.IsControl) ? value : null;
+        }
+    }
 
     public static string ProviderKey(string issuer, string subject) => Hash(issuer + "|" + subject);
 
