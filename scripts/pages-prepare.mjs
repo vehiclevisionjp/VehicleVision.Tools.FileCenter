@@ -6,7 +6,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const docs = path.join(root, 'docs')
 const output = path.join(docs, '.vitepress/site')
 const reference = path.join(docs, '.vitepress/reference')
-const github = 'https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter/blob/master/'
+const github = 'https://github.com/vehiclevisionjp/VehicleVision.Tools.FileCenter/blob/master/'
 
 // Only this generated directory is replaced. Authoritative Markdown remains docs/*.md.
 if (path.relative(root, output) !== path.join('docs', '.vitepress', 'site')) throw Error('生成先が想定した作業領域外です。')

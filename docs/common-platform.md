@@ -15,14 +15,14 @@ vFileCenterは、リポジトリ名のパターンだけで除外せず、Intern
 
 ## 改名と既存設定の互換性
 
-リポジトリ、ソリューション、アプリのプロジェクトと名前空間を`VehicleVision.Internal.vFileCenter`へ統一し、製品表示を`vFileCenter`にする。
+GitHubリポジトリ名は `VehicleVision.Tools.FileCenter`、製品名は `vFileCenter`。ソリューション、アプリのプロジェクト、名前空間には `VehicleVision.Internal.vFileCenter` を引き続き使用する。
 
 永続データを参照する実行時識別子は`FileCenterConsts.RuntimeApplicationId = "VehicleVision.Internal.FileCenter"`で固定する。`AppName`・単一起動キー・Data Protectionのアプリ名にはこの旧識別子を継続使用する。
 
 - `Local/App_VehicleVision.Internal.FileCenter/`以下の設定・DB・既存領域を継続使用する。
 - Cookie名`VehicleVision.FileCenter`、セッションCookie名`VehicleVision.FileCenter.Session`、Redisの既定prefixを維持する。
 - `FILECENTER_*`環境変数、Azureの既定`HOME/data/FileCenter`、Blob・証明書・SAML SP設定を維持する。
-- 実行DLL名とpublish元パスは新名へ変わる。起動コマンドだけを更新し、設定・鍵・DB・ユーザーを初期化しない。
+- リポジトリ名の変更に伴う実行DLL名、publish元パス、起動コマンドの変更は不要。
 - カスタムの既存サイトタイトルは保存値を優先し、改名だけで書き換えない。
 
 この変更は旧DBや旧領域から新領域への自動移行ではない。改名前と同じデータルートを明示し、バックアップと[運用確認](operations.md)を行う。名前空間変更は外部からこのアプリの型を参照している独自コードに影響するため、新しいアセンブリで再ビルドする。

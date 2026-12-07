@@ -1,6 +1,6 @@
 # パスキー（source実装・既定無効）
 
-.NET 10 Identity の標準 `PasskeyHandler` で WebAuthn を検証し、本人の既存アカウントへパスキーを追加する。既定は無効。本番 Azure 配備・実 DB 変更・実端末登録は実施していない。検証結果は [Issue15](https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter/issues/15) / [PR16](https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter/pull/16) の CI と最終記録を参照し、合成認証器の成功を実端末受入と混同しない。
+.NET 10 Identity の標準 `PasskeyHandler` で WebAuthn を検証し、本人の既存アカウントへパスキーを追加する。既定は無効。本番 Azure 配備・実 DB 変更・実端末登録は実施していない。検証結果は [Issue15](https://github.com/vehiclevisionjp/VehicleVision.Tools.FileCenter/issues/15) / [PR16](https://github.com/vehiclevisionjp/VehicleVision.Tools.FileCenter/pull/16) の CI と最終記録を参照し、合成認証器の成功を実端末受入と混同しない。
 
 ## 利用方法と制約
 
@@ -37,7 +37,7 @@ tombstone は期限で自動削除しないため、logout / 無効 ticket に�
 
 1. 対象 Azure App Service、DB、鍵保存、RP/公開 Origin、TLS / 信頼プロキシ、復旧担当を決める。実資源や本番有効化の承認は source PR と分ける。App Service Plan / SQL Server・Azure SQL 方針は既存 Azure 文書に従う。
 2. DB と DP keys をバックアップし復元を確認する。合成コピーで適用 / 既存 users・roles・long login keys・SAML・ID/PASS・TOTP・既存 Cookie 互換を検証する。
-3. SQLite は [`deploy/sql/passkeys-sqlite.sql`](https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter/blob/master/deploy/sql/passkeys-sqlite.sql)、SQL Server / Azure SQL は [`deploy/sql/passkeys-sqlserver.sql`](https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter/blob/master/deploy/sql/passkeys-sqlserver.sql) を実 DB の既存 Id 型 / schema と照合して適用する。`AspNetUserPasskeys`、`PasskeyCeremonies`、`TicketRevocations` と index の追加のみで、users / keys の作り直しや既存列の ALTER はしない。SQL Server の CredentialId PK は NONCLUSTERED（1024 byte）。
+3. SQLite は [`deploy/sql/passkeys-sqlite.sql`](https://github.com/vehiclevisionjp/VehicleVision.Tools.FileCenter/blob/master/deploy/sql/passkeys-sqlite.sql)、SQL Server / Azure SQL は [`deploy/sql/passkeys-sqlserver.sql`](https://github.com/vehiclevisionjp/VehicleVision.Tools.FileCenter/blob/master/deploy/sql/passkeys-sqlserver.sql) を実 DB の既存 Id 型 / schema と照合して適用する。`AspNetUserPasskeys`、`PasskeyCeremonies`、`TicketRevocations` と index の追加のみで、users / keys の作り直しや既存列の ALTER はしない。SQL Server の CredentialId PK は NONCLUSTERED（1024 byte）。
 4. Git 外の既存 Identity ディレクトリへ `Passkeys.json` を置く。例は有効化しない状態：
 
    ```json

@@ -48,7 +48,7 @@ PINは従来機能の簡易アクセス用です。PINの入力だけでは共�
 
 ## DBと実ファイル
 
-[DriveDbContext](https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter/blob/master/src/VehicleVision.Internal.vFileCenter/Data/DriveDbContext.cs)がIdentityと共有メタデータを管理します。
+[DriveDbContext](https://github.com/vehiclevisionjp/VehicleVision.Tools.FileCenter/blob/master/src/VehicleVision.Internal.vFileCenter/Data/DriveDbContext.cs)がIdentityと共有メタデータを管理します。
 
 | モデル・保存先 | 内容 |
 | --- | --- |
