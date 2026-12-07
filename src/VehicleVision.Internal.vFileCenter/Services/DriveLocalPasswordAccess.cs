@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -102,12 +103,33 @@ public static class DriveSignInMethods
 {
     private const string ReturnUrlClaim = "vfilecenter:return-url";
 
-    public static Claim[] Claims(ClaimsPrincipal principal, bool includeMfa = true) =>
-        includeMfa && principal.HasClaim("amr", "mfa")
-            ? [AuthenticationMethod.Claim(AuthenticationMethod.Get(principal)), new Claim("amr", "mfa")]
-            : [AuthenticationMethod.Claim(AuthenticationMethod.Get(principal))];
+    private const string SamlDisplayNameClaim = "vfilecenter:saml-display-name";
 
-    public static async Task StampPendingAsync(HttpContext context, string userId, string method, string? loginProvider = null, string? returnUrl = null)
+    public static string? SamlDisplayName(ClaimsPrincipal principal) =>
+        AuthenticationMethod.Get(principal) == AuthenticationMethod.Saml ? principal.FindFirstValue(SamlDisplayNameClaim) : null;
+
+    public static Claim[] Claims(ClaimsPrincipal principal, bool includeMfa = true) =>
+        Claims(AuthenticationMethod.Get(principal), SamlDisplayName(principal), includeMfa && principal.HasClaim("amr", "mfa"));
+
+    public static Claim[] Claims(string method, string? displayName, bool mfa = false)
+    {
+        var claims = new List<Claim> { AuthenticationMethod.Claim(method) };
+        if (mfa) claims.Add(new Claim("amr", "mfa"));
+        if (method == AuthenticationMethod.Saml && displayName is not null)
+            claims.Add(new Claim(SamlDisplayNameClaim, displayName));
+        return claims.ToArray();
+    }
+
+    public static void RefreshSessionClaims(ClaimsPrincipal current, ClaimsPrincipal refreshed)
+    {
+        var identity = (ClaimsIdentity)refreshed.Identity!;
+        if (current.HasClaim("amr", "mfa"))
+            identity.AddClaim(new Claim("amr", "mfa"));
+        if (SamlDisplayName(current) is { } displayName)
+            identity.AddClaim(new Claim(SamlDisplayNameClaim, displayName));
+    }
+
+    public static async Task StampPendingAsync(HttpContext context, string userId, string method, string? loginProvider = null, string? returnUrl = null, string? displayName = null)
     {
         // SignInManager has just queued this cookie in the response; it cannot be read from this request yet.
         var identity = new ClaimsIdentity(IdentityConstants.TwoFactorUserIdScheme);
@@ -116,11 +138,17 @@ public static class DriveSignInMethods
         identity.AddClaim(new Claim(ReturnUrlClaim, DriveNavigation.ReturnUrl(returnUrl)));
         var principal = new ClaimsPrincipal(identity);
         AuthenticationMethod.Stamp(principal, method);
+        if (method == AuthenticationMethod.Saml && displayName is not null)
+            identity.AddClaim(new Claim(SamlDisplayNameClaim, displayName));
         await context.SignInAsync(IdentityConstants.TwoFactorUserIdScheme, principal);
     }
 
     public static async Task<string> PendingReturnUrlAsync(HttpContext context) =>
         DriveNavigation.ReturnUrl((await context.AuthenticateAsync(IdentityConstants.TwoFactorUserIdScheme)).Principal?.FindFirstValue(ReturnUrlClaim));
+
+    public static async Task<string?> PendingSamlDisplayNameAsync(HttpContext context) =>
+        (await context.AuthenticateAsync(IdentityConstants.TwoFactorUserIdScheme)).Principal is { } pending
+            ? SamlDisplayName(pending) : null;
 
     public static async Task<string> PendingMethodAsync(HttpContext context) =>
         AuthenticationMethod.Get((await context.AuthenticateAsync(IdentityConstants.TwoFactorUserIdScheme)).Principal ?? new ClaimsPrincipal());

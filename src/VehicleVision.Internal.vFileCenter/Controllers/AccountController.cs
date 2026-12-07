@@ -3,7 +3,6 @@
 
 using System;
 using System.Linq;
-using System.Security.Claims;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Threading.Tasks;
@@ -85,12 +84,13 @@ public sealed class AccountController(UserManager<DriveUser> users, SignInManage
         if (ModelState.IsValid)
         {
             var returnUrl = await DriveSignInMethods.PendingReturnUrlAsync(HttpContext);
+            var displayName = await DriveSignInMethods.PendingSamlDisplayNameAsync(HttpContext);
             var result = model.RecoveryCode
                 ? await signIn.TwoFactorRecoveryCodeSignInAsync(model.Code.Replace(" ", ""))
                 : await signIn.TwoFactorAuthenticatorSignInAsync(model.Code.Replace(" ", "").Replace("-", ""), false, false);
             if (result.Succeeded)
             {
-                await signIn.SignInWithClaimsAsync(user, false, new[] { new Claim("amr", "mfa"), AuthenticationMethod.Claim(method) });
+                await signIn.SignInWithClaimsAsync(user, false, DriveSignInMethods.Claims(method, displayName, mfa: true));
                 return LocalRedirect(returnUrl);
             }
             ModelState.AddModelError("", "認証コードを確認してください。連続して失敗した場合は時間をおいて再試行してください。");
@@ -121,7 +121,7 @@ public sealed class AccountController(UserManager<DriveUser> users, SignInManage
         }
         DriveAuthentication.Ensure(await users.SetTwoFactorEnabledAsync(user, true));
         var recovery = (await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 10))!.ToArray();
-        await signIn.SignInWithClaimsAsync(user, false, new[] { new Claim("amr", "mfa"), AuthenticationMethod.Claim(AuthenticationMethod.Get(User)) });
+        await signIn.SignInWithClaimsAsync(user, false, DriveSignInMethods.Claims(AuthenticationMethod.Get(User), DriveSignInMethods.SamlDisplayName(User), mfa: true));
         return View("RecoveryCodes", recovery);
     }
 
