@@ -3,6 +3,7 @@ Modifications Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
 Modified for VehicleVision.Internal.vFileCenter. See NOTICE for attribution.
 SPDX-License-Identifier: Apache-2.0
 *@
+@inject Microsoft.AspNetCore.Identity.UserManager<DriveUser> DriveUsers
 @{
     bool authed = User.Identity?.IsAuthenticated ?? false;
     bool admin = User.IsInRole(DriveAccess.Administrator);
@@ -67,7 +68,7 @@ SPDX-License-Identifier: Apache-2.0
                         <div class="app-session-tools">
                             <div class="vv-header-account app-account">
                                 <button class="app-account-toggle" type="button" aria-label="アカウントメニュー">
-                                    <span class="app-account-name">@(VehicleVision.Internal.vFileCenter.Services.DriveSignInMethods.SamlDisplayName(User) ?? User.Identity?.Name)</span>
+                                    <span class="app-account-name">@((DriveSignInMethods.SamlDisplayName(User) ?? (await DriveUsers.GetUserAsync(User))?.DisplayName?.Trim()) is { Length: > 0 } name ? name : "アカウント")</span>
                                     <span class="material-symbols-rounded app-icon" aria-hidden="true">expand_more</span>
                                 </button>
                                 <div class="app-account-menu" data-uk-dropdown="mode: click; pos: bottom-right">
