@@ -6,6 +6,7 @@
 
 開発用の `scripts/dev.ps1` はWindows PowerShell 5.1 / PowerShell 7向けです。Git、Node.js 24.15以降の24系または26以降とnpm、NuGet・npmへの接続が必要です。
 SDKの指定は [global.json](https://github.com/vehiclevisionjp/VehicleVision.Tools.FileCenter/blob/master/global.json)、.NET・npmの依存は各プロジェクトファイルと `package-lock.json` を正とします。
+.NET SDKの更新対象はLTSリリースです。現行のLTSは .NET 10 です。LTSの更新は `global.json` とCIのビルド条件を揃えて行います。
 
 ```text
 src/VehicleVision.Internal.vFileCenter/       Razor Webアプリ
