@@ -1,0 +1,8 @@
+{
+  "repository": "vehiclevisionjp/VehicleVision.DesignReference",
+  "commit": "c482d859017430656a0c35685f3f37cb95b85b6e",
+  "files": [
+    "components/app-launcher.css",
+    "components/app-launcher.js"
+  ]
+}

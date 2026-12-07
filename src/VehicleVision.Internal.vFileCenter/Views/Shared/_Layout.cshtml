@@ -3,6 +3,7 @@ Modifications Copyright (c) 2026 PMC Co., Ltd. IT Solution Div.
 Modified for VehicleVision.Internal.vFileCenter. See NOTICE for attribution.
 SPDX-License-Identifier: Apache-2.0
 *@
+@inject Microsoft.AspNetCore.Identity.UserManager<DriveUser> DriveUsers
 @{
     bool authed = User.Identity?.IsAuthenticated ?? false;
     bool admin = User.IsInRole(DriveAccess.Administrator);
@@ -35,6 +36,11 @@ SPDX-License-Identifier: Apache-2.0
     {
         <script src="~/design-reference/components/app-text-size.js" data-key="vv-vfilecenter-text-size" asp-append-version="true" defer></script>
     }
+    @if (authed && !accessScreen)
+    {
+        <link rel="stylesheet" href="~/design-reference/components/app-launcher.css" asp-append-version="true">
+        <script src="~/design-reference/components/app-launcher.js" asp-append-version="true" defer></script>
+    }
 </head>
 <body class="@(controller == "Explorer" ? "app-explorer" : null)">
     <a class="skip-link uk-button uk-button-primary" href="#main-content">本文へ移動</a>
@@ -62,7 +68,7 @@ SPDX-License-Identifier: Apache-2.0
                         <div class="app-session-tools">
                             <div class="vv-header-account app-account">
                                 <button class="app-account-toggle" type="button" aria-label="アカウントメニュー">
-                                    <span class="app-account-name">@(VehicleVision.Internal.vFileCenter.Services.DriveSignInMethods.SamlDisplayName(User) ?? User.Identity?.Name)</span>
+                                    <span class="app-account-name">@((DriveSignInMethods.SamlDisplayName(User) ?? (await DriveUsers.GetUserAsync(User))?.DisplayName?.Trim()) is { Length: > 0 } name ? name : "アカウント")</span>
                                     <span class="material-symbols-rounded app-icon" aria-hidden="true">expand_more</span>
                                 </button>
                                 <div class="app-account-menu" data-uk-dropdown="mode: click; pos: bottom-right">
@@ -94,6 +100,7 @@ SPDX-License-Identifier: Apache-2.0
                     <button type="button" data-theme-set="dark" aria-pressed="false">ダーク</button>
                     <button type="button" data-theme-set="auto" aria-pressed="false">システム</button>
                 </div>
+                @if (authed && !accessScreen) { <div data-vv-app-launcher="filecenter"></div> }
             </div>
         </div>
     </header>
