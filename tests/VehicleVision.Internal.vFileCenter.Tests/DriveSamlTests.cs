@@ -81,18 +81,25 @@ public class DriveSamlTests
     }
 
     [Theory]
-    [InlineData("employee@example.test")]
-    [InlineData("employee@develop.example.test")]
-    public async Task SignedSamlLoginCreatesAStandardAccountOnceAndPreservesReturnUrl(string subject)
+    [InlineData("employee@example.test", "花子", "山田", "山田 花子")]
+    [InlineData("employee@develop.example.test", null, null, "employee@develop.example.test")]
+    [InlineData("employee@example.test", "花子", null, "employee@example.test")]
+    public async Task SignedSamlLoginCreatesAStandardAccountOnceAndPreservesReturnUrl(
+        string subject, string? firstName, string? lastName, string expectedName)
     {
         await using var f = new DriveTestFixture();
         using var certificate = Certificate();
         await using var app = await StartJitApp(f, certificate, enabled: true);
         const string destination = "/Explorer?q=some%20files";
-        using var first = await SignIn(app, certificate, subject, destination);
+        using var first = await SignIn(app, certificate, subject, destination, firstName, lastName);
         Assert.Equal(HttpStatusCode.Redirect, first.StatusCode);
         Assert.Equal(destination, first.Headers.Location?.OriginalString);
-        Assert.Contains(first.Headers.GetValues("Set-Cookie"), cookie => cookie.StartsWith("VehicleVision.FileCenter="));
+        var cookie = first.Headers.GetValues("Set-Cookie").Last(value => value.StartsWith("VehicleVision.FileCenter=")).Split(';')[0];
+        using var client = app.GetTestClient();
+        using var profile = new HttpRequestMessage(HttpMethod.Get, "https://files.example.test/test-header-name");
+        profile.Headers.Add("Cookie", cookie);
+        using var header = await client.SendAsync(profile);
+        Assert.Equal(expectedName, await header.Content.ReadAsStringAsync());
 
         using var second = await SignIn(app, certificate, subject, destination);
         Assert.Equal(HttpStatusCode.Redirect, second.StatusCode);
@@ -330,11 +337,14 @@ public class DriveSamlTests
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapControllers();
+        app.MapGet("/test-header-name", (HttpContext context) =>
+            DriveSignInMethods.SamlDisplayName(context.User) ?? context.User.Identity?.Name ?? "").RequireAuthorization();
         await app.StartAsync();
         return app;
     }
 
-    private static async Task<HttpResponseMessage> SignIn(WebApplication app, X509Certificate2 certificate, string subject, string destination)
+    private static async Task<HttpResponseMessage> SignIn(WebApplication app, X509Certificate2 certificate, string subject, string destination,
+        string? firstName = null, string? lastName = null)
     {
         using var scope = app.Services.CreateScope();
         var correlation = new DefaultHttpContext();
@@ -345,7 +355,7 @@ public class DriveSamlTests
         post.Content = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["RelayState"] = state,
-            ["SAMLResponse"] = EncodeResponse(certificate, subject: subject, requestId: requestId)
+            ["SAMLResponse"] = EncodeResponse(certificate, subject: subject, requestId: requestId, firstName: firstName, lastName: lastName)
         });
         using var client = app.GetTestClient();
         return await client.SendAsync(post);
@@ -386,7 +396,8 @@ public class DriveSamlTests
         return await client.SendAsync(request);
     }
 
-    private static string EncodeResponse(X509Certificate2 certificate, string mistake = "", string subject = "subject-123", string? requestId = "_request")
+    private static string EncodeResponse(X509Certificate2 certificate, string mistake = "", string subject = "subject-123", string? requestId = "_request",
+        string? firstName = null, string? lastName = null)
     {
         var response = new Saml2AuthnResponse(new Saml2Configuration { Issuer = mistake == "issuer" ? "https://untrusted.example.test" : "https://idp.example.test", SigningCertificate = certificate })
         {
@@ -395,6 +406,8 @@ public class DriveSamlTests
             Status = Saml2StatusCodes.Success,
             ClaimsIdentity = new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, subject), new Claim(ClaimTypes.Name, "Sample") }, "test")
         };
+        if (firstName is not null) response.ClaimsIdentity.AddClaim(new Claim("FirstName", firstName));
+        if (lastName is not null) response.ClaimsIdentity.AddClaim(new Claim("LastName", lastName));
         response.CreateSecurityToken(mistake == "audience" ? "https://wrong-audience.example.test" : "https://files.example.test/Saml/Metadata", AuthnContextClassTypes.PasswordProtectedTransport, subjectConfirmationLifetime: mistake == "expired" ? -10 : 5, issuedTokenLifetime: 5);
         var binding = new Saml2PostBinding();
         binding.Bind(response);
