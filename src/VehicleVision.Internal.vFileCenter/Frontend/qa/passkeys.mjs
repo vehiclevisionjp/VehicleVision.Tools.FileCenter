@@ -354,16 +354,15 @@ try {
     const narrow = width === 320;
     assert.equal(await menuToggle.isVisible(), narrow);
     assert.equal(await mainNav.isVisible(), !narrow);
-    const [accountBox, logoutBox, themeBox] = await Promise.all([
+    assert.equal(await logout.count(), 0);
+    const [accountBox, themeBox] = await Promise.all([
       account.boundingBox(),
-      logout.boundingBox(),
       themes.boundingBox(),
     ]);
-    assert.ok(accountBox && logoutBox && themeBox);
-    assert.ok(accountBox.x + accountBox.width <= logoutBox.x);
+    assert.ok(accountBox && themeBox);
     assert.ok(
-      logoutBox.x + logoutBox.width <= themeBox.x ||
-        (narrow && logoutBox.y + logoutBox.height <= themeBox.y),
+      accountBox.x + accountBox.width <= themeBox.x ||
+        (narrow && accountBox.y + accountBox.height <= themeBox.y),
     );
     if (narrow) {
       await menuToggle.click();
@@ -375,9 +374,13 @@ try {
     else await account.click();
     const accountLinks = header.locator('.app-account-menu');
     await accountLinks.getByRole('link', { name: '二要素認証' }).waitFor();
+    const logoutAction = accountLinks.getByRole('button', {
+      name: 'ログアウト',
+    });
+    await logoutAction.waitFor();
     assert.equal(
-      await accountLinks.getByRole('button', { name: 'ログアウト' }).count(),
-      0,
+      await logoutAction.evaluate((button) => button.form.method),
+      'post',
     );
     const menuBounds = await accountLinks.boundingBox();
     assert.ok(
