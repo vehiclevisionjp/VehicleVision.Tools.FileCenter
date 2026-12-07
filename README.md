@@ -1,4 +1,4 @@
-# VehicleVision.Internal.vFileCenter
+# VehicleVision.Tools.FileCenter
 
 IPA-DN-FileCenterを元にした、VehicleVision向けファイル共有システムです。
 ゲスト向けの送受信とPINアクセスを残し、認証ユーザー向けの共有エクスプローラーを提供します。
@@ -37,8 +37,8 @@ Windows PowerShell 5.1またはPowerShell 7、Git、Node.js 24.15以降の24系�
 Visual Studioは不要です。.NET SDKは `global.json` を参照し、`Setup` が必要に応じて導入します。
 
 ```powershell
-git clone https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter.git
-cd VehicleVision.Internal.vFileCenter
+git clone https://github.com/vehiclevisionjp/VehicleVision.Tools.FileCenter.git
+cd VehicleVision.Tools.FileCenter
 powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 Setup
 .\scripts\dev.ps1 Debug
 .\scripts\dev.ps1 Run

@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitepress'
 import { siteBadge } from './reference/site-badge.mts'
 
-process.env.VV_SITE_BADGE_REPO = 'VehicleVision.Internal.vFileCenter'
+process.env.VV_SITE_BADGE_REPO = 'VehicleVision.Tools.FileCenter'
 
 export default defineConfig({
   lang: 'ja-JP',
@@ -55,7 +55,7 @@ export default defineConfig({
     outline: { label: 'このページ', level: [2, 3] },
     docFooter: { prev: '前のページ', next: '次のページ' },
     lastUpdated: { text: '最終更新' },
-    socialLinks: [{ icon: 'github', link: 'https://github.com/vehiclevisionjp/VehicleVision.Internal.vFileCenter' }],
+    socialLinks: [{ icon: 'github', link: 'https://github.com/vehiclevisionjp/VehicleVision.Tools.FileCenter' }],
     footer: { message: 'VehicleVision 社内限定ドキュメント', copyright: '株式会社ピー・エム・シー ITソリューション事業部' }
   }
 })
