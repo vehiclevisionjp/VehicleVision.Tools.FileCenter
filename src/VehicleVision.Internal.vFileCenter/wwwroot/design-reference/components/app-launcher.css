@@ -1,0 +1,38 @@
+.vv-app-launcher-trigger {
+  display: grid; place-items: center; flex: none; inline-size: 36px; block-size: 36px;
+  padding: 0; border: 1px solid transparent; border-radius: 8px;
+  background: transparent; color: var(--vv-launcher-trigger-color, inherit); cursor: pointer;
+}
+.vv-app-launcher-trigger:hover,
+.vv-app-launcher-trigger:has(+ .vv-app-launcher:popover-open) {
+  background: var(--vv-launcher-trigger-hover, var(--color-primary-subtle)); border-color: currentColor;
+}
+.vv-app-launcher-trigger span {
+  inline-size: 3px; block-size: 3px; border-radius: 50%; background: currentColor;
+  box-shadow: -6px -6px, 0 -6px, 6px -6px, -6px 0, 6px 0, -6px 6px, 0 6px, 6px 6px;
+}
+.vv-app-launcher {
+  position: fixed; inset: var(--vv-launcher-top, 50px) min(var(--vv-launcher-right, 8px), max(8px, calc(100vw - 23rem - 8px))) auto auto;
+  margin: 0; padding: 8px; box-sizing: border-box;
+  inline-size: min(23rem, calc(100vw - 16px));
+  max-block-size: calc(100dvh - var(--vv-launcher-top, 50px) - 8px); overflow: auto;
+  border: 1px solid var(--vv-launcher-border, var(--color-border)); border-radius: 12px;
+  background: var(--vv-launcher-surface, var(--color-surface)); color: var(--vv-launcher-text, var(--color-text));
+  box-shadow: 0 8px 24px rgb(0 0 0 / 22%); font-family: var(--font-sans);
+}
+.vv-app-launcher ul {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
+  margin: 0; padding: 0; list-style: none;
+}
+.vv-app-launcher a {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  min-block-size: 76px; padding: 4px; border-radius: 8px; overflow-wrap: anywhere;
+  color: inherit; font-size: .8125rem; text-align: center; text-decoration: none;
+}
+.vv-app-launcher a:hover { background: var(--vv-launcher-item-hover, var(--color-primary-subtle)); color: var(--vv-launcher-item-hover-text, var(--color-primary-text)); }
+.vv-app-launcher a:focus-visible { outline: 2px solid var(--vv-launcher-focus, var(--color-primary-text)); outline-offset: -3px; }
+.vv-app-launcher-icon {
+  display: grid; place-items: center; inline-size: 32px; block-size: 32px; object-fit: contain;
+  border-radius: 7px; font-weight: 700;
+}
+span.vv-app-launcher-icon { background: var(--color-primary-subtle); color: var(--color-primary-text); }

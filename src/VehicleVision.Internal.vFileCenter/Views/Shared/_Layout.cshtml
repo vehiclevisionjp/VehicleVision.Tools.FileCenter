@@ -35,6 +35,11 @@ SPDX-License-Identifier: Apache-2.0
     {
         <script src="~/design-reference/components/app-text-size.js" data-key="vv-vfilecenter-text-size" asp-append-version="true" defer></script>
     }
+    @if (authed && !accessScreen)
+    {
+        <link rel="stylesheet" href="~/design-reference/components/app-launcher.css" asp-append-version="true">
+        <script src="~/design-reference/components/app-launcher.js" asp-append-version="true" defer></script>
+    }
 </head>
 <body class="@(controller == "Explorer" ? "app-explorer" : null)">
     <a class="skip-link uk-button uk-button-primary" href="#main-content">本文へ移動</a>
@@ -94,6 +99,7 @@ SPDX-License-Identifier: Apache-2.0
                     <button type="button" data-theme-set="dark" aria-pressed="false">ダーク</button>
                     <button type="button" data-theme-set="auto" aria-pressed="false">システム</button>
                 </div>
+                @if (authed && !accessScreen) { <div data-vv-app-launcher="filecenter"></div> }
             </div>
         </div>
     </header>
