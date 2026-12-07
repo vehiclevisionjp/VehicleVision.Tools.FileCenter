@@ -36,11 +36,6 @@ SPDX-License-Identifier: Apache-2.0
     {
         <script src="~/design-reference/components/app-text-size.js" data-key="vv-vfilecenter-text-size" asp-append-version="true" defer></script>
     }
-    @if (authed && !accessScreen)
-    {
-        <link rel="stylesheet" href="~/design-reference/components/app-launcher.css" asp-append-version="true">
-        <script src="~/design-reference/components/app-launcher.js" asp-append-version="true" defer></script>
-    }
 </head>
 <body class="@(controller == "Explorer" ? "app-explorer" : null)">
     <a class="skip-link uk-button uk-button-primary" href="#main-content">本文へ移動</a>
@@ -69,7 +64,7 @@ SPDX-License-Identifier: Apache-2.0
                             <div class="vv-header-account app-account">
                                 <button class="app-account-toggle" type="button" aria-label="アカウントメニュー">
                                     <span class="app-account-name">@((DriveSignInMethods.SamlDisplayName(User) ?? (await DriveUsers.GetUserAsync(User))?.DisplayName?.Trim()) is { Length: > 0 } name ? name : "アカウント")</span>
-                                    <span class="material-symbols-rounded app-icon" aria-hidden="true">expand_more</span>
+                                    <svg class="vv-caret" aria-hidden="true" focusable="false" viewBox="0 -960 960 960" width="16" height="16" fill="currentColor"><path d="M480-362q-8 0-15-2.5t-13-8.5L268-557q-11-11-11-28t11-28q11-11 28-11t28 11l156 156 156-156q11-11 28-11t28 11q11 11 11 28t-11 28L508-373q-6 6-13 8.5t-15 2.5Z"/></svg>
                                 </button>
                                 <div class="app-account-menu" data-uk-dropdown="mode: click; pos: bottom-right">
                                     <ul class="vv-nav">
@@ -85,22 +80,20 @@ SPDX-License-Identifier: Apache-2.0
                                             <li><a class="vv-link" asp-controller="Administration" asp-action="Security">認証設定</a></li>
                                             <li><a class="vv-link" id="config_button" asp-controller="AppSettings" asp-action="Index">システム設定</a></li>
                                         }
+                                        <li><form asp-controller="Account" asp-action="Logout" method="post"><button class="vv-link" id="logout_button" type="submit">ログアウト</button></form></li>
                                     </ul>
                                 </div>
                             </div>
-                            <form asp-controller="Account" asp-action="Logout" method="post">
-                                <button class="vv-icon-btn" id="logout_button" type="submit" aria-label="ログアウト" title="ログアウト"><span class="material-symbols-rounded" aria-hidden="true">logout</span></button>
-                            </form>
                         </div>
                     }
                     else { <a class="vv-link app-header-login" asp-controller="Account" asp-action="Login">ログイン</a> }
                 }
+                <!-- Material Symbols Rounded, google/material-design-icons, Apache-2.0 -->
                 <div class="vv-segmented" role="group" aria-label="表示テーマ">
-                    <button type="button" data-theme-set="light" aria-pressed="true">ライト</button>
-                    <button type="button" data-theme-set="dark" aria-pressed="false">ダーク</button>
-                    <button type="button" data-theme-set="auto" aria-pressed="false">システム</button>
-                </div>
-                @if (authed && !accessScreen) { <div data-vv-app-launcher="filecenter"></div> }
+      <button type="button" data-theme-set="light" aria-label="ライト" title="ライト" aria-pressed="true"><svg class="app-icon" width="20" height="20" fill="currentColor" viewBox="0 -960 960 960" aria-hidden="true" focusable="false"><path d="M480-360q50 0 85-35t35-85q0-50-35-85t-85-35q-50 0-85 35t-35 85q0 50 35 85t85 35Zm0 80q-83 0-141.5-58.5T280-480q0-83 58.5-141.5T480-680q83 0 141.5 58.5T680-480q0 83-58.5 141.5T480-280ZM80-440q-17 0-28.5-11.5T40-480q0-17 11.5-28.5T80-520h80q17 0 28.5 11.5T200-480q0 17-11.5 28.5T160-440H80Zm720 0q-17 0-28.5-11.5T760-480q0-17 11.5-28.5T800-520h80q17 0 28.5 11.5T920-480q0 17-11.5 28.5T880-440h-80ZM480-760q-17 0-28.5-11.5T440-800v-80q0-17 11.5-28.5T480-920q17 0 28.5 11.5T520-880v80q0 17-11.5 28.5T480-760Zm0 720q-17 0-28.5-11.5T440-80v-80q0-17 11.5-28.5T480-200q17 0 28.5 11.5T520-160v80q0 17-11.5 28.5T480-40ZM226-678l-43-42q-12-11-11.5-28t11.5-29q12-12 29-12t28 12l42 43q11 12 11 28t-11 28q-11 12-27.5 11.5T226-678Zm494 495-42-43q-11-12-11-28.5t11-27.5q11-12 27.5-11.5T734-282l43 42q12 11 11.5 28T777-183q-12 12-29 12t-28-12Zm-42-495q-12-11-11.5-27.5T678-734l42-43q11-12 28-11.5t29 11.5q12 12 12 29t-12 28l-43 42q-12 11-28 11t-28-11ZM183-183q-12-12-12-29t12-28l43-42q12-11 28.5-11t27.5 11q12 11 11.5 27.5T282-226l-42 43q-11 12-28 11.5T183-183Zm297-297Z"/></svg></button>
+      <button type="button" data-theme-set="dark" aria-label="ダーク" title="ダーク" aria-pressed="false"><svg class="app-icon" width="20" height="20" fill="currentColor" viewBox="0 -960 960 960" aria-hidden="true" focusable="false"><path d="M480-120q-151 0-255.5-104.5T120-480q0-138 90-239.5T440-838q13-2 23 3.5t16 14.5q6 9 6.5 21t-7.5 23q-17 26-25.5 55t-8.5 61q0 90 63 153t153 63q31 0 61.5-9t54.5-25q11-7 22.5-6.5T819-479q10 5 15.5 15t3.5 24q-14 138-117.5 229T480-120Zm0-80q88 0 158-48.5T740-375q-20 5-40 8t-40 3q-123 0-209.5-86.5T364-660q0-20 3-40t8-40q-78 32-126.5 102T200-480q0 116 82 198t198 82Zm-10-270Z"/></svg></button>
+      <button type="button" data-theme-set="auto" aria-label="システム" title="システム" aria-pressed="false"><svg class="app-icon" width="20" height="20" fill="currentColor" viewBox="0 -960 960 960" aria-hidden="true" focusable="false"><path d="M400-200v-80H160q-33 0-56.5-23.5T80-360v-400q0-33 23.5-56.5T160-840h640q33 0 56.5 23.5T880-760v400q0 33-23.5 56.5T800-280H560v80h40q17 0 28.5 11.5T640-160q0 17-11.5 28.5T600-120H360q-17 0-28.5-11.5T320-160q0-17 11.5-28.5T360-200h40ZM160-360h640v-400H160v400Zm0 0v-400 400Z"/></svg></button>
+    </div>
             </div>
         </div>
     </header>
