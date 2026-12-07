@@ -374,9 +374,14 @@ try {
     else await account.click();
     const accountLinks = header.locator('.app-account-menu');
     await accountLinks.getByRole('link', { name: '二要素認証' }).waitFor();
-    const logoutAction = accountLinks.getByRole('button', { name: 'ログアウト' });
+    const logoutAction = accountLinks.getByRole('button', {
+      name: 'ログアウト',
+    });
     await logoutAction.waitFor();
-    assert.equal(await logoutAction.evaluate((button) => button.form.method), 'post');
+    assert.equal(
+      await logoutAction.evaluate((button) => button.form.method),
+      'post',
+    );
     const menuBounds = await accountLinks.boundingBox();
     assert.ok(
       menuBounds &&
