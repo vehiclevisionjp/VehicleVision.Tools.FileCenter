@@ -373,7 +373,8 @@ try {
     if (narrow) await account.press('Enter');
     else await account.click();
     const accountLinks = header.locator('.app-account-menu');
-    await accountLinks.getByRole('link', { name: '二要素認証' }).waitFor();
+    const settingsLink = accountLinks.getByRole('link', { name: '二要素認証' });
+    await settingsLink.waitFor();
     const logoutAction = accountLinks.getByRole('button', {
       name: 'ログアウト',
     });
@@ -381,6 +382,21 @@ try {
     assert.equal(
       await logoutAction.evaluate((button) => button.form.method),
       'post',
+    );
+    const menuRowStyle = (locator) =>
+      locator.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return [
+          element.getBoundingClientRect().width,
+          style.padding,
+          style.fontSize,
+          style.lineHeight,
+          style.borderTopWidth,
+        ];
+      });
+    assert.deepEqual(
+      await menuRowStyle(logoutAction),
+      await menuRowStyle(settingsLink),
     );
     const menuBounds = await accountLinks.boundingBox();
     assert.ok(
