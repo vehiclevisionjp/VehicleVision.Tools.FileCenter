@@ -4,11 +4,17 @@ Modified for VehicleVision.Internal.vFileCenter. See NOTICE for attribution.
 SPDX-License-Identifier: Apache-2.0
 *@
 @inject Microsoft.AspNetCore.Identity.UserManager<DriveUser> DriveUsers
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Http
 @{
     bool authed = User.Identity?.IsAuthenticated ?? false;
     bool admin = User.IsInRole(DriveAccess.Administrator);
     bool accessScreen = ViewData["AccessScreen"] is true;
     string controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var endpoint = Context.GetEndpoint();
+    bool showLauncher = authed && !accessScreen && controller != "Guest"
+        && endpoint?.Metadata.GetMetadata<IAuthorizeData>() is not null
+        && endpoint.Metadata.GetMetadata<IAllowAnonymous>() is null;
 }
 <!DOCTYPE html>
 <html lang="ja" data-theme="light">
@@ -32,6 +38,11 @@ SPDX-License-Identifier: Apache-2.0
     <script src="~/dist/js/site.js" asp-append-version="true" defer></script>
     <script src="~/design-reference/components/app-theme.js" data-key="vv-vfilecenter-theme" asp-append-version="true" defer></script>
     <script src="~/design-reference/components/app-login-tabs.js" asp-append-version="true" defer></script>
+    @if (showLauncher)
+    {
+        <link rel="stylesheet" href="~/design-reference/components/app-launcher.css" asp-append-version="true" />
+        <script src="~/design-reference/components/app-launcher.js" asp-append-version="true" defer></script>
+    }
     @if (ViewData["TextSize"] is true)
     {
         <script src="~/design-reference/components/app-text-size.js" data-key="vv-vfilecenter-text-size" asp-append-version="true" defer></script>
@@ -94,6 +105,10 @@ SPDX-License-Identifier: Apache-2.0
       <button type="button" data-theme-set="dark" aria-label="ダーク" title="ダーク" aria-pressed="false"><svg class="app-icon" width="20" height="20" fill="currentColor" viewBox="0 -960 960 960" aria-hidden="true" focusable="false"><path d="M480-120q-151 0-255.5-104.5T120-480q0-138 90-239.5T440-838q13-2 23 3.5t16 14.5q6 9 6.5 21t-7.5 23q-17 26-25.5 55t-8.5 61q0 90 63 153t153 63q31 0 61.5-9t54.5-25q11-7 22.5-6.5T819-479q10 5 15.5 15t3.5 24q-14 138-117.5 229T480-120Zm0-80q88 0 158-48.5T740-375q-20 5-40 8t-40 3q-123 0-209.5-86.5T364-660q0-20 3-40t8-40q-78 32-126.5 102T200-480q0 116 82 198t198 82Zm-10-270Z"/></svg></button>
       <button type="button" data-theme-set="auto" aria-label="システム" title="システム" aria-pressed="false"><svg class="app-icon" width="20" height="20" fill="currentColor" viewBox="0 -960 960 960" aria-hidden="true" focusable="false"><path d="M400-200v-80H160q-33 0-56.5-23.5T80-360v-400q0-33 23.5-56.5T160-840h640q33 0 56.5 23.5T880-760v400q0 33-23.5 56.5T800-280H560v80h40q17 0 28.5 11.5T640-160q0 17-11.5 28.5T600-120H360q-17 0-28.5-11.5T320-160q0-17 11.5-28.5T360-200h40ZM160-360h640v-400H160v400Zm0 0v-400 400Z"/></svg></button>
     </div>
+                @if (showLauncher)
+                {
+                    <div data-vv-app-launcher></div>
+                }
             </div>
         </div>
     </header>
