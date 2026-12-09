@@ -5,6 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 *@
 @inject Microsoft.AspNetCore.Identity.UserManager<DriveUser> DriveUsers
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Http
 @{
     bool authed = User.Identity?.IsAuthenticated ?? false;
     bool admin = User.IsInRole(DriveAccess.Administrator);
