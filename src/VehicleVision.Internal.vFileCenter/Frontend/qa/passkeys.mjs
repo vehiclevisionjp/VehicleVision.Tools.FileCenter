@@ -345,7 +345,10 @@ try {
   const sizes = header.getByRole('group', { name: '文字サイズ' });
   const launcher = header.getByRole('button', { name: 'アプリランチャー' });
   await launcher.click();
-  const launcherLink = header.getByRole('navigation', { name: 'アプリランチャー' }).getByRole('link').first();
+  const launcherLink = header
+    .getByRole('navigation', { name: 'アプリランチャー' })
+    .getByRole('link')
+    .first();
   assert.equal(await launcherLink.getAttribute('target'), '_blank');
   assert.equal(await launcherLink.getAttribute('rel'), 'noopener noreferrer');
   await page.keyboard.press('Escape');
@@ -370,7 +373,11 @@ try {
     ]);
     assert.ok(textBox && themeBox && accountBox && launcherBox);
     if (!narrow) {
-      assert.ok(textBox.x < themeBox.x && themeBox.x < accountBox.x && accountBox.x < launcherBox.x);
+      assert.ok(
+        textBox.x < themeBox.x &&
+          themeBox.x < accountBox.x &&
+          accountBox.x < launcherBox.x,
+      );
       assert.ok(Math.abs(textBox.y - launcherBox.y) < 8);
     }
     if (narrow) await account.press('Enter');

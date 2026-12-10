@@ -126,7 +126,7 @@ SPDX-License-Identifier: Apache-2.0
             </div>
         </div>
     </header>
-    <main class="app-main vv-main" id="main-content" tabindex="-1" data-vv-text-content="@(showLauncher && ViewData["TextSize"] is not true ? "true" : null)">@RenderBody()<p class="action-status" id="action-status" role="status" aria-live="polite" aria-atomic="true"></p></main>
+    <main class="app-main vv-main @(showLauncher && ViewData["TextSize"] is not true ? "app-main-scaled" : null)" id="main-content" tabindex="-1">@RenderBody()<p class="action-status" id="action-status" role="status" aria-live="polite" aria-atomic="true"></p></main>
     <footer class="app-footer"><div><p>@Page.SiteName | <a class="vv-link" href="https://github.com/vehiclevisionjp/VehicleVision.Tools.FileCenter">ソースコード</a> | <a class="vv-link" href="https://github.com/vehiclevisionjp/VehicleVision.Tools.FileCenter/blob/master/LICENSE">使用条件</a></p><p>Modifications Copyright &copy; 2026 PMC Co., Ltd. IT Solution Div.</p>
             <p>Based on <a class="vv-link" href="https://github.com/IPA-CyberLab/IPA-DN-FileCenter">IPA-DN-FileCenter</a>. Copyright &copy; 2020– IPA CyberLab. <a class="vv-link" href="https://github.com/vehiclevisionjp/VehicleVision.Tools.FileCenter/blob/master/NOTICE">著作権・ライセンス情報</a></p></div></footer>
     @await RenderSectionAsync("Scripts", required: false)

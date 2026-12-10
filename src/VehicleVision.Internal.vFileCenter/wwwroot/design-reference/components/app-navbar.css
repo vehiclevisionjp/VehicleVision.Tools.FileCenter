@@ -75,6 +75,9 @@
   color: #172746; background: #fff; text-decoration: none;
 }
 body:has(.vv-standard-header) .app-main .vv-text-size { display: none; }
+:root:is([data-vv-text-size="small"], [data-vv-text-size="large"]) .app-main-scaled {
+  font-size: calc(1rem * var(--vv-text-scale, 1));
+}
 @media (forced-colors: active) {
   .app-header .vv-standard-header .vv-global-nav a[aria-current="page"] {
     color: HighlightText; background: Highlight;
