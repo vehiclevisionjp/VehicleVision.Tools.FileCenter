@@ -1,0 +1,85 @@
+/* DesignReference d97ed40f28345a8813260e7419e8bbb65e391258 components/app-navbar.css */
+/* 認証後ヘッダー。各アプリの既存CSSの末尾に同梱する。 */
+.vv-standard-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  justify-content: stretch;
+  gap: .375rem .875rem;
+}
+.vv-standard-header > .vv-product-brand { min-inline-size: 0; }
+.vv-standard-header .vv-product-brand .vv-brand {
+  display: inline-flex; align-items: center; gap: .5rem; min-block-size: 2.25rem;
+  font-size: 1rem; font-weight: 700; white-space: nowrap; text-decoration: none;
+}
+.vv-standard-header .vv-product-brand img { inline-size: 2rem; block-size: 2rem; flex: none; object-fit: contain; }
+.vv-standard-header > .vv-global-nav { min-inline-size: 0; gap: .25rem; margin: 0; }
+.vv-standard-header > .vv-global-nav ul { gap: .25rem; }
+.vv-standard-header > .vv-global-nav a {
+  display: inline-flex; align-items: center; min-block-size: 2.125rem; box-sizing: border-box;
+  padding: .25rem .5rem; border-radius: .375rem; font-size: .875rem;
+  font-weight: 600; white-space: nowrap; text-decoration: none;
+}
+.vv-standard-header > .vv-global-nav a:is(:hover, :focus-visible) { background: var(--color-primary-hover, #405982); }
+.vv-standard-header > .vv-global-nav a[aria-current="page"],
+.vv-standard-header > .vv-global-nav a[aria-current="page"]:is(:hover, :focus-visible) {
+  background: #fff; color: #172746; text-decoration: none;
+}
+.vv-standard-header > :is(.vv-header-tools, .vv-product-tools) {
+  display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap;
+  min-inline-size: 0; inline-size: auto; margin-inline-start: 0; gap: .375rem;
+}
+.vv-standard-header .vv-standard-text-size {
+  display: flex; flex: none; gap: .1rem; padding: .15rem;
+  border: 1px solid var(--color-border-strong, #a8b5cb); border-radius: .5rem;
+}
+.vv-standard-header .vv-standard-text-size button {
+  display: grid; place-items: center; inline-size: 1.875rem; block-size: 1.875rem;
+  padding: 0; color: inherit; background: transparent; border: 0; border-radius: .3rem;
+  font: inherit; cursor: pointer;
+}
+.vv-standard-header .vv-standard-text-size button:hover { background: color-mix(in srgb, currentColor 18%, transparent); }
+.vv-standard-header .vv-standard-text-size button[aria-pressed="true"] { color: #172746; background: #fff; }
+.vv-standard-header :is(.vv-standard-text-size button, .vv-global-nav a):focus-visible {
+  outline: 2px solid currentColor; outline-offset: -2px;
+}
+.vv-standard-header > :is(.vv-header-tools, .vv-product-tools) > details { min-inline-size: 0; max-inline-size: 12rem; }
+.vv-standard-header .vv-app-launcher { max-inline-size: calc(100vw - 2.25rem); box-sizing: border-box; }
+@media (width > 56rem) {
+  .vv-standard-header > .vv-global-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .vv-standard-header > .vv-global-nav ul { flex-wrap: nowrap; }
+}
+@media (max-width: 56rem) {
+  .vv-standard-header { grid-template-columns: minmax(0, 1fr) auto; }
+  .vv-standard-header > .vv-global-nav { grid-area: 2 / 1 / auto / -1; }
+  .vv-standard-header > :is(.vv-header-tools, .vv-product-tools) { grid-area: 1 / 2; }
+}
+@media (max-width: 34rem) {
+  .vv-standard-header { grid-template-columns: minmax(0, 1fr); }
+  .vv-standard-header > .vv-global-nav { grid-area: 3 / 1; }
+  .vv-standard-header > :is(.vv-header-tools, .vv-product-tools) { grid-area: 2 / 1; }
+}
+@media (forced-colors: active) {
+  .vv-standard-header > .vv-global-nav a[aria-current="page"],
+  .vv-standard-header .vv-standard-text-size button[aria-pressed="true"] {
+    border: 1px solid Highlight; color: HighlightText; background: Highlight; forced-color-adjust: none;
+  }
+}
+
+/* vFileCenterの既存ヘッダーと、旧画面内コントロールのアダプター。 */
+.app-header:has(.vv-standard-header) { background: #172746; }
+.app-header .app-navbar.vv-standard-header { display: grid; }
+.app-header .vv-standard-header > .vv-global-nav { display: flex; }
+.app-header .vv-standard-header .app-session-tools { min-inline-size: 0; max-inline-size: min(12rem, 55vw); }
+.app-header .vv-standard-header .vv-global-nav a[aria-current="page"] {
+  color: #172746; background: #fff; text-decoration: none;
+}
+body:has(.vv-standard-header) .app-main .vv-text-size { display: none; }
+:root:is([data-vv-text-size="small"], [data-vv-text-size="large"]) .app-main-scaled {
+  font-size: calc(1rem * var(--vv-text-scale, 1));
+}
+@media (forced-colors: active) {
+  .app-header .vv-standard-header .vv-global-nav a[aria-current="page"] {
+    color: HighlightText; background: Highlight;
+  }
+}

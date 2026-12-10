@@ -179,6 +179,7 @@ try {
     $credentials = Get-Content -Raw (Join-Path $configRoot 'Identity/InitialAdministrator.json') | ConvertFrom-Json
     [void](Post-Form ($baseUrl + '/Account/Login') @{ UserName = $credentials.UserName; Password = $credentials.Password; ReturnUrl = '/'; __RequestVerificationToken = $loginToken })
     $uploadHtml = Get-Html '/Uploader'
+    Assert-True ($uploadHtml.Contains('vv-standard-header') -and $uploadHtml.Contains('data-vv-app-launcher') -and $uploadHtml.Contains('app-launcher-standard.js')) 'Authenticated upload renders the standard header and launcher'
     Assert-True ($uploadHtml.Contains('data-upload-input') -and $uploadHtml.Contains('data-upload-row hidden="hidden"')) 'Razor upload rows and hidden state rendered after login'
     Assert-True ($uploadHtml -notmatch 'name="(urlhint|zip|veryshort|log)"' -and $uploadHtml.Contains('data-submit-progress=')) 'Send form hides retired controls and prepares visible submission progress'
     $uploadToken = [Net.WebUtility]::HtmlDecode([regex]::Match($uploadHtml, 'name="__RequestVerificationToken"[^>]*value="([^"]+)"').Groups[1].Value)
@@ -200,6 +201,7 @@ try {
         try { Assert-True ([int]$direct.StatusCode -eq 401) 'Direct download without an invitation is rejected even if auth=false was posted' }
         finally { $direct.Dispose() }
         $invitePage = $external.GetStringAsync($result.GeneratedUrlDownloadInviteWithCode).GetAwaiter().GetResult()
+        Assert-True ($invitePage -notmatch 'data-vv-app-launcher|app-launcher-standard\.js') 'Guest invitation download does not render the app launcher'
         $bytes = $external.GetByteArrayAsync($result.GeneratedUrlFirstFileDirect).GetAwaiter().GetResult()
         Assert-True ($invitePage.Contains('sample-dir') -and [Text.Encoding]::UTF8.GetString($bytes) -eq 'FileCenter frontend integration sample.') 'Code-bearing link opens the directory and files for a guest'
         Assert-True (!$result.IsZipped -and $result.GeneratedUrlDir -match '_[a-z0-9]{16}/$' -and $invitePage.Contains('_accesslog')) 'Retired send flags cannot change the URL, enable ZIP, or disable access logs'
@@ -235,6 +237,7 @@ try {
     Assert-True ($guest.GeneratedUrlUploadDir -like "$baseUrl/u/*") 'Guest area created with a local upload URL'
     Assert-True ($guest.GeneratedInboxUploadPassword.Length -eq 24 -and $guest.GeneratedUrlDir -match '_[a-z0-9]{16}/$') 'Retired receive fields do not change invites'
     $guestForm = $http.GetStringAsync($guest.GeneratedUrlUploadDir).GetAwaiter().GetResult()
+    Assert-True ($guestForm -notmatch 'data-vv-app-launcher|app-launcher-standard\.js') 'Guest upload does not render the app launcher even with an existing login'
     Assert-True ($guestForm.Contains('data-upload-input')) 'Guest upload form renders shared file selector'
     $guestResult = Post-Form $guest.GeneratedUrlUploadDir @{ json = 'false'; getfile = 'false'; getdir = 'false' } $true
     Assert-True ($guestResult.Contains('data-copy-target="textbody"')) 'Guest upload result renders'

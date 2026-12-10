@@ -342,6 +342,16 @@ try {
   });
   const account = header.getByRole('button', { name: 'アカウントメニュー' });
   const themes = header.getByRole('group', { name: '表示テーマ' });
+  const sizes = header.getByRole('group', { name: '文字サイズ' });
+  const launcher = header.getByRole('button', { name: 'アプリランチャー' });
+  await launcher.click();
+  const launcherLink = header
+    .getByRole('navigation', { name: 'アプリランチャー' })
+    .getByRole('link')
+    .first();
+  assert.equal(await launcherLink.getAttribute('target'), '_blank');
+  assert.equal(await launcherLink.getAttribute('rel'), 'noopener noreferrer');
+  await page.keyboard.press('Escape');
   assert.deepEqual(
     await account.evaluate((button) => {
       const style = getComputedStyle(button);
@@ -352,23 +362,23 @@ try {
   for (const width of [1440, 320]) {
     await page.setViewportSize({ width, height: 900 });
     const narrow = width === 320;
-    assert.equal(await menuToggle.isVisible(), narrow);
-    assert.equal(await mainNav.isVisible(), !narrow);
+    assert.equal(await menuToggle.count(), 0);
+    assert.equal(await mainNav.isVisible(), true);
     assert.equal(await logout.count(), 0);
-    const [accountBox, themeBox] = await Promise.all([
-      account.boundingBox(),
+    const [textBox, themeBox, accountBox, launcherBox] = await Promise.all([
+      sizes.boundingBox(),
       themes.boundingBox(),
+      account.boundingBox(),
+      launcher.boundingBox(),
     ]);
-    assert.ok(accountBox && themeBox);
-    assert.ok(
-      accountBox.x + accountBox.width <= themeBox.x ||
-        (narrow && accountBox.y + accountBox.height <= themeBox.y),
-    );
-    if (narrow) {
-      await menuToggle.click();
-      await mainNav.waitFor({ state: 'visible' });
-      await page.keyboard.press('Escape');
-      await mainNav.waitFor({ state: 'hidden' });
+    assert.ok(textBox && themeBox && accountBox && launcherBox);
+    if (!narrow) {
+      assert.ok(
+        textBox.x < themeBox.x &&
+          themeBox.x < accountBox.x &&
+          accountBox.x < launcherBox.x,
+      );
+      assert.ok(Math.abs(textBox.y - launcherBox.y) < 8);
     }
     if (narrow) await account.press('Enter');
     else await account.click();
@@ -446,7 +456,10 @@ try {
     const send = mainNav.getByRole('link', { name: 'ファイルを送る' });
     const headerHover = await tokenColor('--color-primary-hover');
     assert.equal(await current.getAttribute('aria-current'), 'page');
-    assert.equal((await linkAppearance(current)).background, headerHover);
+    const active = await linkAppearance(current);
+    assert.equal(active.background, 'rgb(255, 255, 255)');
+    assert.equal(active.color, 'rgb(23, 39, 70)');
+    assert.equal(active.decoration, 'none');
     const before = await linkAppearance(send);
     await send.hover();
     const hovered = await linkAppearance(send);
@@ -454,7 +467,7 @@ try {
     assert.equal(hovered.color, await tokenColor('--color-on-fill'));
     assert.equal(hovered.decoration, 'none');
     assert.deepEqual(hovered.size, before.size);
-    assert.equal((await linkAppearance(current)).background, headerHover);
+    assert.deepEqual(await linkAppearance(current), active);
     for (const [label, scale] of [
       ['小', 0.875],
       ['大', 1.125],
