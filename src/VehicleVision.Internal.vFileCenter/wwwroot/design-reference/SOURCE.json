@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "repository": "vehiclevisionjp/VehicleVision.DesignReference",
-  "commit": "2f02f674c5f218d5070b3624feb3bb34d46c3f91",
+  "commit": "8d5c0eba63f9790413e98ffe927b18a65308fb89",
   "designReferenceVersion": "2.6",
   "framework": {
     "name": "uikit",
-    "version": "3.25.31"
+    "version": "3.25.33"
   },
   "theme": "explicit",
   "fontDelivery": "bundled",
@@ -76,6 +76,21 @@
       "source": "components/app-text-size.js",
       "destination": "components/app-text-size.js",
       "sha256": "cf7b8c26b7f2cf12d0992209fa64e7cf458b8cfffceba81deb61e36a5583637e"
+    },
+    {
+      "source": "components/app-file-attachments.css",
+      "destination": "components/app-file-attachments.css",
+      "sha256": "e9b8abc7ce9b2c1f0e8b9554380eeb5c59445277a56c2f41c3fef22265a4813c"
+    },
+    {
+      "source": "components/app-file-attachments.js",
+      "destination": "components/app-file-attachments.js",
+      "sha256": "866976af1a2fd84dd0e058bf80d1e22ef739eba68dd7b7e00ef313b2c3373ef6"
+    },
+    {
+      "source": "components/app-dialog-actions.css",
+      "destination": "components/app-dialog-actions.css",
+      "sha256": "37aa5b679e1149f38545a4cb802f704eb48bf4dace2a9b74fc444b109ed24216"
     }
   ],
   "generated": [
@@ -129,7 +144,7 @@
     },
     {
       "path": "fonts/app/SOURCE.json",
-      "sha256": "6dbb0fc23d2deebb3c7c8959c2b82df44ab5134d2f6e11f932dc45d631732a72"
+      "sha256": "f135918253f88e9a1d40f51ac2f2942b5923f3b1442c1e3e60c754b579a5c2f9"
     },
     {
       "path": "fonts/app/ZenKakuGothicNew-Bold.ext.woff2",
