@@ -11,7 +11,7 @@
     <PackageReference Include="xunit.analyzers" Version="1.27.0" PrivateAssets="all" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2"><PrivateAssets>all</PrivateAssets></PackageReference>
     <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.15" />
-    <PackageReference Include="Microsoft.Extensions.ObjectPool" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.ObjectPool" Version="11.0.1" />
     <ProjectReference Include="../../src/VehicleVision.Internal.vFileCenter/VehicleVision.Internal.vFileCenter.csproj" />
   </ItemGroup>
 </Project>
