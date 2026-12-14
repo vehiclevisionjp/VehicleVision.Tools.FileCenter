@@ -1,6 +1,7 @@
 import { initializePasskeys } from './passkeys';
 import UIkit from 'uikit';
 import { initializeDrive } from './drive';
+import { initializeExplorerTour } from './explorer-tour';
 import Prism from 'prismjs';
 import 'prismjs/components/prism-json';
 import { initializeClipboard } from './clipboard';
@@ -9,6 +10,7 @@ import { initializeForms, resetForms } from './forms';
 initializeClipboard();
 initializeForms();
 initializeDrive();
+initializeExplorerTour();
 initializePasskeys();
 Prism.highlightAll();
 

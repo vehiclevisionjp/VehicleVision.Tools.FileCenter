@@ -27,6 +27,40 @@ body {
   display: none !important;
 }
 
+/* Keep the tour above UIkit dialogs and sticky UI. */
+.driver-overlay {
+  z-index: 100000 !important;
+}
+
+.driver-popover.vfc-explorer-tour {
+  // Driver.js can append its overlay after the popover.
+  z-index: 100001 !important;
+  box-sizing: border-box;
+  max-width: calc(100vw - 1.5rem);
+  background: var(--color-surface);
+  color: var(--color-text);
+
+  :is(.driver-popover-close-btn, .driver-popover-progress-text) {
+    color: var(--color-text);
+  }
+
+  :is(.driver-popover-arrow-side-top, .driver-popover-arrow-side-center) {
+    border-top-color: var(--color-surface);
+  }
+
+  .driver-popover-arrow-side-bottom {
+    border-bottom-color: var(--color-surface);
+  }
+
+  .driver-popover-arrow-side-left {
+    border-left-color: var(--color-surface);
+  }
+
+  .driver-popover-arrow-side-right {
+    border-right-color: var(--color-surface);
+  }
+}
+
 a,
 button,
 input,
