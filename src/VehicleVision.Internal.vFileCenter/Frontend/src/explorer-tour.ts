@@ -2,7 +2,7 @@ import UIkit from 'uikit';
 
 type TourStep = {
   element: string;
-  popover: { title: string; description: string };
+  popover: { title: string; description: string; onNextClick?: () => void };
   onHighlightStarted?: () => void;
   onDeselected?: () => void;
 };
@@ -10,6 +10,8 @@ type TourStep = {
 type Tour = {
   drive: () => void;
   destroy: () => void;
+  getActiveIndex: () => number | undefined;
+  moveNext: () => void;
   refresh: () => void;
   getState: () => { popover?: { nextButton: HTMLButtonElement } };
 };
@@ -84,14 +86,25 @@ export function initializeExplorerTour(): void {
       const driver = await loaded;
       const modal = UIkit.modal('#create-site');
       let modalActive = false;
+      let movingToModal = false;
       let opened: Promise<unknown> = Promise.resolve();
       let closed: Promise<unknown> = Promise.resolve();
+      const showModal = () => {
+        if (!modalActive) {
+          modalActive = true;
+          opened = closed.then(() => {
+            if (modalActive) return modal.show();
+          });
+        }
+        return opened;
+      };
       const closeModal = () => {
         if (!modalActive) return closed;
         modalActive = false;
-        closed = opened.then(() => {
-          if (!modalActive) return modal.hide();
-        });
+        closed = opened
+          .catch(() => {})
+          .then(() => modal.hide())
+          .catch(() => {});
         return closed;
       };
       const tour = driver({
@@ -119,6 +132,24 @@ export function initializeExplorerTour(): void {
               title: '新しいサイト',
               description:
                 'ファイルやフォルダをまとめて共有する単位がサイトです。ここから新しいサイトを作成できます。',
+              onNextClick: () => {
+                const opening = showModal();
+                const currentStep = tour.getActiveIndex();
+                void opening
+                  .then(() => {
+                    if (!modalActive || opened !== opening) return;
+                    if (tour.getActiveIndex() !== currentStep) return;
+                    movingToModal = true;
+                    tour.moveNext();
+                    movingToModal = false;
+                  })
+                  .catch(() => {
+                    if (modalActive) tour.destroy();
+                  });
+              },
+            },
+            onDeselected: () => {
+              if (!movingToModal) void closeModal();
             },
           },
           {
@@ -129,8 +160,7 @@ export function initializeExplorerTour(): void {
                 '実際にサイトを作るときは、サイト名を入力して「作成する」を押します。',
             },
             onHighlightStarted: () => {
-              modalActive = true;
-              opened = Promise.resolve(modal.show())
+              void showModal()
                 .then(() => {
                   if (!modalActive) return;
                   tour.refresh();
