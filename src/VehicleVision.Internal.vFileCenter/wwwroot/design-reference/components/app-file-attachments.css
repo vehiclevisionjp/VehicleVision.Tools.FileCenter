@@ -1,0 +1,35 @@
+.vv-file-attachments { display: grid; gap: var(--space-2); min-inline-size: 0; }
+.vv-file-attachments-drop {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+.vv-file-attachments-drop.is-dragging {
+  border-color: var(--color-primary-text);
+  background: var(--color-primary-subtle);
+}
+.vv-file-attachments-guide, .vv-file-attachments-hint, .vv-file-attachments-size {
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+}
+.vv-file-attachments-hint { flex-basis: 100%; margin: 0; }
+.vv-file-attachments-list { list-style: none; padding: 0; margin: 0; }
+.vv-file-attachments-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--color-border);
+}
+.vv-file-attachments-name { flex: 1 1 8rem; min-inline-size: 0; overflow-wrap: anywhere; }
+.vv-file-attachments-size { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vv-file-attachments-error { margin: 0; color: var(--color-danger-text); font-size: var(--fs-sm); }
+.vv-file-attachments-error:empty { position: absolute; }
+@media (hover: none) { .vv-file-attachments-guide { display: none; } }

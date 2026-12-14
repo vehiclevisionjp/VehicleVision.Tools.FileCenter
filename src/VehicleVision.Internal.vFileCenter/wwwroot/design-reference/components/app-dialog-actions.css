@@ -1,0 +1,57 @@
+/* モーダルの見出しと操作。app-ui.css のボタンと共通トークンを使う。 */
+.vv-dialog-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.vv-dialog-close {
+  flex: none;
+  color: var(--color-text-muted);
+  border-color: transparent;
+}
+
+.vv-dialog-close:disabled { color: var(--color-text-muted); background: transparent; cursor: not-allowed; }
+
+.vv-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-block-start: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.vv-dialog-actions[hidden], .vv-dialog-actions:empty { display: none; }
+.vv-dialog-action-status { flex: 1 1 12rem; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.vv-dialog-action-status:empty { display: none; }
+
+.vv-btn-danger-outline {
+  background: var(--color-surface);
+  color: var(--color-danger-text);
+  border-color: var(--color-danger-text);
+}
+
+.vv-btn-danger-outline:not(:disabled):not([aria-disabled="true"]):is(:hover, :focus-visible) {
+  background: var(--color-danger-subtle);
+}
+
+/* Material Icons, Google, Apache-2.0. アイコンは操作名の補足。 */
+.vv-dialog-action-icon {
+  inline-size: 1.15em;
+  block-size: 1.15em;
+  flex: none;
+  background-color: currentColor;
+  mask: var(--vv-dialog-icon) center / contain no-repeat;
+}
+
+.vv-dialog-close .vv-dialog-action-icon { inline-size: 1.4em; block-size: 1.4em; }
+@media (forced-colors: active) { .vv-dialog-action-icon { forced-color-adjust: none; } }
+.vv-dialog-icon-close { --vv-dialog-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z'/%3E%3C/svg%3E"); }
+.vv-dialog-icon-save { --vv-dialog-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M17 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V7zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3m3-9H5V5h10z'/%3E%3C/svg%3E"); }
+.vv-dialog-icon-delete { --vv-dialog-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6zm13-15h-3.5l-1-1h-5l-1 1H5v2h14z'/%3E%3C/svg%3E"); }
+.vv-dialog-icon-add { --vv-dialog-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z'/%3E%3C/svg%3E"); }
+.vv-dialog-icon-download { --vv-dialog-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z'/%3E%3C/svg%3E"); }

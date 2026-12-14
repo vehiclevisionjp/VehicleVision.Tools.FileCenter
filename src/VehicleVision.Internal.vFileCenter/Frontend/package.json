@@ -17,13 +17,13 @@
   },
   "dependencies": {
     "prismjs": "1.30.0",
-    "uikit": "3.25.31"
+    "uikit": "3.25.33"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.66.0",
     "@types/prismjs": "1.26.6",
-    "@types/uikit": "3.23.4",
+    "@types/uikit": "3.23.5",
     "esbuild": "0.28.2",
     "eslint": "10.16.0",
     "globals": "17.15.0",
