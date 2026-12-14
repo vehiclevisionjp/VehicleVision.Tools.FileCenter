@@ -43,6 +43,8 @@ public sealed class DrivePasskeyUserStore(DriveDbContext context, IdentityErrorD
         if (existing is not null && existing.UserId != user.Id || writes.Kind == DrivePasskeyWriteKind.Create && existing is not null || writes.Kind == DrivePasskeyWriteKind.Update && existing is null)
             throw new InvalidOperationException("The credential owner or existence has changed.");
         await base.AddOrUpdatePasskeyAsync(user, passkey, cancellationToken);
+        // Identity stages the write. Persist it inside the caller's transaction.
+        await Context.SaveChangesAsync(cancellationToken);
     }
     public override async Task RemovePasskeyAsync(DriveUser user, byte[] credentialId, CancellationToken cancellationToken)
     {
@@ -50,5 +52,6 @@ public sealed class DrivePasskeyUserStore(DriveDbContext context, IdentityErrorD
         var existing = await Context.Set<IdentityUserPasskey<string>>().SingleOrDefaultAsync(x => x.CredentialId.SequenceEqual(credentialId), cancellationToken);
         if (existing is null || existing.UserId != user.Id) throw new InvalidOperationException("The credential owner or existence has changed.");
         await base.RemovePasskeyAsync(user, credentialId, cancellationToken);
+        await Context.SaveChangesAsync(cancellationToken);
     }
 }
