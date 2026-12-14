@@ -36,14 +36,20 @@ type DriverWindow = Window & {
   };
 };
 
-const cdn = 'https://cdn.jsdelivr.net/npm/driver.js@1/dist';
+const cdn = 'https://cdn.jsdelivr.net/npm/driver.js@1.14.0/dist';
 
 async function loadDriver() {
   const css = document.createElement('link');
   css.rel = 'stylesheet';
   css.href = `${cdn}/driver.css`;
+  css.integrity =
+    'sha384-BJfO5/tOobs3YQKlK7AV19ilZxd21Hf8EaBcHREEzsJqlntNPqPWP27BSUqHQ45G';
+  css.crossOrigin = 'anonymous';
   const js = document.createElement('script');
   js.src = `${cdn}/driver.js.iife.js`;
+  js.integrity =
+    'sha384-0fSBYDd+zN+yo/szH/rAT0tN30dPGCDcfyS9XXEQtz/tXLMqBh/ewu0KDMlZQKjQ';
+  js.crossOrigin = 'anonymous';
 
   try {
     await Promise.all(
