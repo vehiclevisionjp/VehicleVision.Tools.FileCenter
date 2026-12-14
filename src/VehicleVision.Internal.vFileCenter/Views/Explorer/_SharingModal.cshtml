@@ -8,13 +8,15 @@ SPDX-License-Identifier: Apache-2.0
     <div class="uk-modal-dialog uk-modal-body uk-width-2-3@@l" aria-labelledby="drive-sharing-title" data-vv-text-content>
         <button class="uk-modal-close-default" type="button" data-uk-close aria-label="閉じる"></button>
         <h2 id="drive-sharing-title">@Model.Site.Name の共有</h2>
+        <button class="uk-button uk-button-default" type="button" data-tour-start="sharing" hidden>共有の使い方</button>
+        <div role="status" aria-live="polite" data-tour-status></div>
         <section class="uk-margin-bottom">
-            <h3>ユーザー・グループと共有</h3>
+            <h3 data-tour="sharing-scope">ユーザー・グループと共有</h3>
             <p class="uk-text-meta">サイト内のファイル・フォルダに権限を継承します。共有先が重なる場合は、最も強い権限を適用します。</p>
-            <div class="uk-overflow-auto">
+            <div class="uk-overflow-auto" data-tour="sharing-results">
                 <table class="uk-table uk-table-divider"><thead><tr><th>共有先</th><th>権限</th><th>操作</th></tr></thead><tbody><tr><td>所有者</td><td>共同管理</td><td>変更不可</td></tr>@foreach (var grant in Model.Grants) { <tr><td>@grant.Target</td><td>@grant.Permission.Label()</td><td><form asp-action="Revoke" asp-route-id="@Model.Site.Id" asp-route-folderId="@Model.ParentId" asp-route-q="@Model.Query" method="post"><input type="hidden" name="grantId" value="@grant.Id" /><button class="uk-button uk-button-default uk-button-small" type="submit">共有を解除</button></form></td></tr> }</tbody></table>
             </div>
-            <p id="everyone-help" class="uk-text-meta">全員には、現在と今後の有効な vFileCenter アカウントが含まれます。</p>
+            <p id="everyone-help" class="uk-text-meta" data-tour="sharing-everyone">全員には、現在と今後の有効な vFileCenter アカウントが含まれます。</p>
             <form asp-action="Grant" asp-route-id="@Model.Site.Id" asp-route-folderId="@Model.ParentId" asp-route-q="@Model.Query" method="post" class="drive-inline-form uk-margin" aria-describedby="everyone-help">
                 <input type="hidden" name="groupId" value="@DriveGroup.EveryoneId" />
                 <label class="uk-form-label" for="everyone-permission">全員の権限</label>
@@ -26,7 +28,7 @@ SPDX-License-Identifier: Apache-2.0
                 <button class="uk-button uk-button-primary" type="submit">@(Model.EveryonePermission == null ? "全員に共有" : "全員の権限を更新")</button>
             </form>
             <form asp-action="Grant" asp-route-id="@Model.Site.Id" asp-route-folderId="@Model.ParentId" asp-route-q="@Model.Query" method="post" class="drive-inline-form uk-margin">
-                <label class="uk-form-label" for="share-user">ユーザー</label><select class="uk-select" id="share-user" name="userId" required><option value="">選択してください</option>@foreach (var user in Model.Users.Where(x => x.Id != Model.Site.OwnerId)) { <option value="@user.Id">@user.DisplayName（@user.UserName）</option> }</select>
+                <label class="uk-form-label" for="share-user" data-tour="sharing-target">ユーザー</label><select class="uk-select" id="share-user" name="userId" required><option value="">選択してください</option>@foreach (var user in Model.Users.Where(x => x.Id != Model.Site.OwnerId)) { <option value="@user.Id">@user.DisplayName（@user.UserName）</option> }</select>
                 <label class="uk-hidden-visually" for="user-permission">ユーザーの権限</label><select class="uk-select" id="user-permission" name="permission"><option value="1">閲覧・ダウンロード</option><option value="2">編集・アップロード</option><option value="3">共同管理</option></select><button class="uk-button uk-button-primary" type="submit">共有する・権限更新</button>
             </form>
             <form asp-action="Grant" asp-route-id="@Model.Site.Id" asp-route-folderId="@Model.ParentId" asp-route-q="@Model.Query" method="post" class="drive-inline-form uk-margin">
@@ -35,7 +37,7 @@ SPDX-License-Identifier: Apache-2.0
             </form>
         </section>
         <section>
-            <h3>ゲストアップロード受付</h3><p>受付リンクを知っている人は、このサイトへファイルをアップロードできます。既存ファイルの一覧やダウンロードは公開しません。共同管理者は受付リンクの更新・無効化ができます。</p>
+            <h3 data-tour="sharing-guest">ゲストアップロード受付</h3><p>受付リンクを知っている人は、このサイトへファイルをアップロードできます。既存ファイルの一覧やダウンロードは公開しません。共同管理者は受付リンクの更新・無効化ができます。</p>
             @if (Model.GuestUrl != null) {
                 <label class="uk-form-label" for="guest-link">現在の受付リンク</label><textarea class="uk-textarea" id="guest-link" readonly>@Model.GuestUrl</textarea>
                 <button class="uk-button uk-button-default uk-margin-small-top" type="button" data-copy-target="guest-link">受付リンクをコピー</button><p class="uk-text-meta">有効期限: @Model.Site.GuestExpiresUtc?.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</p>
