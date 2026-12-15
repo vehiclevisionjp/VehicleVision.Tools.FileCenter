@@ -189,7 +189,7 @@ function guide(
       step(
         'site-sharing',
         'このサイトの共有を管理',
-        '「共有」で、対象ユーザーやグループと現在の権限を確認できます。共有ダイアログから「操作ガイド」も開けます。',
+        '「共有」で、対象ユーザーやグループと現在の権限を確認できます。共有ダイアログから「使い方」も開けます。',
       ),
       step(
         'site-upload',
@@ -278,6 +278,8 @@ export function initializeExplorerTour(): void {
   document
     .querySelectorAll<HTMLButtonElement>('[data-tour-start]')
     .forEach((start) => {
+      const dialog = start.closest('#drive-sharing');
+      if (!dialog) document.querySelector('.app-header-tools')?.prepend(start);
       start.hidden = false;
       start.addEventListener('click', async () => {
         if (running) return;
