@@ -189,7 +189,7 @@ function guide(
       step(
         'site-sharing',
         'このサイトの共有を管理',
-        '「共有」で、対象ユーザーやグループと現在の権限を確認できます。共有ダイアログから「共有の使い方」も開けます。',
+        '「共有」で、対象ユーザーやグループと現在の権限を確認できます。共有ダイアログから「操作ガイド」も開けます。',
       ),
       step(
         'site-upload',
@@ -355,7 +355,7 @@ export function initializeExplorerTour(): void {
           start.disabled = false;
           if (status)
             status.textContent =
-              '使い方を読み込めませんでした。もう一度お試しください。';
+              '操作ガイドを読み込めませんでした。もう一度お試しください。';
         }
       });
     });
