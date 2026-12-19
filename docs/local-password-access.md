@@ -4,7 +4,7 @@ ID/PASSは承認済み拠点IPからだけ許可する。拠点外、設定未�
 
 ここでいうID/PASSは共有エクスプローラーや管理機能へ入るアプリのローカルアカウント認証。受取ファイルごとに発行する暗号化・ダウンロード認証情報、簡易PIN、ゲスト受付URLは別の共有機能であり、本体の認証済みユーザーや管理権限を作らない。
 
-共通ガードはvCommonの`authentication`モジュールを固定SHAで`external/Authentication`へ取り込む。出典は`.vcommon-source.json`で検査する。
+接続元を判定する認証モジュールは `external/Authentication` に同梱しています。
 
 ## 設定
 

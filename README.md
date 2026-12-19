@@ -1,6 +1,6 @@
 # VehicleVision.Tools.FileCenter
 
-IPA-DN-FileCenterを元にした、VehicleVision向けファイル共有システムです。
+IPA-DN-FileCenterを元にした、組織のサーバーに導入できるファイル共有システムです。
 ゲスト向けの送受信とPINアクセスを残し、認証ユーザー向けの共有エクスプローラーを提供します。
 
 ## 主な機能
@@ -13,13 +13,12 @@ IPA-DN-FileCenterを元にした、VehicleVision向けファイル共有シス�
 - Local / Azure Blob Storageでのファイル保存、Azure App Service向けWebホスト。
 - Razor、UIkit 3、TypeScript、SCSSによる画面。配信資産はローカルに同梱。
 
-本番配備先はAzure PaaS（App Service前提）です。DockerはローカルLinux QA用途で、本番の必須条件ではありません。
+Azure App Service への導入手順も用意しています。DockerはローカルLinux QA用途で、本番の必須条件ではありません。
 
-共通基準と改名時の互換性は [vCommonとの関係](docs/common-platform.md) を参照してください。
 
 ## ドキュメント
 
-[ドキュメント一覧と読む順番](docs/README.md)を入口にしてください。
+[公開ドキュメント](https://vehiclevisionjp.github.io/VehicleVision.Tools.FileCenter/) · [Windows で試す](docs/getting-started.md) · [操作ガイド](docs/user-guide.md)
 
 | 対象 | 資料 |
 | --- | --- |

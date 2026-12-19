@@ -1,4 +1,4 @@
-name: vFileCenter 社内限定Pages
+name: vFileCenter 公開Pages
 on:
   push:
     branches: [master]
@@ -18,10 +18,8 @@ on:
       - '.github/workflows/pages.yml'
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build-check:
@@ -38,7 +36,11 @@ jobs:
       - run: npm ci
       - run: npm run docs:build
   deploy:
-    if: github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
     environment:
       name: github-pages
@@ -49,19 +51,19 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - name: 社内限定設定の確認
+      - name: 公開設定の確認
         env:
           GH_TOKEN: ${{ github.token }}
-        run: test "$(gh api repos/${{ github.repository }}/pages --jq .public)" = false
+        run: test "$(gh api repos/${{ github.repository }}/pages --jq .public)" = true
       - run: npm ci
       - run: npm run docs:build
       - uses: actions/configure-pages@v6.0.0
-      - uses: actions/upload-pages-artifact@v5.0.0
+      - uses: actions/upload-pages-artifact@v5.0.1
         with:
           path: docs/.vitepress/dist
       - id: deployment
         uses: actions/deploy-pages@v5.0.1
-      - name: 配信後の社内限定設定の確認
+      - name: 配信後の公開設定の確認
         env:
           GH_TOKEN: ${{ github.token }}
-        run: test "$(gh api repos/${{ github.repository }}/pages --jq .public)" = false
+        run: test "$(gh api repos/${{ github.repository }}/pages --jq .public)" = true

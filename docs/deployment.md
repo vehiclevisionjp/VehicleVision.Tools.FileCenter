@@ -40,7 +40,7 @@ Windows上のSQL Serverを統合認証で利用する例です。ホスト・DB�
 ```json
 {
   "DatabaseProvider": "SqlServer",
-  "DatabaseConnectionString": "Server=sql.example.internal;Database=vehiclevision-vfilecenter;Integrated Security=true;Encrypt=true;TrustServerCertificate=false",
+  "DatabaseConnectionString": "Server=sql.example.internal;Database=filecenter;Integrated Security=true;Encrypt=true;TrustServerCertificate=false",
   "SessionProvider": "Redis",
   "RedisConfiguration": "redis.example.internal:6379,ssl=true",
   "RedisInstanceName": "VehicleVision.FileCenter:",
@@ -89,13 +89,13 @@ Google WorkspaceにはカスタムSAMLアプリとして接続します。OIDC�
 
 設定項目とGoogle側の登録方法は [Google Workspace公式手順](https://knowledge.workspace.google.com/admin/apps/set-up-your-own-custom-saml-app) も参照してください。
 
-1. vFileCenter を HTTPS で公開します。本番の Origin、SP Entity ID、ACS、開始 URL は [Azure 向け手順](azure-storage.md#本番の配置と命名) の値を使います。
+1. vFileCenter を HTTPS で公開します。本番の Origin、SP Entity ID、ACS、開始 URL は [Azure 向け手順](azure-storage.md#公開-url-の設定例) を参考に、実際のドメインに合わせて設定します。
 2. Google管理コンソールでカスタムSAMLアプリを作成し、GoogleのSSO URL・Entity ID・署名用公開証明書を取得します。
 3. FileCenterの「認証設定」に、SP Entity ID、公開ベースURL、GoogleのIdP Issuer / Entity ID、SSO URL、署名証明書PEMを設定します。
 4. Google側のACS URLを `https://公開ホスト/Saml/Acs`、Entity IDをFileCenterのSP Entity IDと一致させます。NameIDには対象ユーザーのプライマリメール等、安定した一意値を使います。ヘッダーにGoogle Workspaceの姓名を表示するには、名を `FirstName`、姓を `LastName` にマッピングします。姓名が揃ったSAMLログインでは姓・名の順に表示し、属性がない場合はアカウント名を表示します。
 5. FileCenterのユーザー管理またはCSVの `samlSubject` に、Googleが送るNameIDを完全一致で登録します。Google Workspaceで利用者を限定する場合は、SAMLアプリのアクセスも対象ユーザーに割り当てます。
-6. 初回SAMLログインでのユーザー作成は既定で有効で、許可ドメインは `vehiclevision.jp` と `develop.vehiclevision.jp` です。Google側のNameIDにプライマリメールアドレスを使用してください。JITの有効状態と許可ドメインはvFileCenterの「認証設定」で変更できます。明示的に無効にした設定は維持されます。複数の許可ドメインはカンマで区切り、個別に完全一致で判定します。既存アカウントとのメール重複は管理者が確認してからNameIDを紐付けます。自動作成では管理者ロールや個別のグループを付与しません。「全員」に共有済みのサイトには既存の共有設定が適用されます。
-6. Google側で対象ユーザーにアプリの利用を許可します。FileCenterのログイン画面から開始し、通常ユーザー・未登録ユーザー・TOTP必須ユーザーについて確認します。
+6. 初回の SAML ログインでユーザーを自動作成する機能（JIT）は既定で有効です。サンプルの許可ドメインを削除し、組織が管理するドメインだけを登録するか、自動作成を無効にしてから SAML を有効にしてください。Google側のNameIDにプライマリメールアドレスを使用してください。JITの有効状態と許可ドメインはvFileCenterの「認証設定」で変更できます。明示的に無効にした設定は維持されます。複数の許可ドメインはカンマで区切り、個別に完全一致で判定します。既存アカウントとのメール重複は管理者が確認してからNameIDを紐付けます。自動作成では管理者ロールや個別のグループを付与しません。「全員」に共有済みのサイトには既存の共有設定が適用されます。
+7. Google側で対象ユーザーにアプリの利用を許可します。FileCenterのログイン画面から開始し、通常ユーザー・未登録ユーザー・TOTP必須ユーザーについて確認します。
 
 SAML応答の署名、Issuer、Audience、ACS、要求ID、有効期限、ブラウザーとの対応、再利用を検証します。IdP証明書は管理者が設定した公開鍵に固定します。更新時は新しい証明書と有効期間を確認して設定を更新してください。IdP属性からの管理者権限・グループ自動付与は行いません。
 

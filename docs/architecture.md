@@ -4,19 +4,13 @@
 
 ## 構成と入口
 
-```mermaid
-flowchart LR
-    Browser[ブラウザー: UIkit / TypeScript / SCSS] --> MVC[Razor / MVC]
-    MVC --> Legacy[従来ゲスト・PIN]
-    MVC --> Drive[共有エクスプローラー]
-    MVC --> Account[ID/PASS / SAML / TOTP・管理]
-    Drive --> Access[ユーザー・グループ権限]
-    Account --> DB[(SQLite または SQL Server)]
-    Access --> DB
-    Drive --> Files[Local / Blob objects]
-    Legacy --> LegacyFiles[Local / Blob legacy]
-    Account --> Sessions[Inproc または Redis]
-```
+ブラウザーからの操作は ASP.NET Core MVC が受け付けます。画面は Razor、UIkit、TypeScript、SCSS で構成されています。
+
+| 機能 | 保存先 | 主な内容 |
+| --- | --- | --- |
+| 共有エクスプローラー | SQLite または SQL Server | サイト、フォルダー、ユーザーとグループの権限 |
+| ファイルの送受信・共有 | ローカルディスクまたは Azure Blob Storage | ゲスト用と共有サイト用のファイル |
+| ログイン | メモリ内または Redis | ログイン中のセッション |
 
 | 入口 | 主な役割 |
 | --- | --- |

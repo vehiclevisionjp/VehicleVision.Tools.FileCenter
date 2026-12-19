@@ -133,17 +133,14 @@ Releaseではpublishに配信資産・ライセンスがあり、開発用 `Fron
 TypeScriptのメジャー更新はtypescript-eslintの対応範囲と併せて確認します。更新PRの取り込みはCI結果とレビューを確認して行います。
 非推奨API警告は [Directory.Build.targets](https://github.com/vehiclevisionjp/VehicleVision.Tools.FileCenter/blob/master/Directory.Build.targets) でエラー扱いにしています。その他の既存解析警告は残っています。
 
-## 共通資産の固定版検査
+## 同梱資産の確認
 
-`node scripts/check-common.mjs`でvCommon認証・同期ツール・DesignReferenceトークン/書体/Google IconsとUIkit採用版を照合する。固定元は`vcommon.lock.json`、共有認証は`external/Authentication/.vcommon-source.json`、デザイン同期ツールは`external/DesignTools/SOURCE.json`に記録する。共有コードをアプリ側で直接改変せず、正本へ戻して固定版を更新する。
+`node scripts/check-common.mjs` で、同梱された認証モジュールやデザイン資産を検査できます。
 
-共通デザインのみを更新するときは、`designToolsCommit` に同期ツールの vCommon コミットを記録する。認証の固定元は `commit` を参照する。
+## ドキュメントの確認
 
-デザイン資産の更新には`node external/DesignTools/scripts/design-sync.mjs --source <固定コミットを取得済みのDesignReference> --target src/VehicleVision.Internal.vFileCenter/wwwroot/design-reference`を使う。元のDesignReference作業ツリーのHEADや未コミット変更は同期元にしない。
+リポジトリのルートで `npm ci`、`npm run docs:build`、`npm run docs:preview` の順に実行します。公開対象は `scripts/pages-prepare.mjs` で指定します。生成先の `docs/.vitepress/site` は直接編集しないでください。
 
-## ドキュメントサイト
-
-リポジトリのルートで`npm ci`、`npm run docs:build`を実行する。本文の正本は`docs/*.md`、出力は`docs/.vitepress/dist`。`docs/.vitepress/site`は生成物で直接編集しない。詳しい管理手順は[Pages設定](https://github.com/vehiclevisionjp/VehicleVision.Tools.FileCenter/blob/master/docs/.vitepress/README.md)を参照。GitHub Pagesは社内限定の`public=false`を配信前後に確認し、合わなければ配信しない。
 ## ログイン画面の局所HTTP検証
 
 publish成果物に対して`./scripts/smoke.ps1 -Configuration Release -ManagedHost -PublishPath TestResults/publish -LoginUiMode both`を実行する。`both`・`password`・`sso`・`none`の4組合せで、提供する認証方式、非JSでの可視性、CSRF、入力エラー時の方式選択とユーザーID保持、パスワードの非再表示、拠点外POSTの拒否を確認する。合成SAMLのIdPは`.invalid`で、実テナントに接続しない。`-LoginUiMode`は一時試験専用で、常駐デモには使用しない。

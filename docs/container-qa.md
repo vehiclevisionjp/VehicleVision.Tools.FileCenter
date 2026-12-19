@@ -11,7 +11,7 @@ docker build -f tests/containers/Dockerfile --target verification -t vfilecenter
 docker build -f tests/containers/Dockerfile -t vfilecenter-qa .
 ```
 
-フロントの生成資産は先に検査・生成する。イメージのアプリは非rootで動作し、`FILECENTER_DATA_ROOT`へ合成データを外出しする。ネットワーク不要の検証は`--network none`を使う。ブラウザ確認が必要な場合だけ、重複調査済みのvCommonローカルQA用subnetから一時user-defined networkを作り、公開ポートはホストのloopbackに限定する。既存Docker既定network・daemon・本番networkは変更しない。
+フロントの生成資産は先に検査・生成する。イメージのアプリは非rootで動作し、`FILECENTER_DATA_ROOT`へ合成データを外出しする。ネットワーク不要の検証は`--network none`を使う。ブラウザ確認が必要な場合だけ、既存環境と重複しない検証用サブネットから一時user-defined networkを作り、公開ポートはホストのloopbackに限定する。既存Docker既定network・daemon・本番networkは変更しない。
 
 テスト用volume/フォルダは空の合成領域として作り、既存ユーザーの`Local/`・Blob・DB・証明書・接続JSONをmountしない。生成された初期パスワード・受付URL・削除コード・TOTP秘密は、コミット・ドキュメント画像・成果物へ含めない。試験後は専用container/network/volumeを撤去する。
 

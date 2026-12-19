@@ -1,10 +1,8 @@
-# VehicleVision vFileCenter 操作ガイド
+# vFileCenter 操作ガイド
 
 [ドキュメント一覧](README.md) / [CSVインポート仕様](account-import.md) / [構成と運用](deployment.md)
 
-このガイドは現行の操作名と手順を本文で案内します。画面確認と図の更新状況は開発向けの[検証記録](validation-2026-11-10.md)に分け、共有URL・認証情報・削除コードの画像は掲載しません。
-
-vFileCenter のトップを開くと、共有エクスプローラーが表示されます。
+招待を受けた方は、送信者から届いた URL を開いてください。ファイルの提出を依頼された場合は [ゲストとしてアップロードする](#3-ゲストとしてアップロードする) に進みます。自分でリンクを作る場合は、所属先から案内された vFileCenter にログインします。
 
 ## 1. ファイルを送る
 
@@ -164,9 +162,3 @@ GWSの `Email Address [Required]`、`First Name [Required]`、`Last Name [Requir
 | ファイルが送れない | 管理者が設定した合計サイズ・ファイル数の上限を確認します。 |
 | 通知メールが届かない | 通知先、SMTP設定、迷惑メールへの振り分けを確認します。 |
 | 誤ったファイルを送った | URL 管理から対象の URL を削除します。 |
-
-## 開発者向けの検証
-
-`scripts/dev.ps1 Verify` でESLint・Stylelint・Prettier、TypeScriptの型チェック、フロントの振る舞いテスト、.NETの回帰テストを実行します。
-
-ビルド後の `scripts/smoke.ps1 -Configuration Debug` で、実HTTPの送信・受信・削除を隔離環境で検証できます。同じアプリ識別子のサーバーが起動中の場合は、停止してから実行してください。
