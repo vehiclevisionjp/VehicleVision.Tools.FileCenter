@@ -52,7 +52,10 @@ public static class FileCenterHosting
         {
             Directory.CreateDirectory(dataRoot);
             Environment.SetEnvironmentVariable("CORES_LOCAL_DIRECTORY", Path.Combine(dataRoot, "Local"));
-            CoresConfig.LocalLogRouterSettings.LogRootDir.Set(Path.Combine(dataRoot, "Log"));
+            var logRoot = CoresConfig.LocalLogRouterSettings.LogRootDir;
+            logRoot.Set(Path.Combine(dataRoot, "Log"));
+            // Copenhagen freezes on first read. Otherwise LocalLogRouter replaces the path during Init.
+            _ = logRoot.Value;
         }
         var options = new CoresLibOptions(CoresMode.Application, FileCenterConsts.AppName,
             defaultDebugMode: DebugMode.ReleaseWithLogs, defaultPrintStatToConsole: false);

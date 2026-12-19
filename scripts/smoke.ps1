@@ -125,6 +125,8 @@ try {
         $process.StandardInput.Close()
         Assert-True ((Get-Html '/healthz').Contains('"ready"')) 'Managed host exposes readiness without stdin control'
         Assert-True (-not (Test-Path (Join-Path $testRoot 'Local'))) 'Managed host writes outside the deployed application directory'
+        Assert-True (-not (Test-Path (Join-Path $testRoot 'Log'))) 'No log writes under the read-only application root'
+        Assert-True (Test-Path (Join-Path $runtimeRoot 'Log/Info/*.log')) 'Startup log is written under the runtime data root'
     }
     Assert-True (Test-Path (Join-Path $runtimeRoot 'Local/App_VehicleVision.Internal.FileCenter/Config/AppSettings/WebServer.json')) 'Existing runtime application identity is preserved'
     Assert-True (-not (Test-Path (Join-Path $testRoot 'Local/App_IPA.DN.FileCenter'))) 'Legacy identity is not created'

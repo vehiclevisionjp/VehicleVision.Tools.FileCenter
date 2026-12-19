@@ -86,6 +86,9 @@ public class Startup
         // 全ページ共通コンテキストの注入
         services.AddScoped<PageContext>();
         services.AddDriveServices(drivePaths, blobStorage);
+        if (Configuration["FileCenter:ManagedHosting"] == "true" &&
+            Environment.GetEnvironmentVariable("FILECENTER_CPU_PROFILE") == "1" && FileCenterHosting.DataRoot != null)
+            services.AddHostedService<CpuProfileService>();
     }
 
     // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
