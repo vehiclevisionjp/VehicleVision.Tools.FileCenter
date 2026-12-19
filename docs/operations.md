@@ -110,3 +110,15 @@ Redis上のログイン状態を復元しない場合は再ログインします
 5秒間のプロセスCPU時間が経過時間の80%以上（平均0.8コア以上）になると、EventPipe で10秒間のマネージドスタックを採取します。次の採取まで30分空けます。要求本文、SQL、ヒープの収集は有効にしません。データルートの `Diagnostics/Cpu` に最新3件の `vfc-cpu-*.nettrace` を保持します。既定の Azure 保存先は `HOME/data/FileCenter/Diagnostics/Cpu` です。解析にはアクセス権限のある環境で `dotnet-trace report <ファイル> topN` を使い、診断ファイルを公開しないでください。取得失敗時はイベントログで `CPU capture failed` または `CPU sampling disabled` を確認してください。
 
 マネージドホストの Cores ログはデータルートの `Log` に書き込みます。配備先は読み取り専用に保ちます。
+
+### PipeStream の高CPUが再発したとき
+
+[修正 #83](https://github.com/vehiclevisionjp/VehicleVision.Tools.FileCenter/pull/83)（2026-12-19）以前は、長さ0の読み取りで受信可能になった後もデータを取り出せず、同じ処理を繰り返すことがありました。修正後は受信可能になるまで待ち、長さ0ならデータを消費せずに 0 または空のメモリを返します。待機中のキャンセルも有効です。
+
+1. CPU上昇時刻と採取時刻を照合し、上記のプロファイルで `PipeStream.ReceiveAsync` 付近にサンプルが集中しているか確認します。メソッド名が現れただけでは同じ原因と判定できません。
+2. 配備版に [FastNetwork.cs の修正](../src/VehicleVision.Internal.Cores/Basic/Common/Stack/Fast/FastNetwork.cs) が含まれるか確認します。ログ書き込みエラーはデータルートの書き込み先と権限を別に確認します。
+3. リポジトリのルートから次の[回帰試験](../tests/VehicleVision.Internal.Cores.Tests/UnitTests/PipeStreamReadTests.cs)を実行し、受信待ち、未消費データの次回読み取り、キャンセルを確認します。
+
+```powershell
+dotnet test tests/VehicleVision.Internal.Cores.Tests/VehicleVision.Internal.Cores.Tests.csproj -c Release --filter FullyQualifiedName~PipeStreamReadTests
+```
