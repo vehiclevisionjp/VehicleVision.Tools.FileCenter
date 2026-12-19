@@ -116,8 +116,8 @@ Redis上のログイン状態を復元しない場合は再ログインします
 [修正 #83](https://github.com/vehiclevisionjp/VehicleVision.Tools.FileCenter/pull/83)（2026-12-19）以前は、長さ0の読み取りで受信可能になった後もデータを取り出せず、同じ処理を繰り返すことがありました。修正後は受信可能になるまで待ち、長さ0ならデータを消費せずに 0 または空のメモリを返します。待機中のキャンセルも有効です。
 
 1. CPU上昇時刻と採取時刻を照合し、上記のプロファイルで `PipeStream.ReceiveAsync` 付近にサンプルが集中しているか確認します。メソッド名が現れただけでは同じ原因と判定できません。
-2. 配備版に [FastNetwork.cs の修正](../src/VehicleVision.Internal.Cores/Basic/Common/Stack/Fast/FastNetwork.cs) が含まれるか確認します。ログ書き込みエラーはデータルートの書き込み先と権限を別に確認します。
-3. リポジトリのルートから次の[回帰試験](../tests/VehicleVision.Internal.Cores.Tests/UnitTests/PipeStreamReadTests.cs)を実行し、受信待ち、未消費データの次回読み取り、キャンセルを確認します。
+2. 配備版に [FastNetwork.cs の修正](https://github.com/vehiclevisionjp/VehicleVision.Tools.FileCenter/blob/50cf6e5c9b33ae5f030295a64ac6f6df927fb530/src/VehicleVision.Internal.Cores/Basic/Common/Stack/Fast/FastNetwork.cs) が含まれるか確認します。ログ書き込みエラーはデータルートの書き込み先と権限を別に確認します。
+3. リポジトリのルートから次の[回帰試験](https://github.com/vehiclevisionjp/VehicleVision.Tools.FileCenter/blob/50cf6e5c9b33ae5f030295a64ac6f6df927fb530/tests/VehicleVision.Internal.Cores.Tests/UnitTests/PipeStreamReadTests.cs)を実行し、受信待ち、未消費データの次回読み取り、キャンセルを確認します。
 
 ```powershell
 dotnet test tests/VehicleVision.Internal.Cores.Tests/VehicleVision.Internal.Cores.Tests.csproj -c Release --filter FullyQualifiedName~PipeStreamReadTests
