@@ -22,11 +22,8 @@ concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  build-check:
-    if: github.event_name == 'pull_request'
+  build:
     runs-on: ubuntu-24.04
-    permissions:
-      contents: read
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v7.2.0
@@ -35,8 +32,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run docs:build
+      - uses: actions/upload-pages-artifact@v5.0.1
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        with:
+          path: docs/.vitepress/dist
   deploy:
+    needs: build
     permissions:
+      actions: read
       contents: read
       pages: write
       id-token: write
@@ -46,21 +49,11 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7.2.0
-        with:
-          node-version: '24'
-          cache: npm
       - name: 公開設定の確認
         env:
           GH_TOKEN: ${{ github.token }}
         run: test "$(gh api repos/${{ github.repository }}/pages --jq .public)" = true
-      - run: npm ci
-      - run: npm run docs:build
       - uses: actions/configure-pages@v6.0.0
-      - uses: actions/upload-pages-artifact@v5.0.1
-        with:
-          path: docs/.vitepress/dist
       - id: deployment
         uses: actions/deploy-pages@v5.0.1
       - name: 配信後の公開設定の確認
