@@ -807,9 +807,10 @@ public class PipeStream : StreamImplBase
             LABEL_RETRY:
             await WaitReadyToReceiveAsync(cancel, ReadTimeout, 1);
 
-            int ret = 0;
+            // A zero-byte read probes readiness. No dequeue can make progress with an empty destination.
+            if (buffer.IsEmpty) return 0;
 
-            ret = Point.StreamReader.DequeueContiguousSlowWithLock(buffer);
+            int ret = Point.StreamReader.DequeueContiguousSlowWithLock(buffer);
 
             if (ret == 0)
             {
@@ -835,6 +836,8 @@ public class PipeStream : StreamImplBase
         {
             LABEL_RETRY:
             await WaitReadyToReceiveAsync(cancel, ReadTimeout, 1);
+
+            if (maxSize == 0) return ReadOnlyMemory<byte>.Empty;
 
             ReadOnlyMemory<byte> ret;
 
