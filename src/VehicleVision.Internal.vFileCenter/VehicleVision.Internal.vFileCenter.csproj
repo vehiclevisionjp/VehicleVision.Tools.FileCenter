@@ -71,7 +71,7 @@
     <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.16" />
     <PackageReference Include="Microsoft.Identity.Client.Extensions.Msal" Version="4.94.0" />
     <PackageReference Include="Microsoft.IdentityModel.Tokens.Saml" Version="8.25.0" />
-    <PackageReference Include="Microsoft.Win32.SystemEvents" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Win32.SystemEvents" Version="11.0.1" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
     <PackageReference Include="StackExchange.Redis" Version="3.6.0" />
     <PackageReference Include="System.IO.Hashing" Version="10.0.16" />
