@@ -23,10 +23,12 @@ public class DriveAuthorizationTests
         await f.Db.SaveChangesAsync();
         Assert.Equal(DrivePermission.Manage, await f.Access.GetPermissionAsync(site.Id, f.Principal(owner)));
         Assert.Equal(DrivePermission.Edit, await f.Access.GetPermissionAsync(site.Id, f.Principal(user)));
+        Assert.Equal(site.Id, Assert.Single(await f.Access.ListVisibleSitesAsync(f.Principal(user), default)).Id);
         f.Db.GroupMembers.Remove(await f.Db.GroupMembers.FindAsync(group.Id, user.Id) ?? throw new Exception()); await f.Db.SaveChangesAsync();
         Assert.Equal(DrivePermission.Read, await f.Access.GetPermissionAsync(site.Id, f.Principal(user)));
         user.IsDisabled = true; await f.Db.SaveChangesAsync();
         Assert.Equal(DrivePermission.None, await f.Access.GetPermissionAsync(site.Id, f.Principal(user)));
+        Assert.Empty(await f.Access.ListVisibleSitesAsync(f.Principal(user), default));
     }
 
     [Fact]
@@ -35,8 +37,11 @@ public class DriveAuthorizationTests
         await using var f = new DriveTestFixture();
         var owner = await f.User("owner"); var other = await f.User("other"); var site = await f.Site(owner);
         Assert.Equal(DrivePermission.None, await f.Access.GetPermissionAsync(site.Id, f.Principal(other)));
+        Assert.Empty(await f.Access.ListVisibleSitesAsync(f.Principal(other), default));
+        Assert.Equal(site.Id, Assert.Single(await f.Access.ListVisibleSitesAsync(f.Principal(owner), default)).Id);
         site.IsDeleted = true; await f.Db.SaveChangesAsync();
         Assert.Equal(DrivePermission.None, await f.Access.GetPermissionAsync(site.Id, f.Principal(owner)));
+        Assert.Empty(await f.Access.ListVisibleSitesAsync(f.Principal(owner), default));
     }
 
     [Fact]

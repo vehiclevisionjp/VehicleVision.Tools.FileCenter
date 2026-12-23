@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Security.Claims;
 using System.Threading;
@@ -34,10 +35,34 @@ public sealed class DriveAccess(DriveDbContext db)
         var site = await db.Sites.AsNoTracking().SingleOrDefaultAsync(x => x.Id == siteId && !x.IsDeleted, cancel);
         if (site == null) return DrivePermission.None;
         if (site.OwnerId == userId || principal.IsInRole(Administrator)) return DrivePermission.Manage;
-        var groups = db.GroupMembers.Where(x => x.UserId == userId).Select(x => x.GroupId);
-        return await db.Grants.Where(x => x.SiteId == siteId &&
-                (x.UserId == userId || x.GroupId == DriveGroup.EveryoneId || (x.GroupId != null && groups.Contains(x.GroupId.Value))))
+        return await GrantsFor(userId).Where(x => x.SiteId == siteId)
             .Select(x => (DrivePermission?)x.Permission).MaxAsync(cancel) ?? DrivePermission.None;
+    }
+
+    public async Task<List<DriveSite>> ListVisibleSitesAsync(ClaimsPrincipal principal,
+        CancellationToken cancel)
+    {
+        string? userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (principal.Identity?.IsAuthenticated != true || userId == null) return [];
+        var enabledUser = db.Users.Where(user => user.Id == userId && !user.IsDisabled);
+        var sites = db.Sites.AsNoTracking().Where(site => !site.IsDeleted && enabledUser.Any()).OrderBy(site => site.Name);
+        if (principal.IsInRole(Administrator)) return await sites.ToListAsync(cancel);
+
+        var readableGrants = GrantsFor(userId).Where(grant => grant.Permission >= DrivePermission.Read);
+        var rows = await sites.Select(site => new
+        {
+            Site = site,
+            HasGrant = readableGrants.Any(grant => grant.SiteId == site.Id),
+        }).ToListAsync(cancel);
+        // Use the same ordinal owner comparison as GetPermissionAsync, independent of the database collation.
+        return rows.Where(row => row.Site.OwnerId == userId || row.HasGrant).Select(row => row.Site).ToList();
+    }
+
+    private IQueryable<DriveGrant> GrantsFor(string userId)
+    {
+        var groups = db.GroupMembers.Where(x => x.UserId == userId).Select(x => x.GroupId);
+        return db.Grants.Where(x => x.UserId == userId || x.GroupId == DriveGroup.EveryoneId
+            || (x.GroupId != null && groups.Contains(x.GroupId.Value)));
     }
 
     public async Task SetEveryonePermissionAsync(Guid siteId, DrivePermission permission, CancellationToken cancel)
@@ -72,7 +97,7 @@ public sealed class DriveAccess(DriveDbContext db)
 
     public async Task<bool> IsReachableAsync(DriveNode node, CancellationToken cancel = default)
     {
-        var seen = new System.Collections.Generic.HashSet<Guid>();
+        var seen = new HashSet<Guid>();
         DriveNode? current = node;
         while (current != null)
         {

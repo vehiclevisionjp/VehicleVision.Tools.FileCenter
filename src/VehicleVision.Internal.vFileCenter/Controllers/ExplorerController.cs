@@ -31,9 +31,7 @@ public sealed class ExplorerController(DriveDbContext db, DriveAccess access, Dr
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken cancel)
     {
-        var sites = await db.Sites.AsNoTracking().Where(x => !x.IsDeleted).OrderBy(x => x.Name).ToListAsync(cancel);
-        var visible = new List<DriveSite>();
-        foreach (var site in sites) if (await access.CanAsync(site.Id, User, DrivePermission.Read, cancel)) visible.Add(site);
+        var visible = await access.ListVisibleSitesAsync(User, cancel);
         return View(new DriveSiteListModel(visible));
     }
 
