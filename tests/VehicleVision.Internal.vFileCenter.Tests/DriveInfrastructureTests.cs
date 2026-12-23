@@ -46,9 +46,11 @@ public class DriveInfrastructureTests
             await db.SaveChangesAsync();
             var principal = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, member.Id) }, "test"));
             Assert.Equal(DrivePermission.Edit, await new DriveAccess(db).GetPermissionAsync(site.Id, principal));
+            Assert.Equal(site.Id, Assert.Single(await new DriveAccess(db).ListVisibleSitesAsync(principal, default)).Id);
             Assert.Equal(2, await db.Nodes.CountAsync());
             db.Grants.RemoveRange(db.Grants); await db.SaveChangesAsync();
             Assert.Equal(DrivePermission.None, await new DriveAccess(db).GetPermissionAsync(site.Id, principal));
+            Assert.Empty(await new DriveAccess(db).ListVisibleSitesAsync(principal, default));
         }
         finally
         {
