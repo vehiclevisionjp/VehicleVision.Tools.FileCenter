@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "prismjs": "1.30.0",
-    "uikit": "3.25.33"
+    "uikit": "3.25.34"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
